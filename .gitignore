@@ -1,0 +1,8 @@
+# Configuração local de cada pessoa (tem caminhos do computador)
+.claude/
+
+# Cópias de segurança e sobras locais
+_backup-*/
+*.bak
+Thumbs.db
+.DS_Store
