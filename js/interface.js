@@ -20,6 +20,36 @@
   const NOME_MODO = { rota: 'Rota', nave: 'Barco', posto: 'Casa', cidadela: 'Cabeçote', bastiao: 'Bastião', sentinela: 'Sentinela' };
   const NOME_NIVEL = { 1: 'Casa', 2: 'Cabeçote', 3: 'Bastião' };
   let jogo = null;
+  let online = null; // sala e assento permanecem fixos até sair da mesa
+  const totalDaMao = j => j.totalRecursos ?? R.totalRecursos(j.recursos);
+  const totalDeCartas = j => j.totalCartas ?? j.cartas.length;
+  const baralhoRestante = () => jogo.baralhoRestante ?? jogo.baralho.length;
+  const pontosFinais = j => j.pontosFinais ?? j.pontosTotais ?? j.pontos;
+
+  // Somente o servidor aceita comandos online. O próximo snapshot traz
+  // inclusive os efeitos aleatórios e os resultados privados deste assento.
+  function agir(tipo, args = [], aceito) {
+    if (!online) {
+      const ok = R[tipo](jogo, ...args);
+      if (ok) aceito?.();
+      return ok;
+    }
+    const sessao = online;
+    if (sessao.enviando) return;
+    const foraDaVez = tipo === 'responderTroca' || tipo === 'descartar';
+    if (foraDaVez ? args[0] !== sessao.assento : jogo.atual !== sessao.assento) return;
+    sessao.enviando = true;
+    sessao.erro = '';
+    Promise.resolve().then(() => online === sessao && window.SalasOnline.enviarAcao({tipo, args: foraDaVez ? args.slice(1) : args})).then(ok => {
+      if (online === sessao && ok !== false) aceito?.();
+    }).catch(error => {
+      if (online === sessao) sessao.erro = error?.message || 'Não foi possível enviar a jogada.';
+    }).finally(() => {
+      sessao.enviando = false;
+      if (online === sessao) atualizar();
+    });
+  }
+
   let modo = null;            // ação escolhida para fazer (ou planejar) no mapa: 'rota' | 'nave' | 'mover-nave' | 'posto'
                               //   | 'cidadela' | 'bastiao' | 'sentinela' | 'ativar' | 'promover' | 'mover' | 'expulsar'
   let sentinelaEscolhida = null; // no modo 'mover': o ponto da Sentinela que vai andar
@@ -71,7 +101,7 @@
     return `<span class="dado evento ${face}" title="${dica}"><svg viewBox="-15 -15 30 30" aria-label="${s ? s.nome : 'Bando'}">${FACES[face]}</svg></span>`;
   }
 
-  const voce = j => !j.bot && j.nome === 'Você';
+  const voce = j => online ? j.id === online.assento : !j.bot && j.nome === 'Você';
   const vezDe = j => voce(j) ? 'Sua vez' : 'Vez de ' + j.nome;
   const construcaoDe = (nivel, j) => voce(j) ? (nivel === 1 ? 'Sua Casa' : 'Seu ' + NOME_NIVEL[nivel]) : NOME_NIVEL[nivel] + ' de ' + j.nome;
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
@@ -132,6 +162,12 @@
       enxame: $('#config-enxame').checked,
       contratos: $('#config-contratos').checked,
     });
+    prepararMesa();
+    definirInicio(false);
+    atualizar();
+  }
+
+  function prepararMesa() {
     modo = null;
     sentinelaEscolhida = null;
     naveEscolhida = null;
@@ -144,6 +180,7 @@
     avisoPlano = '';
     pausado = false;
     foco = Math.max(0, jogo.jogadores.findIndex(j => !j.bot));
+    contadorNovidades = 0;
     reveladoPara = null;
     dadosMostrados = '';
     fimDispensado = false;
@@ -154,34 +191,54 @@
     marcos = {};
     $('#narrador').innerHTML = '';
     $('#faixa').innerHTML = '';
-    definirInicio(false);
     $('#inicio').classList.add('oculto');
     $('#partida').classList.remove('oculto');
+  }
+
+  function aplicarOnline(visao, assento, partidaId) {
+    if (!Number.isInteger(assento) || !visao?.jogadores?.[assento] || partidaId == null) return false;
+    clearTimeout(temporizadorBot);
+    if (!online || online.id !== partidaId || online.assento !== assento) {
+      online = {id: partidaId, assento, enviando: false, erro: ''};
+      jogo = visao;
+      prepararMesa();
+      foco = assento;
+      diarioVisto = jogo.eventos;
+    } else {
+      // As coleções geográficas são imutáveis durante uma partida. Sua
+      // identidade mantém o terreno, o zoom e a janela de visita na mesma região.
+      const {setores, mares, entrepostos} = jogo;
+      Object.assign(jogo, visao, {setores, mares, entrepostos});
+    }
     atualizar();
+    return true;
   }
 
   function voltarAoInicio() {
     clearTimeout(temporizadorBot);
-    if (jogo) salvarPartida();
+    const eraOnline = !!online;
+    if (!eraOnline) { if (jogo) salvarPartida(); definirInicio(true); }
+    online = null;
     jogo = null;
-    definirInicio(true);
     exibirContinuar();
     document.dispatchEvent(new CustomEvent('partida:inicio'));
     $('#fim').classList.add('oculto');
     $('#passar').classList.add('oculto');
     $('#partida').classList.add('oculto');
     $('#inicio').classList.remove('oculto');
+    if (eraOnline) window.SalasOnline?.sairDaMesa();
   }
 
   // ---------- quem joga, quem vê o quê ----------
 
   const humanoDaVez = () => jogo && jogo.fase !== 'fim' && !R.jogadorAtual(jogo).bot;
-  const variosHumanos = () => jogo.jogadores.filter(j => !j.bot).length > 1;
+  const variosHumanos = () => !online && jogo.jogadores.filter(j => !j.bot).length > 1;
 
   // Qual humano precisa agir agora: o da vez ou, depois de um 7, o primeiro que ainda
   // deve descartar (mesmo fora da vez dele). null = só bots agindo.
   function humanoAgindo() {
     if (!jogo || jogo.fase === 'fim') return null;
+    if (online) return (jogo.fase === 'descartar' ? jogo.descartes[online.assento] : jogo.atual === online.assento) ? online.assento : null;
     if (jogo.fase === 'descartar') {
       const pendente = jogo.jogadores.find(j => !j.bot && jogo.descartes[j.id]);
       return pendente ? pendente.id : null;
@@ -192,6 +249,7 @@
   // O jogador "em foco" é o dono da mão e do painel: o humano que está agindo;
   // durante o turno de um bot, continua sendo o último humano que jogou.
   function jogadorEmFoco() {
+    if (online) return jogo.jogadores[online.assento];
     const quem = humanoAgindo();
     if (quem !== null) foco = quem;
     else if (jogo.jogadores.every(j => j.bot)) foco = jogo.atual;
@@ -286,14 +344,14 @@
     });
   }
 
-  function executarPlano(p) {
+  function executarPlano(p, aceito) {
     switch (p.modo) {
       case 'rota':
-      case 'nave': return R.construirLigacao(jogo, p.id, p.modo);
-      case 'posto': return R.construirPosto(jogo, p.id);
-      case 'cidadela': return R.evoluir(jogo, p.id);
-      case 'bastiao': return R.fortificar(jogo, p.id);
-      case 'sentinela': return R.recrutar(jogo, p.id);
+      case 'nave': return agir('construirLigacao', [p.id, p.modo], aceito);
+      case 'posto': return agir('construirPosto', [p.id], aceito);
+      case 'cidadela': return agir('evoluir', [p.id], aceito);
+      case 'bastiao': return agir('fortificar', [p.id], aceito);
+      case 'sentinela': return agir('recrutar', [p.id], aceito);
       default: return false;
     }
   }
@@ -304,8 +362,7 @@
     const eu = jogadorEmFoco();
     if (emAcao()) {
       const custo = custoDaPeca(eu, p.modo);
-      if (executarPlano(p)) planos = planos.filter(x => x !== p);
-      else avisoPlano = `Ainda não dá para fazer o plano de ${NOME_MODO[p.modo]}: ${oQueFalta(eu, custo)}.`;
+      if (executarPlano(p, () => { planos = planos.filter(x => x !== p); }) === false) avisoPlano = `Ainda não dá para fazer o plano de ${NOME_MODO[p.modo]}: ${oQueFalta(eu, custo)}.`;
     } else {
       planos = planos.filter(x => x !== p);
     }
@@ -355,7 +412,7 @@
   }
 
   function executarAlvo(tipo, valor) {
-    if (!jogo || !maoVisivel() || jogadorEmFoco().bot) return false;
+    if (!jogo || online?.enviando || !maoVisivel() || jogadorEmFoco().bot) return false;
     const id = tipo === 'setor' ? Number(valor) : String(valor);
     if (tipo === 'plano') {
       if (!planosDe(jogadorEmFoco()).some(p => chavePlano(p) === id)) return false;
@@ -381,44 +438,45 @@
     if (!vezDoFoco()) return;
     if (tipo === 'vertice') {
       if (jogo.fase === 'preparacao') {
-        R.colocarPostoInicial(jogo, id);
+        agir('colocarPostoInicial', [id]);
         pecaInicial = 'rota';
-      } else if (modo === 'posto') R.construirPosto(jogo, id);
-      else if (modo === 'cidadela') R.evoluir(jogo, id);
-      else if (modo === 'bastiao') R.fortificar(jogo, id);
-      else if (modo === 'sentinela') R.recrutar(jogo, id);
-      else if (modo === 'ativar') R.ativar(jogo, id);
-      else if (modo === 'promover') R.promover(jogo, id);
-      else if (modo === 'expulsar') R.expulsarTempestade(jogo, id);
+      } else if (modo === 'posto') agir('construirPosto', [id]);
+      else if (modo === 'cidadela') agir('evoluir', [id]);
+      else if (modo === 'bastiao') agir('fortificar', [id]);
+      else if (modo === 'sentinela') agir('recrutar', [id]);
+      else if (modo === 'ativar') agir('ativar', [id]);
+      else if (modo === 'promover') agir('promover', [id]);
+      else if (modo === 'expulsar') agir('expulsarTempestade', [id]);
       else if (modo === 'mover') {
         if (!sentinelaEscolhida) { // primeiro clique: qual Sentinela; segundo: para onde
           sentinelaEscolhida = id;
           return atualizar();
         }
-        R.moverSentinela(jogo, sentinelaEscolhida, id);
+        agir('moverSentinela', [sentinelaEscolhida, id]);
       }
       modo = null;
       sentinelaEscolhida = null;
     } else if (tipo === 'aresta') {
       if (jogo.fase === 'preparacao') {
-        R.colocarRotaInicial(jogo, id, pecaInicial);
+        agir('colocarRotaInicial', [id, pecaInicial]);
       } else if (modo === 'mover-nave') {
         if (!naveEscolhida) { // primeiro clique: qual Barco; segundo: para onde
           naveEscolhida = id;
           return atualizar();
         }
-        R.moverBarco(jogo, naveEscolhida, id);
+        agir('moverBarco', [naveEscolhida, id]);
         modo = null;
         naveEscolhida = null;
       } else if (modo === 'rota' || modo === 'nave') {
-        R.construirLigacao(jogo, id, modo);
-        const eu = R.jogadorAtual(jogo);
-        // Continua no mesmo modo enquanto der para pagar outra.
-        if (jogo.fase !== 'acoes' || !R.podePagar(eu, R.custoLigacao(jogo, eu, modo))) modo = null;
+        const peca = modo;
+        agir('construirLigacao', [id, peca], () => {
+          const eu = jogadorEmFoco();
+          if (!emAcao() || !R.podePagar(eu, R.custoLigacao(jogo, eu, peca))) modo = null;
+        });
       }
     } else if (tipo === 'setor') {
-      if (jogo.fase === 'pulso') R.ativarSetor(jogo, Number(id));
-      else R.moverTempestade(jogo, Number(id));
+      if (jogo.fase === 'pulso') agir('ativarSetor', [Number(id)]);
+      else agir('moverTempestade', [Number(id)]);
     }
     atualizar();
   }
@@ -517,7 +575,7 @@
     if (jogo.fase === 'preparacao' || jogo.fase === 'fim' || jogo.turno === turnoAnunciado) return;
     turnoAnunciado = jogo.turno;
     const j = R.jogadorAtual(jogo);
-    const minha = !j.bot && !variosHumanos();
+    const minha = online ? voce(j) : !j.bot && !variosHumanos();
     $('#faixa').innerHTML = `<div class="faixa-vez${minha ? ' minha' : ''}" style="--cor:${j.cor}">${minha ? 'Sua vez' : vezDe(j)}</div>`;
   }
 
@@ -605,7 +663,7 @@
       ${jogo.fase === 'preparacao' || fim ? '' : `<ol class="ordem" title="Ordem dos turnos">${jogo.jogadores.map(j =>
         `<li class="${j.id === jogo.atual ? 'agora' : ''}" style="--cor:${j.cor}"><span class="bolinha"></span>${j.nome}</li>`).join('')}</ol>`}
       ${alerta}
-      <span class="baralho" title="Cartas de ação que restam no baralho">baralho ${jogo.baralho.length}</span>
+      <span class="baralho" title="Cartas de ação que restam no baralho">baralho ${baralhoRestante()}</span>
       ${ritmo}`;
   }
 
@@ -639,9 +697,9 @@
       if (j.defesas) selos.push(`<span class="selo ouro" title="Vezes em que foi quem mais defendeu contra o Bando">Defensor +${j.defesas * R.PONTOS_DEFENSOR}</span>`);
       if (j.pontosContratos) selos.push(`<span class="selo ouro" title="Pontos de contratos">Contratos +${j.pontosContratos}</span>`);
       j.tecnologias.forEach(t => selos.push(`<span class="selo" title="${R.TECNOLOGIAS[t].descricao}">${R.TECNOLOGIAS[t].nome}</span>`));
-      const pontos = fim ? j.pontosTotais : j.pontos;
+      const pontos = fim ? pontosFinais(j) : j.pontos;
       const feitos = jogo.fase === 'preparacao' ? null : feitosDe(j);
-      const recebeu = producao && R.totalRecursos(producao[j.id]) ? `<div class="pj-recebeu">recebeu ${fichasDe(producao[j.id])}</div>` : '';
+      const recebeu = producao?.[j.id] && R.totalRecursos(producao[j.id]) ? `<div class="pj-recebeu">recebeu ${fichasDe(producao[j.id])}</div>` : '';
       return `
         <article class="pj${ativo ? ' ativo' : ''}${jogo.vencedor === j.id ? ' vencedor' : ''}" style="--cor:${j.cor}">
           <div class="pj-topo">
@@ -651,8 +709,8 @@
           </div>
           <div class="pj-barra"><i style="width:${Math.min(100, pontos / R.PONTOS_VITORIA * 100)}%"></i></div>
           <div class="pj-mao">
-            <span title="Recursos na mão (você não vê quais)"><i class="verso"></i>${R.totalRecursos(j.recursos)} recursos</span>
-            <span title="Cartas de ação na mão"><i class="verso carta"></i>${j.cartas.length} cartas</span>
+            <span title="Recursos na mão (você não vê quais)"><i class="verso"></i>${totalDaMao(j)} recursos</span>
+            <span title="Cartas de ação na mão"><i class="verso carta"></i>${totalDeCartas(j)} cartas</span>
           </div>
           <div class="pj-nums">
             <span title="Casas · Cabeçotes · Bastiões no mapa">${pecas.postos} Ca · ${pecas.cidadelas} Cb${pecas.bastioes ? ` · ${pecas.bastioes} B` : ''}</span>
@@ -704,7 +762,7 @@
       if (info.passiva) {
         return `<div class="carta-acao passiva"><b>${info.nome}</b><span>${info.descricao}</span><small>+1 ponto</small></div>`;
       }
-      const pode = minhaVez && R.cartaJogavel(jogo, i);
+      const pode = minhaVez && (online ? jogo.cartasJogaveis.includes(i) : R.cartaJogavel(jogo, i));
       const nota = c.turno === jogo.turno ? 'só no próximo turno'
         : pode ? 'clique para jogar'
         : jogo.cartaJogada && minhaVez ? 'já jogou uma neste turno' : 'agora não';
@@ -732,13 +790,17 @@
     const linhas = jogo.jogadores.filter(j => j.id !== p.de).map(j => {
       const resposta = p.respostas[j.id];
       let estado;
+      const souAutor = !online || p.de === online.assento;
       if (resposta === true) {
-        estado = autor.bot ? '<span class="sim">aceitou</span>'
+        estado = autor.bot || !souAutor ? '<span class="sim">aceitou</span>'
           : `<button data-acao="fechar-troca" data-valor="${j.id}">Fechar com ${j.nome}</button>`;
       } else if (resposta === false) {
         estado = '<span class="nao">não aceitou</span>';
+      } else if (online && j.id !== online.assento) {
+        estado = '<span>Aguardando</span>';
       } else {
-        estado = `<button data-acao="responder" data-jogador="${j.id}" data-valor="sim">Aceitar</button>
+        const podeAceitar = !online || Object.entries(p.pedido).every(([r, n]) => j.recursos[r] >= n);
+        estado = `<button ${podeAceitar ? '' : 'disabled title="Faltam recursos para a troca"'} data-acao="responder" data-jogador="${j.id}" data-valor="sim">Aceitar</button>
           <button data-acao="responder" data-jogador="${j.id}" data-valor="nao">Recusar</button>`;
       }
       return `<li style="--cor:${j.cor}"><span class="bolinha"></span><b>${j.nome}</b>${estado}</li>`;
@@ -750,7 +812,7 @@
         <div><span>quer</span>${fichasDe(p.pedido)}</div>
       </div>
       <ul class="respostas">${linhas}</ul>
-      ${autor.bot ? '' : '<button data-acao="cancelar-troca">Cancelar proposta</button>'}`;
+      ${autor.bot || (online && p.de !== online.assento) ? '' : '<button data-acao="cancelar-troca">Cancelar proposta</button>'}`;
   }
 
   // Depois de um 7: quem tem recursos demais escolhe o que descartar, mesmo fora da sua vez.
@@ -778,7 +840,7 @@
     if (jogo.fase === 'troca') return painelDaProposta();
     if (jogo.fase === 'descartar') return painelDoDescarte();
     const atual = R.jogadorAtual(jogo);
-    if (atual.bot) {
+    if (atual.bot || (online && !voce(atual))) {
       if (planejando()) return `<p class="dica-agora no-mapa">Planejando ${NOME_MODO[modo]} enquanto ${atual.nome} joga. ${DICA_PLANEJAR}</p>`;
       const convite = podePlanejar() ? ' Enquanto isso, clique numa ação abaixo para ver onde você poderia construir e marcar os seus planos.' : '';
       return `<p class="dica-agora espera">${atual.nome} está jogando${pausado ? ' (em pausa)' : ''}.${convite}</p>`;
@@ -806,7 +868,7 @@
       case 'roubar':
         return '<p class="dica-agora">De quem você rouba 1 recurso?</p>' + jogo.alvosRoubo.map(id =>
           `<button class="acao pode" data-acao="roubar" data-valor="${id}"><span class="nome"><b>${jogo.jogadores[id].nome}</b></span>
-            <span class="estado">${plural(R.totalRecursos(jogo.jogadores[id].recursos), 'recurso', 'recursos')} na mão</span></button>`).join('');
+            <span class="estado">${plural(totalDaMao(jogo.jogadores[id]), 'recurso', 'recursos')} na mão</span></button>`).join('');
       case 'escolher':
         return `<p class="dica-agora">Escolha ${plural(jogo.escolhasPendentes, 'recurso', 'recursos')}.</p>
           <div class="linha-recursos">${botoesRecurso(R.RECURSOS, 'escolher', null, () => true)}</div>`;
@@ -931,8 +993,8 @@
       linhaAcao(eu, { nome: 'Cabeçote', nota: '2 pontos · produz em dobro', acao: 'modo', valor: 'cidadela', custo: R.CUSTOS.cidadela,
         temOnde: R.postosParaEvoluir(jogo, id).length > 0,
         semLugar: pecas.cidadelas >= R.LIMITES.cidadelas ? 'você já usou todos os Cabeçotes' : 'você precisa de uma Casa para evoluir' }),
-      linhaAcao(eu, { nome: 'Carta de ação', nota: `${jogo.baralho.length} no baralho`, acao: 'comprar-carta', custo: R.CUSTOS.carta,
-        temOnde: jogo.baralho.length > 0, semLugar: 'o baralho acabou' }),
+      linhaAcao(eu, { nome: 'Carta de ação', nota: `${baralhoRestante()} no baralho`, acao: 'comprar-carta', custo: R.CUSTOS.carta,
+        temOnde: baralhoRestante() > 0, semLugar: 'o baralho acabou' }),
     ];
     return linhas.join('') + `
       <p class="explica">Peças restantes: ${R.LIMITES.rotas - pecas.rotas} Rotas · ${R.LIMITES.naves - pecas.naves} Barcos ·
@@ -1161,11 +1223,11 @@
       return;
     }
     const vencedor = jogo.jogadores[jogo.vencedor];
-    const linhas = [...jogo.jogadores].sort((a, b) => b.pontosTotais - a.pontosTotais).map(j => {
-      const reliquias = j.pontosTotais - j.pontos;
+    const linhas = [...jogo.jogadores].sort((a, b) => pontosFinais(b) - pontosFinais(a)).map(j => {
+      const reliquias = pontosFinais(j) - j.pontos;
       return `<li style="--cor:${j.cor}"><span class="bolinha"></span><b>${j.nome}</b>
         <small>${reliquias ? `${plural(reliquias, 'Relíquia revelada', 'Relíquias reveladas')}` : ''}</small>
-        <span class="pontos">${j.pontosTotais}</span></li>`;
+        <span class="pontos">${pontosFinais(j)}</span></li>`;
     }).join('');
     el.innerHTML = `
       <div class="cartao-fim" role="dialog" aria-label="Fim de jogo" style="--cor:${vencedor.cor}">
@@ -1186,13 +1248,15 @@
     const { acao, valor } = botao.dataset;
     avisoPlano = '';
     if (acao === 'nova') return voltarAoInicio();
+    if (online?.enviando && acao !== 'aba') return;
+    if (online) online.erro = '';
     switch (acao) { // o que vale a qualquer momento
       case 'fechar-fim': fimDispensado = true; return atualizar();
       case 'aba': aba = valor; return atualizar();
       case 'revelar': reveladoPara = humanoAgindo(); return atualizar();
       case 'pausa': pausado = !pausado; return atualizar();
       case 'passo': // passo a passo: o bot faz uma jogada por clique
-        if (jogo.fase !== 'fim' && R.jogadorAtual(jogo).bot) Bot.jogar(jogo);
+        if (!online && jogo.fase !== 'fim' && R.jogadorAtual(jogo).bot) Bot.jogar(jogo);
         return atualizar();
       case 'velocidade': {
         const ordem = Object.keys(VELOCIDADES);
@@ -1201,7 +1265,7 @@
       }
       // Responder a uma proposta vale mesmo fora da sua vez.
       case 'responder':
-        R.responderTroca(jogo, Number(botao.dataset.jogador), valor === 'sim');
+        agir('responderTroca', [Number(botao.dataset.jogador), valor === 'sim']);
         return atualizar();
     }
     // Descartar depois de um 7 também vale fora da sua vez.
@@ -1210,7 +1274,7 @@
       if (jogo.fase !== 'descartar' || quem === null || !maoVisivel()) return;
       if (acao === 'descarte-mais') descarte[valor] = (descarte[valor] || 0) + 1;
       else if (acao === 'descarte-limpar') descarte = {};
-      else if (R.descartar(jogo, quem, descarte)) descarte = {};
+      else if (acao === 'descarte-ok') agir('descartar', [quem, descarte], () => { descarte = {}; });
       return atualizar();
     }
     // Pensar na jogada: planos e montagem de trocas valem na vez dos rivais também.
@@ -1237,10 +1301,10 @@
     if (!vezDoFoco()) return;
     const eu = R.jogadorAtual(jogo);
     switch (acao) {
-      case 'rolar': R.rolar(jogo); break;
+      case 'rolar': agir('rolar'); break;
       case 'peca-inicial': pecaInicial = valor; break;
-      case 'roubar': R.roubar(jogo, Number(valor)); break;
-      case 'escolher': R.escolherRecurso(jogo, valor); break;
+      case 'roubar': agir('roubar', [Number(valor)]); break;
+      case 'escolher': agir('escolherRecurso', [valor]); break;
       case 'modo':
         modo = modo === valor ? null : valor;
         sentinelaEscolhida = null;
@@ -1249,40 +1313,44 @@
       case 'plano-fazer':
         usarPlano(planosDe(eu).find(p => chavePlano(p) === valor));
         break;
-      case 'pesquisar': R.pesquisar(jogo, valor); break;
-      case 'comprar-carta': R.comprarCarta(jogo); break;
-      case 'entregar': R.entregarContrato(jogo, Number(valor)); break;
+      case 'pesquisar': agir('pesquisar', [valor]); break;
+      case 'comprar-carta': agir('comprarCarta'); break;
+      case 'entregar': agir('entregarContrato', [Number(valor)]); break;
       case 'carta':
         modo = null;
-        R.jogarCarta(jogo, Number(valor));
-        // Rota Fantasma: já deixa o mapa pronto para o clique.
-        if (jogo.rotasGratis > 0) {
-          modo = R.arestasParaLigacao(jogo, eu.id, 'rota').length ? 'rota' : 'nave';
-          aba = 'construir';
-        }
+        agir('jogarCarta', [Number(valor)], () => {
+          // Rota Fantasma: já deixa o mapa pronto para o clique.
+          if (jogo.rotasGratis > 0) {
+            modo = R.arestasParaLigacao(jogo, eu.id, 'rota').length ? 'rota' : 'nave';
+            aba = 'construir';
+          }
+        });
         break;
       case 'trocar':
-        R.trocarBanco(jogo, troca.dar, troca.receber);
-        if (eu.recursos[troca.dar] < R.taxaBanco(jogo, eu, troca.dar)) troca.dar = null;
+        agir('trocarBanco', [troca.dar, troca.receber], () => {
+          const euAgora = jogadorEmFoco();
+          if (euAgora.recursos[troca.dar] < R.taxaBanco(jogo, euAgora, troca.dar)) troca.dar = null;
+        });
         break;
       case 'propor':
-        if (R.proporTroca(jogo, oferta.dar, oferta.pedir)) {
+        agir('proporTroca', [oferta.dar, oferta.pedir], () => {
           modo = null;
-          Bot.responderPropostas(jogo); // os bots respondem na hora
+          if (!online) Bot.responderPropostas(jogo); // os bots respondem na hora
           oferta = { dar: {}, pedir: {} };
-        }
+        });
         break;
-      case 'fechar-troca': R.fecharTroca(jogo, Number(valor)); break;
-      case 'cancelar-troca': R.cancelarTroca(jogo); break;
+      case 'fechar-troca': agir('fecharTroca', [Number(valor)]); break;
+      case 'cancelar-troca': agir('cancelarTroca'); break;
       case 'encerrar':
-        R.encerrarTurno(jogo);
-        modo = null;
-        sentinelaEscolhida = null;
-        naveEscolhida = null;
-        troca = { dar: null, receber: null };
-        oferta = { dar: {}, pedir: {} };
-        novidades.clear(); // você já viu o que os rivais fizeram
-        marcos[eu.id] = jogo.eventos; // daqui em diante é "enquanto você esperava"
+        agir('encerrarTurno', [], () => {
+          modo = null;
+          sentinelaEscolhida = null;
+          naveEscolhida = null;
+          troca = { dar: null, receber: null };
+          oferta = { dar: {}, pedir: {} };
+          novidades.clear();
+          marcos[eu.id] = jogo.eventos;
+        });
         break;
     }
     atualizar();
@@ -1292,7 +1360,7 @@
 
   function atualizar() {
     // Depois de um 7, os bots descartam na hora; os humanos escolhem no painel.
-    if (jogo.fase === 'descartar') Bot.descartar(jogo);
+    if (!online && jogo.fase === 'descartar') Bot.descartar(jogo);
     if (jogo.fase !== 'descartar') descarte = {};
     // Ações que não se planejam (mover, ativar...) só ficam escolhidas na hora de agir.
     if (modo && !emAcao() && !PLANEJAVEIS.includes(modo)) {
@@ -1307,6 +1375,12 @@
     desenharTabuleiro();
     desenharMao();
     desenharPainel();
+    if (online?.enviando || online?.erro) {
+      const aviso = document.createElement('p');
+      aviso.setAttribute('role', online.erro ? 'alert' : 'status');
+      aviso.textContent = online.erro || 'Enviando jogada…';
+      $('#painel').prepend(aviso);
+    }
     desenharPassagem();
     desenharFim();
     narrar();
@@ -1319,7 +1393,7 @@
     const esperandoHumano = p && p.respostas.some((resposta, id) =>
       resposta === null && id !== p.de && !jogo.jogadores[id].bot);
     const esperandoDescarte = jogo.fase === 'descartar' && humanoAgindo() !== null;
-    if (jogo.fase !== 'fim' && R.jogadorAtual(jogo).bot && !pausado && velocidade !== 'passo' && !esperandoHumano && !esperandoDescarte) {
+    if (!online && jogo.fase !== 'fim' && R.jogadorAtual(jogo).bot && !pausado && velocidade !== 'passo' && !esperandoHumano && !esperandoDescarte) {
       temporizadorBot = setTimeout(() => {
         Bot.jogar(jogo);
         atualizar();
@@ -1345,7 +1419,7 @@
     try { return localStorage.getItem(CHAVE_MENU) === '1'; } catch { return false; }
   }
   function salvarPartida() {
-    if (!jogo) return;
+    if (!jogo || online) return;
     const {setores, mares, entrepostos, vertices, arestas, rng, ...estado} = jogo;
     const construcoes = Object.values(vertices).filter(v => v.dono !== null || v.sentinela)
       .map(({id, dono, nivel, sentinela}) => ({id, dono, nivel, sentinela}));
@@ -1432,6 +1506,7 @@
 
   // Para experimentar pelo console do navegador (F12): VilasEVelas.jogo
   window.VilasEVelas = {
+    aplicarOnline,
     get jogo() { return jogo; },
     get modo() { return modo; },
     get pecaInicial() { return pecaInicial; },

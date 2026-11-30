@@ -1,0 +1,16 @@
+#salas [hidden],#sala-conexao[hidden]{display:none}
+#salas form,#sala-espera{display:grid;gap:14px;margin-top:14px}
+.sala-modos{display:flex;gap:3px;margin-bottom:2px;border-bottom:1px solid #918568}
+.sala-modos button{background:transparent;border:0;color:#e0dac9;padding:8px 10px}
+.sala-modos button[aria-pressed=true]{color:#ffe1a2;border-bottom:2px solid #e1c27b}
+#salas label{display:grid;gap:5px;font-size:14px;font-weight:600}
+#salas input,#salas select{background:#12251f;color:#fff6de;border:1px solid #8c927c;border-radius:3px;padding:9px 10px;font:inherit;min-width:0;width:100%;box-sizing:border-box}
+#sala-entrada{text-transform:uppercase;letter-spacing:.16em}
+.sala-convite{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sala-convite small,.sala-convite strong{display:block}
+.sala-convite strong{font:bold 27px/1.3 var(--serif);letter-spacing:.11em;color:#ffdfa1}
+#sala-jogadores{padding:0;margin:0;list-style:none}
+#sala-jogadores li{padding:8px 0;border-bottom:1px solid #81917a45}
+#salas .instrucao,#sala-estado{margin:0}
+#sala-estado:not(:empty){margin-top:12px;color:#ffddad}
+#sala-conexao{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:12;border-radius:3px;padding:7px 12px;color:#fff2d0;background:#442c21;max-width:85vw;text-align:center}

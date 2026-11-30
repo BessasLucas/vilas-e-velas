@@ -5,16 +5,36 @@
 <meta name="theme-color" content="#152522"><link rel="icon" href="data:,">
 <title>Vilas e Velas · Arquipélagos</title>
 <link rel="stylesheet" href="css/estilo.css"><link rel="stylesheet" href="expedicao/mesa.css"><link rel="stylesheet" href="expedicao/mapa.css">
+<link rel="stylesheet" href="expedicao/salas.css">
 <script src="expedicao/recursos.js"></script>
 </head><body>
 <svg class="arte" aria-hidden="true" focusable="false"><defs><symbol id="selo-real" viewBox="0 0 42 50"><g stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" fill="none"><path d="m21 2 17 7v16c0 10-8 17-17 22C12 42 4 35 4 25V9z"/><path d="m21 5 14 6v14c0 8-6 14-14 19-8-5-14-11-14-19V11z" opacity=".5"/><path d="M21 10v22M19 12 10.5 26H19Zm4 3 7.5 11H23ZM11 30h20l-4.3 5.2H16ZM15 38c2-2 3 1 6 0s4 1 6-1"/></g></symbol></defs></svg>
 <main id="inicio" class="tela">
   <div class="inicio-topo"><span class="wordmark"><svg aria-hidden="true"><use href="#selo-real"/></svg>Vilas <i>e</i> Velas</span><a class="link-atlas" href="atlas.html">Atlas de São Telmo <span aria-hidden="true">↗</span></a></div>
   <section class="embarque"><p class="sobrelinha"><span></span>Expedição marítima</p><h1>Vilas <i>e</i> Velas</h1><p class="chamada-inicial">Um novo arquipélago a cada partida. Funde suas vilas, abra rotas pelo mar e chegue a 12 pontos antes dos rivais.</p>
-  <div class="iniciar-acoes"><button id="continuar" class="primario" hidden>Retomar partida</button><button id="comecar" class="primario">Iniciar expedição</button><button id="ajustes" class="secundario">Configurar mesa</button></div>
+  <div class="iniciar-acoes"><button id="jogar-online" class="primario">Jogar com amigos</button><button id="continuar" class="secundario" hidden>Retomar partida local</button><button id="comecar" class="secundario">Jogar neste aparelho</button><button id="ajustes" class="secundario">Configurar mesa local</button></div>
   <p id="erro-config" class="erro" role="alert"></p>
   <div class="resumo-config" id="resumo-config"></div></section>
 </main>
+<dialog id="salas" class="folha" aria-labelledby="salas-titulo">
+  <div class="topo-folha"><div><p class="sobrelinha">Vilas e Velas</p><h2 id="salas-titulo">Jogar com amigos</h2></div><button type="button" id="sala-fechar" aria-label="Voltar ao menu">×</button></div>
+  <form id="sala-form">
+    <div class="sala-modos" aria-label="Modo de acesso"><button type="button" id="sala-modo-criar" aria-pressed="true">Criar sala</button><button type="button" id="sala-modo-entrar" aria-pressed="false">Entrar com código</button></div>
+    <label>Seu nome<input id="sala-nome" required minlength="1" maxlength="14" autocomplete="nickname"></label>
+    <label id="sala-linha-mapa">Arquipélago<select id="sala-mapa"><option value="pequeno">Pequeno</option><option value="medio" selected>Médio</option><option value="grande">Grande</option></select></label>
+    <label id="sala-linha-codigo" hidden>Código de convite<input id="sala-entrada" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+    <button class="primario" id="sala-confirmar">Criar sala</button>
+    <button class="secundario" id="sala-retomar" type="button" hidden>Retomar minha sala</button>
+  </form>
+  <section id="sala-espera" hidden>
+    <div class="sala-convite"><div><small>Código da sala</small><strong id="sala-codigo"></strong></div><button class="secundario" id="sala-copiar" type="button">Copiar convite</button></div>
+    <input id="sala-link" aria-label="Link do convite" readonly hidden>
+    <ul id="sala-jogadores" aria-label="Participantes"></ul><p id="sala-aviso" class="instrucao"></p>
+    <button class="primario" id="sala-iniciar" type="button" hidden>Começar partida</button>
+  </section>
+  <p id="sala-estado" role="status" aria-live="polite"></p>
+</dialog>
+<div id="sala-conexao" role="status" hidden></div>
 <dialog id="preparar" class="folha"><div class="topo-folha"><div><p class="sobrelinha">Antes de zarpar</p><h2>Configurar mesa</h2></div><button data-fechar aria-label="Fechar">×</button></div>
 <p class="instrucao">Escolha quem joga neste navegador e o tamanho do arquipélago.</p><div id="config-jogadores"></div><button class="primario" id="pronto-config">Pronto</button></dialog>
 <div id="partida" class="tela oculto">
@@ -53,4 +73,5 @@
 <script src="ambiente.js"></script><script src="fronteiras.js"></script>
 <script src="js/tabuleiro.js"></script><script src="js/regras.js"></script><script src="js/bot.js"></script>
 <script src="expedicao/terreno.js"></script><script src="expedicao/marcos.js"></script><script src="expedicao/heraldica.js"></script><script src="expedicao/ocupacao.js"></script><script src="expedicao/probabilidade.js"></script><script src="expedicao/mapa.js"></script><script src="expedicao/mesa.js"></script><script src="expedicao/navegacao.js"></script><script src="expedicao/numeros.js"></script><script src="expedicao/colheita.js"></script><script src="js/interface.js"></script>
+<script src="expedicao/salas.js"></script>
 </body></html>
