@@ -14,6 +14,8 @@ Na vista **Geral**, o contorno de cada hexágono acompanha as fronteiras onde se
 
 Cada partida sorteia também um estilo de arquipélago: Mar Aberto, Terra Firme, Ilhas Irmãs, Cordilheira, Passagem ou Sertão. Em **Configurar mesa** dá para fixar um deles. Os estilos ficam em `ESTILOS`, no `js/tabuleiro.js`.
 
+A configuração mostra uma prévia do mapa, com botão para sortear outro e um código: quem digitar o mesmo código, tamanho e estilo joga no mesmo mapa. Os bots têm três níveis (fácil, normal e difícil). Durante a partida, a aba **Registro** mostra quantas vezes saiu cada número nos dados, e a última construção do turno pode ser desfeita enquanto nada mais for feito.
+
 ## Como jogar no seu computador
 
 No Windows, abra o PowerShell na pasta do projeto e rode:

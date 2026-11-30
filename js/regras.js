@@ -62,6 +62,9 @@ const Regras = (() => {
   const TAXA_MERCADO = 3;
   const TAXA_ENTREPOSTO = 2;
 
+  // O bot difícil joga como o normal, mas começa a partida com estes recursos a mais.
+  const BONUS_DIFICIL = { flora: 1, minerio: 1, cereal: 1, comida: 1 };
+
   const TECNOLOGIAS = {
     propulsao: {
       nome: 'Engenharia',
@@ -223,8 +226,9 @@ const Regras = (() => {
         id: i,
         nome: j.nome,
         bot: !!j.bot,
+        nivel: j.bot ? (['facil', 'dificil'].includes(j.nivel) ? j.nivel : 'normal') : null, // força do bot
         cor: CORES[i],
-        recursos: maoVazia(),
+        recursos: Object.assign(maoVazia(), j.bot && j.nivel === 'dificil' ? BONUS_DIFICIL : null),
         // Contadores para medir o equilíbrio dos recursos (não afetam as regras):
         produzido: maoVazia(), // o que os dados renderam
         gasto: maoVazia(),     // o que pagou em compras
@@ -275,6 +279,7 @@ const Regras = (() => {
       diario: [],            // { n, turno, autor, texto }
       eventos: 0,            // contador de entradas do diário
       ultimaProducao: null,  // { turno, ganhos } da última rolagem que produziu
+      rolagens: Array(11).fill(0), // quantas vezes saiu cada soma, do 2 (posição 0) ao 12 (posição 10)
     };
     // Sentinela parada no vértice: { dono, nivel, ativa, turno em que foi ativada } ou null.
     for (const v of Object.values(jogo.vertices)) v.sentinela = null;
@@ -812,6 +817,7 @@ const Regras = (() => {
     const soma = d1 + d2;
     const j = jogadorAtual(jogo);
     jogo.dados = [d1, d2];
+    if (Array.isArray(jogo.rolagens)) jogo.rolagens[soma - 2]++;
 
     // Módulo Bando: o dado de evento se resolve antes da produção (um ataque pode
     // derrubar um Cabeçote antes de ele produzir); os Sinais, depois.
@@ -1266,7 +1272,7 @@ const Regras = (() => {
 
   return {
     RECURSOS, TODOS, NOMES, NOMES_SETOR, CUSTOS, TECNOLOGIAS, CARTAS, LIMITES,
-    PONTOS_VITORIA, REDE_MINIMA, PONTOS_REDE, PONTOS_PIONEIRO, FORMATOS: Tab.FORMATOS, ESTILOS: Tab.ESTILOS,
+    PONTOS_VITORIA, REDE_MINIMA, PONTOS_REDE, PONTOS_PIONEIRO, FORMATOS: Tab.FORMATOS, ESTILOS: Tab.ESTILOS, BONUS_DIFICIL,
     TAXA_OURO, coringas,
     novoJogo, jogadorAtual, temTecnologia, temEntreposto, ilhasOcupadas, faltaPara, podePagar, custoLigacao, taxaBanco,
     totalRecursos, contarPecas, podeSerRoubado, cartaJogavel,

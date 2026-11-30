@@ -13,7 +13,18 @@ const Bot = (() => {
   // Quantas combinações de dados (em 36) dão esse número: 6 e 8 valem 5; 2 e 12 valem 1.
   const forca = numero => (numero ? 6 - Math.abs(7 - numero) : 0);
 
+  // Força do bot que está decidindo agora: 'facil', 'normal' ou 'dificil'.
+  //   fácil   — erra de propósito: uma em cada três escolhas é feita ao acaso.
+  //   difícil — persegue quem está na frente (bloqueio e trocas) e descarta pensando na próxima
+  //             compra. Em simulação isso sozinho não o deixa mais forte que o normal; a vantagem
+  //             real vem dos recursos extras com que ele começa (ver Regras.BONUS_DIFICIL).
+  let nivel = 'normal';
+  const CHANCE_DE_ERRO = 0.33;
+
   function melhor(jogo, lista, valor) {
+    if (nivel === 'facil' && lista.length > 1 && jogo.rng() < CHANCE_DE_ERRO) {
+      return lista[Math.floor(jogo.rng() * lista.length)];
+    }
     let escolhido = null;
     let maior = -Infinity;
     for (const item of lista) {
@@ -298,6 +309,8 @@ const Bot = (() => {
     const autor = jogo.jogadores[proposta.de];
     if (!R.temRecursos(bot, proposta.pedido)) return false;
     if (autor.pontos >= R.PONTOS_VITORIA - 2) return false;
+    // O bot difícil não negocia com quem está na frente dele na reta final.
+    if (nivel === 'dificil' && autor.pontos > bot.pontos && autor.pontos >= R.PONTOS_VITORIA / 2) return false;
     const depois = Object.assign({}, bot.recursos);
     let recebe = 0;
     let entrega = 0;
@@ -317,7 +330,10 @@ const Bot = (() => {
     if (!p) return;
     for (const rival of jogo.jogadores) {
       if (rival.bot && rival.id !== p.de && p.respostas[rival.id] === null) {
+        const anterior = nivel;
+        nivel = rival.nivel || 'normal';
         R.responderTroca(jogo, rival.id, avaliarProposta(jogo, rival, p));
+        nivel = anterior;
       }
     }
   }
@@ -367,7 +383,8 @@ const Bot = (() => {
       const dono = jogo.jogadores[v.dono];
       if (R.temTecnologia(dono, 'escudos')) continue;
       const peso = Math.min(v.nivel, 2) * forca(setor.numero);
-      valor += dono.id === jogador.id ? -3 * peso : peso * (1 + dono.pontos / 5);
+      const lider = nivel === 'dificil' ? Math.pow(dono.pontos / 4, 2) : dono.pontos / 5; // quem está na frente apanha mais
+      valor += dono.id === jogador.id ? -3 * peso : peso * (1 + lider);
     }
     return valor;
   }
@@ -391,8 +408,17 @@ const Bot = (() => {
   function escolherDescarte(jogo, jogador, quantos) {
     const resto = Object.assign({}, jogador.recursos);
     const fora = {};
+    // O bot difícil guarda o que falta para a compra mais próxima e solta o que sobra dela.
+    let alvo = {};
+    if (nivel === 'dificil') {
+      let menor = Infinity;
+      for (const custo of listaDeObjetivos(jogo, jogador)) {
+        const falta = R.faltaPara(jogador, custo);
+        if (falta > 0 && falta < menor) { menor = falta; alvo = custo; }
+      }
+    }
     for (let i = 0; i < quantos; i++) {
-      const r = melhor(jogo, R.TODOS.filter(x => resto[x] > 0), x => (x === 'ouro' ? -1 : resto[x]));
+      const r = melhor(jogo, R.TODOS.filter(x => resto[x] > 0), x => (x === 'ouro' ? -1 : resto[x] - 2 * Math.min(resto[x], alvo[x] || 0)));
       resto[r]--;
       fora[r] = (fora[r] || 0) + 1;
     }
@@ -402,7 +428,12 @@ const Bot = (() => {
   // Todos os bots que devem descartar descartam agora (vale fora da vez deles).
   function descartar(jogo) {
     for (const j of jogo.jogadores) {
-      if (j.bot && jogo.descartes[j.id]) R.descartar(jogo, j.id, escolherDescarte(jogo, j, jogo.descartes[j.id]));
+      if (j.bot && jogo.descartes[j.id]) {
+        const anterior = nivel;
+        nivel = j.nivel || 'normal';
+        R.descartar(jogo, j.id, escolherDescarte(jogo, j, jogo.descartes[j.id]));
+        nivel = anterior;
+      }
     }
   }
 
@@ -524,6 +555,7 @@ const Bot = (() => {
 
   function jogar(jogo) {
     const jogador = R.jogadorAtual(jogo);
+    nivel = jogador.nivel || 'normal';
     switch (jogo.fase) {
       case 'preparacao': {
         const sit = situacao(jogo, jogador);

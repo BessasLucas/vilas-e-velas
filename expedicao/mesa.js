@@ -68,7 +68,7 @@
   function confSummary(){
     const controls=[...document.querySelectorAll('.linha-config:not(.linha-mapa) select')];
     if(!controls.length)return;
-    const humans=controls.filter(c=>c.value==='humano').length,bots=controls.filter(c=>c.value==='bot').length;
+    const humans=controls.filter(c=>c.value==='humano').length,bots=controls.filter(c=>c.value.startsWith('bot')).length;
     const size={pequeno:'pequeno',medio:'médio',grande:'grande'}[$('config-mapa')?.value]||'médio';
     $('resumo-config').textContent=[humans+' '+(humans===1?'jogador':'jogadores'),bots+' '+(bots===1?'rival automático':'rivais automáticos'),'Mapa '+size].join('   ·   ');
   }

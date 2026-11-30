@@ -30,8 +30,14 @@
   // inclusive os efeitos aleatórios e os resultados privados deste assento.
   function agir(tipo, args = [], aceito) {
     if (!online) {
+      // Construções podem ser desfeitas enquanto nada mais acontecer no turno: guarda como estava antes.
+      const foto = DESFAZIVEIS[tipo] && jogo.fase === 'acoes' ? copiarPartida() : null;
       const ok = R[tipo](jogo, ...args);
-      if (ok) aceito?.();
+      if (ok) {
+        desfazer = foto && jogo.fase === 'acoes'
+          ? { foto, nome: tipo === 'construirLigacao' ? NOME_MODO[args[1]] : DESFAZIVEIS[tipo], turno: jogo.turno, atual: jogo.atual } : null;
+        aceito?.();
+      }
       return ok;
     }
     const sessao = online;
@@ -48,6 +54,24 @@
       sessao.enviando = false;
       if (online === sessao) atualizar();
     });
+  }
+
+  const DESFAZIVEIS = { construirLigacao: 'Ligação', construirPosto: 'Casa', evoluir: 'Cabeçote', fortificar: 'Bastião', recrutar: 'Sentinela' };
+  let desfazer = null;        // última construção do turno, se ainda puder ser desfeita: { foto, nome, turno, atual }
+  function copiarPartida() {
+    const { rng, ...estado } = jogo;
+    return { estado: structuredClone(estado), rng: typeof rng.estado === 'function' ? rng.estado() : null };
+  }
+  const podeDesfazer = () => !!desfazer && !online && jogo.fase === 'acoes' && jogo.turno === desfazer.turno && jogo.atual === desfazer.atual;
+  function desfazerConstrucao() {
+    if (!podeDesfazer()) return;
+    const { foto } = desfazer;
+    jogo = Object.assign(foto.estado, { rng: foto.rng != null ? Tabuleiro.criarRng(foto.rng) : jogo.rng });
+    desfazer = null;
+    modo = null;
+    retrato = null;
+    diarioVisto = Math.min(diarioVisto, jogo.eventos);
+    atualizar();
   }
 
   let modo = null;            // ação escolhida para fazer (ou planejar) no mapa: 'rota' | 'nave' | 'mover-nave' | 'posto'
@@ -122,7 +146,9 @@
         <input type="text" maxlength="14" value="${p.nome}" aria-label="Nome do jogador ${i + 1}">
         <select aria-label="Tipo do jogador ${i + 1}">
           <option value="humano"${p.tipo === 'humano' ? ' selected' : ''}>Humano</option>
-          <option value="bot"${p.tipo === 'bot' ? ' selected' : ''}>Bot</option>
+          <option value="bot-facil">Bot fácil</option>
+          <option value="bot"${p.tipo === 'bot' ? ' selected' : ''}>Bot normal</option>
+          <option value="bot-dificil" title="Joga como o normal, mira mais em quem está na frente e começa com 1 Madeira, 1 Barro, 1 Feno e 1 Ovelha a mais">Bot difícil</option>
           <option value="fora"${p.tipo === 'fora' ? ' selected' : ''}>Não joga</option>
         </select>
       </div>`).join('') + `
@@ -132,10 +158,20 @@
           `<option value="${chave}"${chave === 'medio' ? ' selected' : ''}>${f.nome}</option>`).join('')}</select>
       </label>
       <label class="linha-config linha-mapa">
-        <span>Arquipélago</span>
+        <span>Estilo</span>
         <select id="config-estilo"><option value="" selected>Sorteado</option>${Object.entries(R.ESTILOS).map(([chave, e]) =>
           `<option value="${chave}" title="${e.descricao}">${e.nome}</option>`).join('')}</select>
       </label>
+      <div class="previa-mapa">
+        <svg id="previa-desenho" role="img" aria-label="Prévia do arquipélago"></svg>
+        <div class="previa-lado">
+          <b id="previa-nome"></b><small id="previa-descricao"></small>
+          <button type="button" id="previa-sortear">Sortear outro mapa</button>
+          <label class="previa-codigo"><span>Código do mapa</span>
+            <input type="text" id="config-codigo" maxlength="7" spellcheck="false" autocomplete="off" aria-describedby="previa-ajuda"></label>
+          <small id="previa-ajuda">Mesmo código, tamanho e arquipélago: mesmo mapa.</small>
+        </div>
+      </div>
       <label class="linha-modulo">
         <input type="checkbox" id="config-enxame">
         <span><b>Módulo Bando</b><small>Um bando de saqueadores se aproxima e ataca os Cabeçotes. Todos defendem juntos com Sentinelas: quem mais ajuda ganha ponto, quem menos ajuda perde um Cabeçote.</small></span>
@@ -146,13 +182,59 @@
       </label>`;
   }
 
+  // Prévia do mapa na configuração. A semente da prévia é a da partida, então o que se vê é o que se joga.
+  const COR_PREVIA = { flora: '#3f7d3a', minerio: '#b5613c', cereal: '#dcbb4c', comida: '#9ccb6c', concreto: '#8f949c', ouro: '#f4d03f', vazio: '#d9c9a0' };
+  const novaSemente = () => crypto.getRandomValues(new Uint32Array(1))[0];
+  let sementePrevia = novaSemente();
+  const codigoDe = semente => (semente >>> 0).toString(36).toUpperCase();
+  function sementeDoCodigo(texto) {
+    const limpo = String(texto).trim().toLowerCase();
+    if (!/^[0-9a-z]{1,7}$/.test(limpo)) return null;
+    const n = parseInt(limpo, 36);
+    return n <= 0xffffffff ? n : null;
+  }
+  const estiloEscolhido = () => $('#config-estilo').value || Tabuleiro.sortearEstilo(sementePrevia);
+  function desenharPrevia(manterCodigo) {
+    const estilo = estiloEscolhido();
+    const tab = Tabuleiro.criarTabuleiro(Tabuleiro.criarRng(sementePrevia), $('#config-mapa').value, estilo);
+    const T = Tabuleiro.TAMANHO;
+    const hex = c => Array.from({ length: 6 }, (_, i) => {
+      const a = Math.PI / 180 * (60 * i - 30);
+      return (c.x + T * Math.cos(a)).toFixed(1) + ',' + (c.y + T * Math.sin(a)).toFixed(1);
+    }).join(' ');
+    const todas = [...tab.mares, ...tab.setores];
+    const xs = todas.map(c => c.x), ys = todas.map(c => c.y);
+    const x0 = Math.min(...xs) - T, y0 = Math.min(...ys) - T;
+    const svg = $('#previa-desenho');
+    svg.setAttribute('viewBox', `${x0} ${y0} ${Math.max(...xs) + T - x0} ${Math.max(...ys) + T - y0}`);
+    svg.innerHTML = tab.mares.map(c => `<polygon class="mar" points="${hex(c)}"/>`).join('')
+      + tab.setores.map(c => `<polygon points="${hex(c)}" fill="${COR_PREVIA[c.tipo]}"/>`
+        + (c.numero ? `<text x="${c.x}" y="${c.y + 12}" class="${c.numero === 6 || c.numero === 8 ? 'forte' : ''}">${c.numero}</text>` : '')).join('');
+    const ilhas = new Set(tab.setores.filter(s => !s.ilhota).map(s => s.ilha)).size;
+    const ilhotas = new Set(tab.setores.filter(s => s.ilhota).map(s => s.ilha)).size;
+    $('#previa-nome').textContent = R.ESTILOS[estilo].nome;
+    $('#previa-descricao').textContent = `${R.ESTILOS[estilo].descricao} ${plural(ilhas, 'ilha', 'ilhas')} e ${plural(ilhotas, 'ilhota', 'ilhotas')}.`;
+    if (!manterCodigo) $('#config-codigo').value = codigoDe(sementePrevia);
+  }
+  function ligarPrevia() {
+    $('#config-mapa').addEventListener('change', () => desenharPrevia());
+    $('#config-estilo').addEventListener('change', () => desenharPrevia());
+    $('#previa-sortear').addEventListener('click', () => { sementePrevia = novaSemente(); desenharPrevia(); });
+    $('#config-codigo').addEventListener('input', evento => {
+      const semente = sementeDoCodigo(evento.target.value);
+      evento.target.classList.toggle('invalido', semente === null);
+      if (semente !== null) { sementePrevia = semente; desenharPrevia(true); }
+    });
+    desenharPrevia();
+  }
+
   function comecar() {
     const jogadores = [];
     document.querySelectorAll('.linha-config:not(.linha-mapa)').forEach((linha, i) => {
       const tipo = linha.querySelector('select').value;
       if (tipo === 'fora') return;
       const nome = linha.querySelector('input').value.replace(/[<>&"']/g, '').trim() || `Jogador ${i + 1}`;
-      jogadores.push({ nome, bot: tipo === 'bot' });
+      jogadores.push({ nome, bot: tipo.startsWith('bot'), nivel: tipo === 'bot-facil' ? 'facil' : tipo === 'bot-dificil' ? 'dificil' : 'normal' });
     });
     if (jogadores.length < 2) {
       $('#erro-config').textContent = 'É preciso pelo menos 2 jogadores.';
@@ -160,21 +242,25 @@
     }
     $('#erro-config').textContent = '';
     clearTimeout(temporizadorBot);
-    const semente = crypto.getRandomValues(new Uint32Array(1))[0];
+    const semente = sementePrevia;
     jogo = R.novoJogo({
       jogadores, semente,
       mapa: $('#config-mapa').value,
-      estilo: $('#config-estilo').value,
+      estilo: estiloEscolhido(),
       enxame: $('#config-enxame').checked,
       contratos: $('#config-contratos').checked,
     });
     prepararMesa();
     definirInicio(false);
     atualizar();
+    // A próxima partida começa com outro mapa, a não ser que alguém digite um código.
+    sementePrevia = novaSemente();
+    desenharPrevia();
   }
 
   function prepararMesa() {
     modo = null;
+    desfazer = null;
     sentinelaEscolhida = null;
     naveEscolhida = null;
     pecaInicial = 'rota';
@@ -709,7 +795,7 @@
       return `
         <article class="pj${ativo ? ' ativo' : ''}${jogo.vencedor === j.id ? ' vencedor' : ''}" style="--cor:${j.cor}">
           <div class="pj-topo">
-            <span class="bolinha"></span><b>${j.nome}</b>${j.bot ? '<em>bot</em>' : ''}
+            <span class="bolinha"></span><b>${j.nome}</b>${j.bot ? `<em>bot${j.nivel === 'facil' ? ' fácil' : j.nivel === 'dificil' ? ' difícil' : ''}</em>` : ''}
             ${ativo ? `<span class="pj-vez">${j.bot && !pausado ? 'jogando' : 'na vez'}</span>` : ''}
             <span class="pontos" title="Pontos visíveis">${pontos}<small>/${R.PONTOS_VITORIA}</small></span>
           </div>
@@ -1197,8 +1283,25 @@
       ${contratos}`;
   }
 
+  // Quantas vezes saiu cada soma, comparado com o esperado para o total de rolagens.
+  function estatisticaDosDados() {
+    const r = jogo.rolagens;
+    if (!Array.isArray(r)) return '';
+    const total = r.reduce((s, n) => s + n, 0);
+    const teto = Math.max(1, ...r, Math.ceil(total / 6));
+    const barras = r.map((n, i) => {
+      const soma = i + 2;
+      const esperado = total * (6 - Math.abs(7 - soma)) / 36;
+      return `<li class="${soma === 7 ? 'sete' : ''}" title="${soma}: saiu ${plural(n, 'vez', 'vezes')}; o esperado era ${esperado.toFixed(1)}">
+        <span class="coluna"><i style="height:${n / teto * 100}%"></i><u style="bottom:${esperado / teto * 100}%"></u></span><b>${soma}</b><small>${n}</small></li>`;
+    }).join('');
+    return `<section class="dados-stats"><h4>Dados <small>${plural(total, 'rolagem', 'rolagens')} · o traço é o esperado</small></h4><ol>${barras}</ol></section>`;
+  }
+
   function abaRegistro() {
-    return `<ol class="registro">${jogo.diario.slice(-60).reverse().map(e =>
+    const mapa = !online && jogo.semente != null && R.ESTILOS[jogo.estilo]
+      ? `<p class="mapa-codigo">Mapa <b>${R.ESTILOS[jogo.estilo].nome}</b> · ${R.FORMATOS[jogo.formato].nome} · código <b>${codigoDe(jogo.semente)}</b></p>` : '';
+    return `${estatisticaDosDados()}${mapa}<ol class="registro">${jogo.diario.slice(-60).reverse().map(e =>
       `<li style="--cor:${jogo.jogadores[e.autor].cor}"><span class="bolinha"></span>${e.texto}</li>`).join('')}</ol>`;
   }
 
@@ -1219,6 +1322,7 @@
         <h3>Agora</h3>
         ${aviso}
         ${avisoPlano ? `<p class="aviso-ataque">${avisoPlano}</p>` : ''}
+        ${podeDesfazer() && vezDoFoco() ? `<button class="desfazer" data-acao="desfazer" title="Volta ao instante antes desta construção. Some assim que você fizer qualquer outra coisa.">↶ Desfazer: ${desfazer.nome}</button>` : ''}
         ${oQueFazerAgora()}
       </section>
       ${resumoDaEspera(eu)}
@@ -1289,6 +1393,7 @@
     switch (acao) { // o que vale a qualquer momento
       case 'fechar-fim': fimDispensado = true; return atualizar();
       case 'aba': aba = valor; return atualizar();
+      case 'desfazer': return desfazerConstrucao();
       case 'revelar': reveladoPara = humanoAgindo(); return atualizar();
       case 'pausa': pausado = !pausado; return atualizar();
       case 'passo': // passo a passo: o bot faz uma jogada por clique
@@ -1395,6 +1500,7 @@
   // ---------- ciclo principal ----------
 
   function atualizar() {
+    if (desfazer && !podeDesfazer()) desfazer = null;
     // Depois de um 7, os bots descartam na hora; os humanos escolhem no painel.
     if (!online && jogo.fase === 'descartar') Bot.descartar(jogo);
     if (jogo.fase !== 'descartar') descarte = {};
@@ -1491,7 +1597,7 @@
       // Partidas salvas antes dos estilos de arquipélago não têm "estilo": foram geradas pelo clássico.
       const estilo = Object.hasOwn(R.ESTILOS, e.estilo || '') ? e.estilo : 'classico';
       const base = R.novoJogo({jogadores, semente: e.semente, mapa: e.formato, estilo, enxame: !!e.enxame, contratos: !!e.contratos});
-      if (!base.setores[e.anomalia] || Object.keys(base).some(k => !['rng', 'setores', 'mares', 'entrepostos', 'vertices', 'arestas', 'estilo'].includes(k) && !Object.hasOwn(e, k))) return null;
+      if (!base.setores[e.anomalia] || Object.keys(base).some(k => !['rng', 'setores', 'mares', 'entrepostos', 'vertices', 'arestas', 'estilo', 'rolagens'].includes(k) && !Object.hasOwn(e, k))) return null;
       for (const v of s.construcoes) {
         if (!Object.hasOwn(base.vertices, v.id) || (v.dono !== null && !jogadores[v.dono]) ||
             ![0, 1, 2, 3].includes(v.nivel) || (v.sentinela && !jogadores[v.sentinela.dono])) return null;
@@ -1536,6 +1642,7 @@
   }
 
   montarConfiguracao();
+  ligarPrevia();
   $('#comecar').addEventListener('click', comecar);
   $('#tabuleiro').addEventListener('click', cliqueTabuleiro);
   $('#palco').addEventListener('mousemove', moverDica);
@@ -1546,8 +1653,7 @@
   window.VilasEVelas = {
     aplicarOnline,
     get jogo() { return jogo; },
-    get modo() { return modo; },
-    get pecaInicial() { return pecaInicial; },
+    get modo() { return modo; },    get pecaInicial() { return pecaInicial; },
     alvos: () => jogo ? alvosValidos() : {vertices: new Set(), arestas: new Set(), setores: new Set(), plano: false},
     executarAlvo,
     atualizar: () => jogo && atualizar(), voltarAoInicio, continuar, temPartida: () => !!lerPartida(),
