@@ -1,7 +1,17 @@
+import type { EstiloMapa } from '@vivelas/conteudo';
 import type { EventoVisivel, TipoEvento } from '@vivelas/motor';
 
 export const nomesBots = ['Bento', 'Marina', 'Tomé'] as const;
 export const nomeLocalPadrao = 'Navegante';
+
+export const descricoesEstilosMapa: Readonly<Record<EstiloMapa, string>> = {
+  marAberto: 'Ilhas de tamanho parecido, espalhadas.',
+  terraFirme: 'Uma ilha grande e ilhas pequenas ao redor.',
+  ilhasIrmas: 'Mais ilhas, com distribuição equilibrada de terra.',
+  cordilheira: 'Ilhas compridas e estreitas.',
+  passagem: 'Duas costas nas bordas e ilhotas de ouro no meio.',
+  sertao: 'Uma ilha grande cortada por uma faixa de Deserto.',
+};
 
 export function fraseConexao(estado: string): string {
   if (estado === 'reconectando') return 'A conexão caiu. Estamos reconectando à sua sala.';
@@ -48,6 +58,16 @@ export const nomes: Readonly<Record<string, string>> = {
   reliquia: 'Relíquia',
   bando: 'Bando',
   contratos: 'Contratos',
+  sorteado: 'Surpresa',
+  marAberto: 'Mar Aberto',
+  terraFirme: 'Terra Firme',
+  ilhasIrmas: 'Ilhas Irmãs',
+  cordilheira: 'Cordilheira',
+  passagem: 'Passagem',
+  sertao: 'Sertão',
+  facil: 'Fácil',
+  normal: 'Normal',
+  dificil: 'Difícil',
   pequeno: 'Ilhas próximas',
   medio: 'Travessia',
   grande: 'Grande arquipélago',
@@ -227,6 +247,10 @@ export const frasesErros: Readonly<Record<string, string>> = {
   versaoEsquemaInvalida: 'Esta partida usa um formato de dados incompatível.',
   migracaoAusenteOuAmbigua: 'Esta partida precisa de uma atualização antes de ser aberta.',
   migracaoNaoAvancou: 'Não foi possível atualizar os dados da partida.',
+  estiloDesconhecido: 'Esse estilo de mapa não está disponível. Revise a configuração.',
+  contagensDeCartasIncompativeis: 'Não foi possível preparar a decisão do bot. Tente novamente.',
+  opcoesSimulacaoInvalidas: 'A configuração do bot não é válida. Reabra a partida.',
+  visaoSemObservador: 'Não foi possível identificar o lugar do bot na mesa.',
   mapaSemSementesViaveis: 'Não foi possível gerar este mapa. Tente uma nova partida.',
   regrasDesconhecidas: 'Esta edição das regras não está disponível.',
   mensagemMalformada: 'A mensagem recebida não pôde ser lida. Tente reconectar.',

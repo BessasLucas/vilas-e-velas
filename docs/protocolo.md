@@ -1,6 +1,6 @@
 # Protocolo de partidas — versão 1
 
-`@vivelas/protocolo` exporta `VERSAO_PROTOCOLO = 1`, os tipos e os validadores manuais de HTTP e WebSocket. O código de produção do pacote não importa Workers nem Node; os tipos do motor são importados com `import type`. Os validadores devolvem `{ ok: true, valor }` ou `{ ok: false, erro: { codigo, params? } }` e recusam campos inesperados nos envelopes. A validação de uma intenção de jogo permanece no motor.
+`@vivelas/protocolo` exporta `VERSAO_PROTOCOLO = 1`, os tipos e os validadores manuais de HTTP e WebSocket. O código de produção do pacote não importa Workers nem Node; os tipos do motor são importados com `import type`. O conteúdo fornece a edição atual e o catálogo versionado de estilos. Os validadores devolvem `{ ok: true, valor }` ou `{ ok: false, erro: { codigo, params? } }` e recusam campos inesperados nos envelopes. A validação de uma intenção de jogo permanece no motor.
 
 ## Identidade e HTTP
 
@@ -52,8 +52,8 @@ Resumo público retornado por `GET /api/partidas/ABCD234`:
   "estado":"sala",
   "anfitriao":"01K00000000000000000000000",
   "config":{
-    "regras":{"id":"classico","versao":1,"modulos":[]},
-    "mapa":{"id":"pequeno"},
+    "regras":{"id":"classico","versao":2,"modulos":[]},
+    "mapa":{"id":"pequeno","opcoes":{"estilo":"sorteado"}},
     "vagas":2,
     "relogio":{"decisaoMs":90000,"trocaMs":45000,"descarteMs":45000,"pausaMs":1800000,"abandonoMs":604800000,"botMs":250}
   },
@@ -80,12 +80,12 @@ Os resumos de `/api/eu` têm a mesma forma dos itens de histórico. `iniciadaEm`
 
 ## Configuração da sala
 
-`ConfigSala` contém `regras`, `mapa`, `vagas` e `relogio`. Na criação, `validarCriarSala` completa campos ausentes e relógio parcial com os padrões abaixo. Na reconfiguração por WebSocket, envia-se a configuração completa. Limites de jogadores, mapas, versões e módulos disponíveis são conferidos contra o conteúdo e o motor; `classico@1` aceita 2–4 jogadores. Os seis pares de cor/brasão disponíveis são dados de apresentação em `packages/conteudo/src/aparencia.ts`.
+`ConfigSala` contém `regras`, `mapa`, `vagas` e `relogio`. Na criação, `validarCriarSala` completa campos ausentes e relógio parcial com os padrões abaixo. Na reconfiguração por WebSocket, envia-se a configuração completa. Limites de jogadores, mapas, versões e módulos disponíveis são conferidos contra o conteúdo e o motor; `classico@1` e `classico@2` aceitam 2–4 jogadores; a criação sem edição explícita usa `resolverRegrasAtuais('classico')` (atualmente 2). Os seis pares de cor/brasão disponíveis são dados de apresentação em `packages/conteudo/src/aparencia.ts`.
 
 | Campo | Padrão |
 |---|---|
-| `regras` | `{ "id":"classico", "versao":1, "modulos":[] }`; base implícita, expansões `bando` e `contratos`. |
-| `mapa` | `{ "id":"pequeno" }`; também existem `medio` e `grande`. |
+| `regras` | `{ "id":"classico", "versao":2, "modulos":[] }`; resolvido pelo conteúdo, base implícita, expansões `bando` e `contratos`. |
+| `mapa` | `{ "id":"pequeno", "opcoes":{"estilo":"sorteado"} }`; também existem `medio` e `grande`. |
 | `vagas` | `4` |
 | `relogio.decisaoMs` | `90000` |
 | `relogio.trocaMs` | `45000` |
@@ -94,7 +94,9 @@ Os resumos de `/api/eu` têm a mesma forma dos itens de histórico. `iniciadaEm`
 | `relogio.abandonoMs` | `604800000`, sem humano conectado; maior que `pausaMs`. |
 | `relogio.botMs` | `250`, intervalo entre decisões automáticas. |
 
-Todos os tempos são inteiros positivos. Sementes não são configuráveis pelo cliente e não aparecem em nenhuma mensagem. `botMinimo` só resolve pendências com `padrao` e encerra a fase de ações; a substituição por um bot mais capaz preservará a interface `decidir(visao, acoes, sorteio)`.
+Todos os tempos são inteiros positivos. Sementes não são configuráveis pelo cliente e não aparecem em nenhuma mensagem. Bots usam `criarBot` e a interface `decidir(visao, acoes, sorteio)`. Cada assento de bot pode ter `nivelBot: "facil" | "normal" | "dificil"`; a omissão significa `normal`, inclusive para salas antigas. Humanos substituídos por ausência ou desistência sempre usam `normal`. O nível pertence aos metadados da sala, nunca a `ConfigPartida.jogadores` ou ao estado do motor.
+
+`mapa.opcoes.estilo` aceita `sorteado`, `marAberto`, `terraFirme`, `ilhasIrmas`, `cordilheira`, `passagem` e `sertao`. O motor resolve o sorteio com a semente do mapa; a visão e a geografia identificam o estilo efetivo. Sem estilo explícito, a edição 1 conserva `marAberto` e a edição 2 usa `sorteado`. Valores desconhecidos são recusados na fronteira. `geografia.estilo` é opcional na leitura para permitir fotografias antigas.
 
 ## Cliente → servidor
 
@@ -108,7 +110,8 @@ Todo quadro é texto JSON com `v:1` e discriminante `tipo`. Um único comando de
 | `sala/trocarAssento` | `{"v":1,"tipo":"sala","acao":"trocarAssento","assento":1}` | Muda para uma vaga livre. |
 | `sala/trocarCor` | `{"v":1,"tipo":"sala","acao":"trocarCor","cor":"#2463B4"}` | Escolhe uma cor disponível da lista do servidor. |
 | `sala/expulsar` | `{"v":1,"tipo":"sala","acao":"expulsar","assento":1}` | Anfitrião libera o assento indicado. |
-| `sala/preencherBots` | `{"v":1,"tipo":"sala","acao":"preencherBots"}` | Anfitrião preenche todas as vagas livres com bots. |
+| `sala/preencherBots` | `{"v":1,"tipo":"sala","acao":"preencherBots","nivel":"normal"}` | Anfitrião preenche todas as vagas livres; `nivel` é opcional e vale `normal` quando omitido. |
+| `sala/configurarBot` | `{"v":1,"tipo":"sala","acao":"configurarBot","assento":1,"nivel":"dificil"}` | Anfitrião altera o nível de um bot nativo antes de iniciar; humanos e assentos inexistentes são recusados. |
 | `sala/iniciar` | `{"v":1,"tipo":"sala","acao":"iniciar"}` | Anfitrião inicia usando os assentos ocupados. |
 | `comando` | `{"v":1,"tipo":"comando","id":"cmd-1","comando":{"jogador":0,"tipo":"padrao"}}` | Aplica uma intenção validada pelo motor. |
 | `desistir` | `{"v":1,"tipo":"desistir"}` | Substituição definitiva por bot, com resultado `abandono`. |
@@ -117,7 +120,7 @@ Todo quadro é texto JSON com `v:1` e discriminante `tipo`. Um único comando de
 Reconfiguração completa pelo anfitrião:
 
 ```json
-{"v":1,"tipo":"sala","acao":"configurar","config":{"regras":{"id":"classico","versao":1,"modulos":["contratos"]},"mapa":{"id":"medio"},"vagas":3,"relogio":{"decisaoMs":90000,"trocaMs":45000,"descarteMs":45000,"pausaMs":1800000,"abandonoMs":604800000,"botMs":250}}}
+{"v":1,"tipo":"sala","acao":"configurar","config":{"regras":{"id":"classico","versao":2,"modulos":["contratos"]},"mapa":{"id":"medio","opcoes":{"estilo":"ilhasIrmas"}},"vagas":3,"relogio":{"decisaoMs":90000,"trocaMs":45000,"descarteMs":45000,"pausaMs":1800000,"abandonoMs":604800000,"botMs":250}}}
 ```
 
 `comando.id` aceita 1–128 caracteres de `a-z`, `A-Z`, `0-9`, `_`, `.`, `:`, `-`. O cliente conserva o mesmo ID ao reenviar a mesma intenção. A chave de idempotência é `(assento, id)` e permanece no SQLite após reinício. Um `avanco.id` confirma essa intenção; reenvio não reaplica nem repete a transmissão para os rivais.
@@ -127,15 +130,15 @@ Reconfiguração completa pelo anfitrião:
 `bemVindo` contém a fotografia atual, a identidade do assento e os eventos faltantes. Na sala de espera, `visao` e `geografia` são `null`. `assento:null` indica espectador ainda sem vaga. Exemplo válido de sala vazia encerrada (o antigo anfitrião permanece como referência histórica):
 
 ```json
-{"v":1,"tipo":"bemVindo","assento":null,"sala":{"id":"01K00000000000000000000001","codigo":"ABCD234","estado":"encerrada","anfitriao":"01K00000000000000000000000","config":{"regras":{"id":"classico","versao":1,"modulos":[]},"mapa":{"id":"pequeno"},"vagas":2,"relogio":{"decisaoMs":90000,"trocaMs":45000,"descarteMs":45000,"pausaMs":1800000,"abandonoMs":604800000,"botMs":250}},"assentos":[],"pausada":false},"geografia":null,"visao":null,"acoes":[],"prazos":[],"n":-1,"eventos":[]}
+{"v":1,"tipo":"bemVindo","assento":null,"sala":{"id":"01K00000000000000000000001","codigo":"ABCD234","estado":"encerrada","anfitriao":"01K00000000000000000000000","config":{"regras":{"id":"classico","versao":2,"modulos":[]},"mapa":{"id":"pequeno","opcoes":{"estilo":"sorteado"}},"vagas":2,"relogio":{"decisaoMs":90000,"trocaMs":45000,"descarteMs":45000,"pausaMs":1800000,"abandonoMs":604800000,"botMs":250}},"assentos":[],"pausada":false},"geografia":null,"visao":null,"acoes":[],"prazos":[],"n":-1,"eventos":[]}
 ```
 
-Em jogo, `geografia` contém exatamente a geografia liberada pelo motor (`formato`, `terrenos`, `mares`, `vertices`, `arestas`, `entrepostos`). Ela é enviada em `bemVindo` ao iniciar a partida e em cada reconexão. `visao` usa `VisaoDinamica`: a visão do motor sem `geografia` e sem `sementeMapa`. Embora a semente do mapa seja pública no contrato do motor, o transporte T2 omite ambas as sementes conforme a restrição desta tarefa.
+Em jogo, `geografia` contém exatamente a geografia liberada pelo motor (`formato`, `estilo`, `terrenos`, `mares`, `vertices`, `arestas`, `entrepostos`). Ela é enviada em `bemVindo` ao iniciar a partida e em cada reconexão. `visao` usa `VisaoDinamica`: a visão do motor sem `geografia` e sem `sementeMapa`. Embora a semente do mapa seja pública no contrato do motor, o transporte T2 omite ambas as sementes conforme a restrição desta tarefa.
 
 `avanco` carrega os novos eventos, a visão dinâmica atual, as ações do destinatário e os prazos. Não há geografia nesses quadros. A visão dinâmica é uma fotografia substituível; não exige aplicar diferenças de objetos nem reconstruir o estado a partir dos eventos. Metadados pequenos de regras/mapa continuam na fotografia para identificar a edição. Exemplo reduzido de valores, com todos os campos do envelope e da visão:
 
 ```json
-{"v":1,"tipo":"avanco","id":"cmd-1","n":3,"eventos":[{"n":3,"tipo":"turnoEncerrado","turno":1,"autor":0,"dados":{"jogador":0,"proximo":1}}],"visao":{"versaoEsquema":1,"regras":{"id":"classico","versao":1,"modulos":[]},"mapa":{"id":"pequeno"},"fase":"rolar","atual":1,"turno":1,"vencedor":null,"construcoes":{},"ligacoes":{},"jogadores":[{"id":0,"bot":false},{"id":1,"bot":false}],"modulos":{}},"acoes":[],"prazos":[{"jogador":1,"tipo":"rolar","venceEm":1796058150000}]}
+{"v":1,"tipo":"avanco","id":"cmd-1","n":3,"eventos":[{"n":3,"tipo":"turnoEncerrado","turno":1,"autor":0,"dados":{"jogador":0,"proximo":1}}],"visao":{"versaoEsquema":2,"regras":{"id":"classico","versao":2,"modulos":[]},"mapa":{"id":"pequeno","opcoes":{"estilo":"marAberto"}},"fase":"rolar","atual":1,"turno":1,"vencedor":null,"construcoes":{},"ligacoes":{},"jogadores":[{"id":0,"bot":false},{"id":1,"bot":false}],"modulos":{}},"acoes":[],"prazos":[{"jogador":1,"tipo":"rolar","venceEm":1796058150000}]}
 ```
 
 Os valores de `jogadores`, `modulos`, `construcoes`, `ligacoes` e `acoes` reais vêm diretamente da projeção do motor. O exemplo acima ilustra o formato sem reproduzir um tabuleiro inteiro. Não se deve produzir jogadas a partir desses exemplos: o cliente usa somente as ações que recebeu.
@@ -143,7 +146,7 @@ Os valores de `jogadores`, `modulos`, `construcoes`, `ligacoes` e `acoes` reais 
 `sala` substitui o resumo da sala; exemplo após sua última pessoa sair:
 
 ```json
-{"v":1,"tipo":"sala","sala":{"id":"01K00000000000000000000001","codigo":"ABCD234","estado":"encerrada","anfitriao":"01K00000000000000000000000","config":{"regras":{"id":"classico","versao":1,"modulos":[]},"mapa":{"id":"pequeno"},"vagas":2,"relogio":{"decisaoMs":90000,"trocaMs":45000,"descarteMs":45000,"pausaMs":1800000,"abandonoMs":604800000,"botMs":250}},"assentos":[],"pausada":false}}
+{"v":1,"tipo":"sala","sala":{"id":"01K00000000000000000000001","codigo":"ABCD234","estado":"encerrada","anfitriao":"01K00000000000000000000000","config":{"regras":{"id":"classico","versao":2,"modulos":[]},"mapa":{"id":"pequeno","opcoes":{"estilo":"sorteado"}},"vagas":2,"relogio":{"decisaoMs":90000,"trocaMs":45000,"descarteMs":45000,"pausaMs":1800000,"abandonoMs":604800000,"botMs":250}},"assentos":[],"pausada":false}}
 ```
 
 As demais mensagens:

@@ -21,3 +21,4 @@ package-lock.json
 apps/web/test/resultados/**
 apps/web/test/relatorio/**
 apps/web/public/arte/**
+.claude/**

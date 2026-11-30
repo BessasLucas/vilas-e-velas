@@ -1,3 +1,4 @@
+import { resolverRegrasAtuais, estilosMapaV1 } from '@vivelas/conteudo';
 import { acoesLegais, aplicar, criarPartida, eventosVisiveis, visao } from '@vivelas/motor';
 import { describe, expect, it } from 'vitest';
 import {
@@ -73,6 +74,8 @@ describe('fronteira do protocolo', () => {
         tipo: 'sala' as const,
         acao,
       })),
+      { v: 1, tipo: 'sala', acao: 'preencherBots', nivel: 'facil' },
+      { v: 1, tipo: 'sala', acao: 'configurarBot', assento: 1, nivel: 'dificil' },
       { v: 1, tipo: 'sala', acao: 'trocarAssento', assento: 1 },
       { v: 1, tipo: 'sala', acao: 'expulsar', assento: 1 },
       { v: 1, tipo: 'sala', acao: 'trocarCor', cor: '#2463B4' },
@@ -160,6 +163,37 @@ describe('fronteira do protocolo', () => {
       { sementes: { jogo: 1 } },
     ])
       expect(validarCriarSala(entrada).ok).toBe(false);
+  });
+
+  it('usa regras atuais, sorteia estilo por padrão e valida estilos e níveis conhecidos', () => {
+    const padrao = validarCriarSala({});
+    expect(padrao.ok && padrao.valor.regras.versao).toBe(resolverRegrasAtuais('classico').versao);
+    expect(padrao.ok && padrao.valor.mapa.opcoes?.estilo).toBe('sorteado');
+    for (const estilo of ['sorteado', ...Object.keys(estilosMapaV1)]) {
+      expect(validarCriarSala({ mapa: { id: 'medio', opcoes: { estilo } } }).ok).toBe(true);
+    }
+    for (const estilo of ['inexistente', 1, null]) {
+      expect(validarCriarSala({ mapa: { id: 'medio', opcoes: { estilo } } }).ok).toBe(false);
+    }
+    for (const nivel of ['facil', 'normal', 'dificil']) {
+      expect(
+        validarMensagemCliente({ v: 1, tipo: 'sala', acao: 'configurarBot', assento: 1, nivel }).ok,
+      ).toBe(true);
+      expect(
+        validarRespostaSala({ ...sala, assentos: [{ ...sala.assentos[0], nivelBot: nivel }] }).ok,
+      ).toBe(true);
+    }
+    for (const nivel of ['impossivel', 2, null]) {
+      expect(
+        validarMensagemCliente({ v: 1, tipo: 'sala', acao: 'configurarBot', assento: 1, nivel }).ok,
+      ).toBe(false);
+      expect(validarMensagemCliente({ v: 1, tipo: 'sala', acao: 'preencherBots', nivel }).ok).toBe(
+        false,
+      );
+      expect(
+        validarRespostaSala({ ...sala, assentos: [{ ...sala.assentos[0], nivelBot: nivel }] }).ok,
+      ).toBe(false);
+    }
   });
 
   it('valida todos os retornos HTTP e recusa e-mail ou dados adicionais', () => {

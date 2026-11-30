@@ -13,6 +13,16 @@ import { createRequire } from 'node:module';
 import type { Comando, Estado } from '../../src/index.js';
 import { criarContexto } from '../../src/nucleo.js';
 import { ordemPreparacao, pontuacao } from '../../src/modulos/base-consultas.js';
+import type { EstiloMapa } from '@vivelas/conteudo';
+
+export const estilosLegado: Record<EstiloMapa, string> = {
+  marAberto: 'classico',
+  terraFirme: 'continente',
+  ilhasIrmas: 'irmas',
+  cordilheira: 'cordilheira',
+  passagem: 'passagem',
+  sertao: 'sertao',
+};
 
 // Esta fronteira é deliberadamente não tipada: o oráculo CommonJS precede TypeScript.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -69,6 +79,7 @@ export function criarOraculo(estado: Estado, sementeJogo: number): Legado {
   const jogo = Regras.novoJogo({
     jogadores: estado.jogadores.map((j) => ({ nome: String(j.id), bot: j.bot })),
     mapa: estado.mapa.id,
+    estilo: estilosLegado[estado.geografia.estilo],
     semente: estado.sementeMapa,
     enxame: !!estado.modulos.bando,
     contratos: !!estado.modulos.contratos,
@@ -159,6 +170,8 @@ export function normalizarOraculo(jogo: Legado): Legado {
     cartas: { baralho: jogo.baralho, cartaJogada: jogo.cartaJogada },
     pontuacao: { donoRede: jogo.donoRede },
     estatisticas: {
+      rolagens: jogo.rolagens,
+      historicoPontos: jogo.historicoPontos,
       jogadores: Object.fromEntries(
         jogo.jogadores.map((j: Legado) => [
           j.id,

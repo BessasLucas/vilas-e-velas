@@ -19,7 +19,7 @@ const modulo = (visao: Visao, id: string): Registro =>
 const jogadorPorId = (visao: Visao, id: number): Registro | undefined =>
   visao.jogadores.find((jogador) => jogador.id === id);
 
-function idDoObservador(visao: Visao): number {
+export function idDoObservador(visao: Visao): number {
   const proprio = visao.jogadores.find(
     (jogador) => objeto(jogador.recursos) || Array.isArray(jogador.cartas),
   );
@@ -27,7 +27,7 @@ function idDoObservador(visao: Visao): number {
   return proprio.id;
 }
 
-function recursosDe(valor: unknown): Recursos {
+export function recursosDe(valor: unknown): Recursos {
   if (!objeto(valor)) return {};
   return Object.fromEntries(
     RECURSOS.flatMap((recurso) => {
@@ -46,7 +46,7 @@ function acoesDisponiveis(acoes: AcaoLegal[]): AcaoLegal[] {
   return acoes.filter((acao) => acao.pagavel !== false && !acao.motivo && acao.tipo !== 'padrao');
 }
 
-function expandir(jogador: number, acao: AcaoLegal): Candidato[] {
+export function expandir(jogador: number, acao: AcaoLegal): Candidato[] {
   let comandos: Comando[] = [{ jogador, tipo: acao.tipo }];
   for (const [parametro, valores] of Object.entries(acao.alvos ?? {})) {
     comandos = comandos.flatMap((comando) =>
@@ -135,7 +135,7 @@ function situacao(visao: Visao, jogador: number) {
   return { tipos, ilhas, temCosta };
 }
 
-function valorVertice(
+export function valorVertice(
   visao: Visao,
   id: string,
   jogador: number,
@@ -171,7 +171,7 @@ function aceita(visao: Visao, aresta: string, peca: string): boolean {
   return !!alvo && (peca === 'barco' ? alvo.agua : alvo.terra);
 }
 
-function valorLigacao(
+export function valorLigacao(
   visao: Visao,
   arestaId: string,
   peca: string,
@@ -251,7 +251,7 @@ function distanciaPorLigacao(
   return null;
 }
 
-function producaoVertice(visao: Visao, vertice: string): number {
+export function producaoVertice(visao: Visao, vertice: string): number {
   return visao.geografia.vertices[vertice]!.terrenos.reduce(
     (soma, id) => soma + forca(visao.geografia.terrenos[id]!.numero),
     0,
@@ -339,7 +339,7 @@ function custosObjetivos(acoes: AcaoLegal[], configuracao: ConfiguracaoEstrategi
     .map(({ acao }) => acao.custo!);
 }
 
-function falta(custo: Recursos, mao: Recursos): number {
+export function falta(custo: Recursos, mao: Recursos): number {
   return RECURSOS_BASICOS.reduce(
     (soma, recurso) => soma + Math.max(0, quantidade(custo, recurso) - quantidade(mao, recurso)),
     0,

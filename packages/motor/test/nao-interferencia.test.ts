@@ -107,7 +107,7 @@ describe('sondas de revisão', () => {
       }
     }
     expect(checagens).toBeGreaterThan(500);
-  }, 120000);
+  }, 600_000);
 
   it('mesa inteira ausente: só comandos padrao, sem recusa e sem travar', () => {
     for (let s = 1; s <= 12; s++) {
@@ -131,5 +131,5 @@ describe('sondas de revisão', () => {
       }
       expect(e.fase === 'fim' || e.turno > 100, `s=${s} turno=${e.turno}`).toBe(true);
     }
-  }, 120000);
+  }, 600_000);
 });

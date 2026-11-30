@@ -5,6 +5,11 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
-    "@vivelas/motor": "0.0.0"
+    "@vivelas/motor": "0.0.0",
+    "@vivelas/conteudo": "0.0.0"
+  },
+  "scripts": {
+    "medir:cpu": "cd ../.. && MEDIR_BOTS=cpu vitest run packages/bots/test/medicao.test.ts",
+    "medir:forca": "cd ../.. && MEDIR_BOTS=forca vitest run packages/bots/test/medicao.test.ts"
   }
 }

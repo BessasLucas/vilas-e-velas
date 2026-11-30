@@ -12,6 +12,7 @@ import {
 } from './oraculo.js';
 import { sortearJogada } from './jogadas.js';
 import type { Comando } from '../../src/index.js';
+import { estilosMapaV1 } from '@vivelas/conteudo';
 
 const quantidade = Number(process.env.PARIDADE_PARTIDAS ?? 300);
 if (!Number.isSafeInteger(quantidade) || quantidade < 1)
@@ -23,7 +24,7 @@ export function testarLote(lote: number): void {
   );
   describe('paridade de partidas completas', () => {
     it(
-      `lote ${lote + 1}/${lotes}: ${quantidade} partidas no total; 3 formatos × 2–4 jogadores × 4 combinações de módulos`,
+      `lote ${lote + 1}/${lotes}: ${quantidade} partidas v2; 6 estilos × 3 formatos × 2–4 jogadores × 4 combinações de módulos`,
       () => {
         let jogadas = 0,
           recusas = 0,
@@ -35,8 +36,9 @@ export function testarLote(lote: number): void {
           const inicioPartida = performance.now(),
             jogadasAntes = jogadas;
           const formato = ['pequeno', 'medio', 'grande'][partida % 3]!;
-          const jogadores = 2 + (Math.floor(partida / 3) % 3);
-          const combinacao = Math.floor(partida / 9) % 4;
+          const estilo = Object.keys(estilosMapaV1)[Math.floor(partida / 3) % 6]!;
+          const jogadores = 2 + (Math.floor(partida / 18) % 3);
+          const combinacao = Math.floor(partida / 54) % 4;
           const modulos = [
             ...(combinacao & 1 ? ['bando'] : []),
             ...(combinacao & 2 ? ['contratos'] : []),
@@ -45,15 +47,15 @@ export function testarLote(lote: number): void {
           const sorteio = Tabuleiro.criarRng((0x12345678 + partida * 997) >>> 0) as () => number;
           let estado = criarPartida(
             {
-              regras: { id: 'classico', versao: 1, modulos },
-              mapa: { id: formato },
+              regras: { id: 'classico', versao: 2, modulos },
+              mapa: { id: formato, opcoes: { estilo } },
               jogadores: Array.from({ length: jogadores }, (_, id) => ({ id })),
             },
             sementes,
           );
           const legado = criarOraculo(estado, sementes.jogo);
           const contextoErro = (indice: number, comando: Comando | null): string =>
-            `partida=${partida} mapa=${formato} jogadores=${jogadores} modulos=${modulos} sementes=${JSON.stringify(sementes)} jogada=${indice} comando=${JSON.stringify(comando)}`;
+            `partida=${partida} mapa=${formato} estilo=${estilo} jogadores=${jogadores} modulos=${modulos} sementes=${JSON.stringify(sementes)} jogada=${indice} comando=${JSON.stringify(comando)}`;
           const comparar = (indice: number, comando: Comando | null): void => {
             const divergencia = primeiraDiferenca(
               normalizarNovo(estado),

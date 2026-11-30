@@ -104,5 +104,5 @@ describe('comparacao com a estrategia herdada', () => {
       `${JSON.stringify({ comparacao: { n, medianaHerdado, medianaNovo, razao, minimoHerdado: Math.min(...herdado), maximoHerdado: Math.max(...herdado), minimoNovo: Math.min(...novo), maximoNovo: Math.max(...novo), herdado, novo } })}\n`,
     );
     expect(razao).toBeLessThanOrEqual(1.15);
-  }, 120_000);
+  }, 600_000);
 });

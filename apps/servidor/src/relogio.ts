@@ -1,5 +1,5 @@
 /** Guarda prazos, faltas, alarmes e decisões de bot; nunca autentica ou escreve no D1. */
-import { botMinimo, criarBot } from '@vivelas/bots';
+import { botMinimo, criarBot, ORCAMENTO_SERVIDOR } from '@vivelas/bots';
 import { acaoPadrao, acoesLegais, pendencias, visao } from '@vivelas/motor';
 import type { Comando, Estado, Pendencia } from '@vivelas/motor';
 import { guardarMeta, proximoComando } from './armazenamento.js';
@@ -8,7 +8,11 @@ import type { MetaPartida } from './partida-modelo.js';
 import type { Relogio } from './tipos.js';
 
 /** A estratégia não guarda estado entre jogadas; uma instância serve a todas as mesas. */
-const estrategia = criarBot();
+const estrategias = {
+  facil: criarBot({ nivel: 'facil', simulacao: ORCAMENTO_SERVIDOR }),
+  normal: criarBot({ nivel: 'normal', simulacao: ORCAMENTO_SERVIDOR }),
+  dificil: criarBot({ nivel: 'dificil', simulacao: ORCAMENTO_SERVIDOR }),
+};
 
 type ContextoRelogio = { ctx: DurableObjectState; relogio: Relogio };
 type ExecutarComando = (
@@ -172,7 +176,9 @@ export function processarAlarme(
         const sorteio = (): number => crypto.getRandomValues(new Uint32Array(1))[0]! / 0x100000000;
         let comando;
         try {
-          comando = estrategia.decidir(visaoDoBot, acoesDoBot, sorteio);
+          const assento = meta.sala.assentos.find((atual) => atual.assento === pendente.jogador);
+          const nivel = assento?.usuario === null ? (assento.nivelBot ?? 'normal') : 'normal';
+          comando = estrategias[nivel].decidir(visaoDoBot, acoesDoBot, sorteio);
         } catch (erro) {
           // A estratégia nunca pode parar a mesa: na falha, joga-se o mínimo.
           console.error('falhaBot', erro);

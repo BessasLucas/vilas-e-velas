@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 
 import { acaoPadrao, aplicar, criarPartida, migrar, pendencias, visao } from '../src/index.js';
 import { migrarEmCadeia } from '../src/migracoes.js';
 import type { Migracao } from '../src/migracoes.js';
+import type { Comando, ConfigPartida, Sementes } from '../src/index.js';
 
 const etapas: Migracao[] = [
   {
@@ -18,7 +20,7 @@ const etapas: Migracao[] = [
 ];
 
 describe('migrações de esquema', () => {
-  it('versão 1 atual é identidade de valor e devolve dados isolados', () => {
+  it('esquema 2 atual é identidade de valor e devolve dados isolados', () => {
     const estado = criarPartida(
       {
         regras: { id: 'classico', versao: 1, modulos: [] },
@@ -32,6 +34,58 @@ describe('migrações de esquema', () => {
     expect(resultado).not.toBe(estado);
     resultado.rng.estado = 35;
     expect(resultado.rng).not.toEqual(estado.rng);
+  });
+
+  it('migra instantâneo real do motor anterior sem regenerar mapa, RNG, peças ou regras', () => {
+    const fixture = JSON.parse(
+      readFileSync(new URL('./fixtures/esquema1-cde6551.json', import.meta.url), 'utf8'),
+    ) as {
+      estado: Record<string, unknown>;
+      config: ConfigPartida;
+      sementes: Sementes;
+      comandos: Comando[];
+    };
+    const antes = JSON.stringify(fixture.estado);
+    const congelar = (valor: unknown): void => {
+      if (valor && typeof valor === 'object') {
+        Object.values(valor).forEach(congelar);
+        Object.freeze(valor);
+      }
+    };
+    congelar(fixture.estado);
+    const migrado = migrar(fixture.estado);
+    expect(migrado.versaoEsquema).toBe(2);
+    expect(migrado.regras.versao).toBe(1);
+    expect(migrado.geografia).toEqual({
+      ...(fixture.estado.geografia as object),
+      estilo: 'marAberto',
+    });
+    expect(migrado.mapa).toEqual({ id: 'medio', opcoes: { estilo: 'marAberto' } });
+    for (const campo of [
+      'rng',
+      'jogadores',
+      'construcoes',
+      'ligacoes',
+      'turno',
+      'atual',
+      'proximoEvento',
+    ] as const)
+      expect(migrado[campo]).toEqual(fixture.estado[campo]);
+    expect(migrado.modulos.estatisticas.rolagens).toEqual(Array(11).fill(0));
+    expect(migrado.modulos.estatisticas.historicoPontos).toEqual([]);
+    let repetido = criarPartida(fixture.config, fixture.sementes);
+    for (const comando of fixture.comandos) {
+      const resultado = aplicar(repetido, comando);
+      if (!resultado.ok) throw new Error(resultado.erro.codigo);
+      repetido = resultado.estado;
+    }
+    repetido.modulos.estatisticas.rolagens.fill(0);
+    repetido.modulos.estatisticas.historicoPontos = [];
+    expect(migrado).toEqual(repetido);
+    const comando = acaoPadrao(migrado, pendencias(migrado)[0]!.jogador)!;
+    expect(aplicar(migrado, comando)).toEqual(aplicar(repetido, comando));
+    expect(migrar(migrado)).toEqual(migrado);
+    expect(JSON.stringify(fixture.estado)).toBe(antes);
   });
 
   it('exemplo fictício aplica 1 → 2 → 3 em ordem e preserva a entrada', () => {
@@ -125,6 +179,13 @@ describe('validação do instantâneo antes da migração', () => {
     [['modulos', 'construcao', 'barcoMovido'], 'sim'],
     [['modulos', 'cartas', 'baralho'], ['inexistente']],
     [['modulos', 'estatisticas', 'jogadores'], {}],
+    [['modulos', 'estatisticas', 'rolagens'], []],
+    [['modulos', 'estatisticas', 'rolagens', '0'], -1],
+    [['modulos', 'estatisticas', 'historicoPontos'], [[1]]],
+    [['modulos', 'estatisticas', 'historicoPontos'], [[1, -1]]],
+    [['mapa', 'opcoes', 'estilo'], 'sorteado'],
+    [['geografia', 'estilo'], 'inexistente'],
+    [['geografia', 'estilo'], 'ilhasIrmas'],
     [
       ['modulos', 'bando', 'sentinelas'],
       { desconhecido: { dono: 9, nivel: 1, ativa: false, turno: 0, promovida: 0 } },

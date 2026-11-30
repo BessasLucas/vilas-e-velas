@@ -64,7 +64,7 @@ export function SalaEspera({
       acao: 'configurar',
       config: {
         ...sala.config,
-        mapa: { id: preferencias.mapa },
+        mapa: { ...sala.config.mapa, id: preferencias.mapa },
         vagas: preferencias.vagas,
         regras: { ...sala.config.regras, modulos: preferencias.modulos },
         relogio: { ...sala.config.relogio, decisaoMs: preferencias.decisaoMs },

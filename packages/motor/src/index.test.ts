@@ -13,6 +13,7 @@ describe('@vivelas/motor', () => {
         'pendencias',
         'acaoPadrao',
         'migrar',
+        'simularVisao',
       ].sort(),
     );
   });

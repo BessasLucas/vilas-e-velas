@@ -1,3 +1,4 @@
+import { estilosMapaV1 } from '@vivelas/conteudo';
 import type { Json } from '@vivelas/motor';
 import { CONFIG_SALA_PADRAO, MAX_BYTES_MENSAGEM, VERSAO_PROTOCOLO } from './tipos.js';
 import type {
@@ -88,8 +89,12 @@ const regras = (v: unknown): boolean =>
   inteiro(v.versao, 1) &&
   lista(v.modulos, (x) => texto(x, 64)) &&
   opcional(v, 'opcoes', jsonRegistro);
+const estiloMapa = pertence(Object.keys(estilosMapaV1));
+const nivelBot = pertence(['facil', 'normal', 'dificil']);
+const opcoesMapa = (v: unknown): boolean =>
+  registro(v) && jsonRegistro(v) && opcional(v, 'estilo', (x) => x === 'sorteado' || estiloMapa(x));
 const mapa = (v: unknown): boolean =>
-  registro(v) && exato(v, ['id'], ['opcoes']) && texto(v.id) && opcional(v, 'opcoes', jsonRegistro);
+  registro(v) && exato(v, ['id'], ['opcoes']) && texto(v.id) && opcional(v, 'opcoes', opcoesMapa);
 const chavesRelogio = ['decisaoMs', 'trocaMs', 'descarteMs', 'pausaMs', 'abandonoMs', 'botMs'];
 const relogio = (v: unknown): boolean =>
   registro(v) &&
@@ -152,9 +157,12 @@ function acaoSala(v: Registro): boolean {
   switch (v.acao) {
     case 'entrar':
     case 'sair':
-    case 'preencherBots':
     case 'iniciar':
       return exato(v, base);
+    case 'preencherBots':
+      return exato(v, base, ['nivel']) && opcional(v, 'nivel', nivelBot);
+    case 'configurarBot':
+      return exato(v, [...base, 'assento', 'nivel']) && inteiro(v.assento) && nivelBot(v.nivel);
     case 'trocarAssento':
     case 'expulsar':
       return exato(v, [...base, 'assento']) && inteiro(v.assento);
@@ -219,7 +227,11 @@ const usuario = (v: unknown): boolean =>
   registro(v) && exato(v, ['id', 'nome']) && identificador(v.id) && nomePublico(v.nome);
 const assento = (v: unknown): boolean =>
   registro(v) &&
-  exato(v, ['assento', 'usuario', 'nome', 'cor', 'brasao', 'bot', 'desistiu', 'faltas']) &&
+  exato(
+    v,
+    ['assento', 'usuario', 'nome', 'cor', 'brasao', 'bot', 'desistiu', 'faltas'],
+    ['nivelBot'],
+  ) &&
   inteiro(v.assento) &&
   anulavel(identificador)(v.usuario) &&
   nomePublico(v.nome) &&
@@ -227,6 +239,7 @@ const assento = (v: unknown): boolean =>
   /^#[\da-fA-F]{6}$/.test(v.cor) &&
   texto(v.brasao) &&
   booleano(v.bot) &&
+  opcional(v, 'nivelBot', nivelBot) &&
   booleano(v.desistiu) &&
   inteiro(v.faltas);
 const sala = (v: unknown): boolean =>
@@ -388,8 +401,9 @@ const entreposto = (v: unknown): boolean =>
   numero(v.y);
 const geografia = (v: unknown): boolean =>
   registro(v) &&
-  exato(v, ['formato', 'terrenos', 'mares', 'vertices', 'arestas', 'entrepostos']) &&
+  exato(v, ['formato', 'terrenos', 'mares', 'vertices', 'arestas', 'entrepostos'], ['estilo']) &&
   texto(v.formato) &&
+  opcional(v, 'estilo', estiloMapa) &&
   lista(v.terrenos, terreno) &&
   lista(v.mares, mar) &&
   dicionario(v.vertices, vertice) &&

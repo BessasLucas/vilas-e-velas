@@ -7,8 +7,18 @@ export interface Bot {
   decidir: Decidir;
 }
 
-export { criarBot, CONFIGURACAO_PADRAO } from './estrategia/index.js';
-export type { ConfiguracaoEstrategia, OpcoesBot } from './estrategia/index.js';
+export {
+  criarBot,
+  CONFIGURACAO_PADRAO,
+  ORCAMENTO_SERVIDOR,
+  ORCAMENTO_LOCAL,
+} from './estrategia/index.js';
+export type {
+  ConfiguracaoEstrategia,
+  OpcoesBot,
+  NivelBot,
+  OrcamentoSimulacao,
+} from './estrategia/index.js';
 
 /** Bot de último recurso: resolve a pendência pelo motor e encerra sua fase de ações. */
 export const botMinimo: Bot = {

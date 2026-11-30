@@ -2,8 +2,10 @@
  * Reconstrói vértices, arestas e entrepostos a partir das decisões compactas do mapa.
  * Não sorteia nem mantém cache global; recebe e devolve somente estruturas puras.
  */
-import type { DefinicaoMapa, RecursoBasico, TipoTerreno } from '@vivelas/conteudo';
+import { resolverEstiloMapa } from '@vivelas/conteudo';
+import type { DefinicaoMapa, EstiloMapa, RecursoBasico, TipoTerreno } from '@vivelas/conteudo';
 import type { Aresta, Celula, Entreposto, Geografia, Mar, Terreno, Vertice } from './geografia.js';
+import { planoDoMapa } from './geografia-estilos.js';
 
 interface Coordenada {
   q: number;
@@ -122,6 +124,7 @@ export function montarTopologia(
  */
 export interface GeografiaCompacta {
   formato: string;
+  estilo: EstiloMapa;
   terrenos: Array<[q: number, r: number, ilha: number, tipo: TipoTerreno, numero: number | null]>;
   entrepostos: Array<[recurso: RecursoBasico, a: string, b: string]>;
 }
@@ -129,13 +132,19 @@ export interface GeografiaCompacta {
 export function compactarGeografia(geografia: Geografia): GeografiaCompacta {
   return {
     formato: geografia.formato,
+    estilo: geografia.estilo,
     terrenos: geografia.terrenos.map((t) => [t.q, t.r, t.ilha, t.tipo, t.numero]),
     entrepostos: geografia.entrepostos.map((e) => [e.recurso, e.vertices[0]!, e.vertices[1]!]),
   };
 }
 
 /** Reconstitui a topologia sem sorteios e sem cache global. Não altera os dados compactos. */
-export function restaurarGeografia(compacta: GeografiaCompacta, formato: DefinicaoMapa): Geografia {
+export function restaurarGeografia(
+  compacta: GeografiaCompacta,
+  definicao: DefinicaoMapa,
+): Geografia {
+  const estilo = compacta.estilo ?? 'marAberto';
+  const formato = planoDoMapa(definicao, resolverEstiloMapa(estilo));
   const raiz3 = Math.sqrt(3);
   const largura = 2 * formato.raio + 3;
   const indice = (q: number, r: number) => q * largura + r;
@@ -186,5 +195,5 @@ export function restaurarGeografia(compacta: GeografiaCompacta, formato: Definic
       y: meioY + (mar.y - meioY) * formato.deslocamentoEntreposto,
     };
   });
-  return { formato: compacta.formato, terrenos, mares, vertices, arestas, entrepostos };
+  return { formato: compacta.formato, estilo, terrenos, mares, vertices, arestas, entrepostos };
 }

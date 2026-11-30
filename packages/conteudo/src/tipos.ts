@@ -8,6 +8,23 @@ export type TipoCarta = 'safraExtra' | 'ventoForte' | 'pedagio' | 'pepita' | 'mu
 export type Tecnologia = 'engenharia' | 'abrigos' | 'mercado' | 'batedores';
 export type PecaLigacao = 'rota' | 'barco';
 export type FaceEvento = 'bando' | 'comercio' | 'ciencia' | 'defesa';
+export type EstiloMapa =
+  'marAberto' | 'terraFirme' | 'ilhasIrmas' | 'cordilheira' | 'passagem' | 'sertao';
+export interface DefinicaoEstiloMapa {
+  id: EstiloMapa;
+  versao: number;
+  ilhas: number;
+  ilhotas: number;
+  desertos: number;
+  minIlhas: number;
+  maxIlhas: number;
+  minIlhotas: number;
+  principal: number;
+  iguais: boolean;
+  expoenteFronteira: number;
+  ilhotasNoMeio: boolean;
+  desertoJunto: boolean;
+}
 
 export interface DefinicaoMapa {
   id: string;

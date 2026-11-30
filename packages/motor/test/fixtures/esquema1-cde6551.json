@@ -1,0 +1,332 @@
+{
+  "origemMotor": "cde6551",
+  "config": {
+    "regras": { "id": "classico", "versao": 1, "modulos": ["bando", "contratos"] },
+    "mapa": { "id": "medio" },
+    "jogadores": [{ "id": 0 }, { "id": 1 }, { "id": 2 }]
+  },
+  "sementes": { "mapa": 181, "jogo": 783 },
+  "comandos": [
+    { "jogador": 0, "tipo": "colocarCasaInicial", "vertice": "-3_1" },
+    { "jogador": 0, "tipo": "colocarLigacaoInicial", "aresta": "-2_2|-3_1", "peca": "rota" },
+    { "jogador": 1, "tipo": "colocarCasaInicial", "vertice": "-1_-1" },
+    { "jogador": 1, "tipo": "colocarLigacaoInicial", "aresta": "-1_-1|-1_1", "peca": "rota" },
+    { "jogador": 2, "tipo": "colocarCasaInicial", "vertice": "6_-4" },
+    { "jogador": 2, "tipo": "colocarLigacaoInicial", "aresta": "5_-5|6_-4", "peca": "rota" },
+    { "jogador": 2, "tipo": "colocarCasaInicial", "vertice": "0_10" },
+    { "jogador": 2, "tipo": "colocarLigacaoInicial", "aresta": "0_10|1_11", "peca": "rota" },
+    { "jogador": 1, "tipo": "colocarCasaInicial", "vertice": "7_-1" },
+    { "jogador": 1, "tipo": "colocarLigacaoInicial", "aresta": "6_-2|7_-1", "peca": "rota" },
+    { "jogador": 0, "tipo": "colocarCasaInicial", "vertice": "5_-1" },
+    { "jogador": 0, "tipo": "colocarLigacaoInicial", "aresta": "4_-2|5_-1", "peca": "rota" },
+    { "jogador": 0, "tipo": "rolar" },
+    { "jogador": 0, "tipo": "moverCavalaria", "terreno": 24 },
+    { "jogador": 0, "tipo": "proporTroca", "oferta": { "ovelha": 1 }, "pedido": { "pedra": 1 } },
+    { "jogador": 2, "tipo": "responderTroca", "aceita": false },
+    { "jogador": 1, "tipo": "responderTroca", "aceita": false },
+    { "jogador": 0, "tipo": "cancelarTroca" },
+    { "jogador": 0, "tipo": "encerrarTurno" },
+    { "jogador": 1, "tipo": "rolar" },
+    { "jogador": 1, "tipo": "proporTroca", "oferta": { "feno": 1 }, "pedido": { "barro": 1 } },
+    { "jogador": 2, "tipo": "responderTroca", "aceita": true },
+    { "jogador": 0, "tipo": "responderTroca", "aceita": false },
+    { "jogador": 1, "tipo": "fecharTroca", "parceiro": 2 },
+    { "jogador": 1, "tipo": "encerrarTurno" },
+    { "jogador": 2, "tipo": "rolar" },
+    { "jogador": 2, "tipo": "trocarBanco", "dar": "madeira", "receber": "barro" },
+    { "jogador": 2, "tipo": "proporTroca", "oferta": { "feno": 1 }, "pedido": { "pedra": 1 } },
+    { "jogador": 0, "tipo": "responderTroca", "aceita": false },
+    { "jogador": 1, "tipo": "responderTroca", "aceita": false },
+    { "jogador": 2, "tipo": "cancelarTroca" },
+    { "jogador": 2, "tipo": "encerrarTurno" },
+    { "jogador": 0, "tipo": "rolar" },
+    { "jogador": 0, "tipo": "encerrarTurno" },
+    { "jogador": 1, "tipo": "rolar" },
+    { "jogador": 1, "tipo": "encerrarTurno" },
+    { "jogador": 2, "tipo": "rolar" },
+    { "jogador": 2, "tipo": "encerrarTurno" },
+    { "jogador": 0, "tipo": "rolar" },
+    { "jogador": 0, "tipo": "moverCavalaria", "terreno": 10 },
+    { "jogador": 0, "tipo": "trocarBanco", "dar": "ovelha", "receber": "madeira" },
+    { "jogador": 0, "tipo": "encerrarTurno" },
+    { "jogador": 1, "tipo": "rolar" },
+    { "jogador": 1, "tipo": "moverCavalaria", "terreno": 9 },
+    { "jogador": 1, "tipo": "construirLigacao", "aresta": "-1_1|0_2", "peca": "rota" },
+    { "jogador": 1, "tipo": "encerrarTurno" },
+    { "jogador": 2, "tipo": "rolar" },
+    { "jogador": 2, "tipo": "moverCavalaria", "terreno": 13 },
+    { "jogador": 2, "tipo": "construirLigacao", "aresta": "5_-5|5_-7", "peca": "rota" },
+    { "jogador": 2, "tipo": "proporTroca", "oferta": { "feno": 1 }, "pedido": { "pedra": 1 } },
+    { "jogador": 0, "tipo": "responderTroca", "aceita": false },
+    { "jogador": 1, "tipo": "responderTroca", "aceita": false },
+    { "jogador": 2, "tipo": "cancelarTroca" },
+    { "jogador": 2, "tipo": "encerrarTurno" },
+    { "jogador": 0, "tipo": "rolar" },
+    { "jogador": 0, "tipo": "moverCavalaria", "terreno": 4 },
+    { "jogador": 0, "tipo": "encerrarTurno" },
+    { "jogador": 1, "tipo": "rolar" },
+    { "jogador": 1, "tipo": "encerrarTurno" }
+  ],
+  "estado": {
+    "versaoEsquema": 1,
+    "regras": {
+      "id": "classico",
+      "versao": 1,
+      "modulos": [
+        "preparacao",
+        "producao",
+        "cavalaria",
+        "construcao",
+        "comercio",
+        "trocas",
+        "cartas",
+        "tecnologias",
+        "pontuacao",
+        "estatisticas",
+        "bando",
+        "contratos"
+      ]
+    },
+    "mapa": { "id": "medio" },
+    "sementeMapa": 181,
+    "geografia": {
+      "formato": "medio",
+      "terrenos": [
+        [-4, 3, 2, "deserto", null],
+        [-4, 4, 2, "barreiro", 3],
+        [-3, 1, 0, "barreiro", 10],
+        [-3, 3, 2, "pedreira", 2],
+        [-3, 4, 2, "deserto", null],
+        [-2, -1, 0, "campina", 8],
+        [-2, 0, 0, "pedreira", 9],
+        [-2, 1, 0, "floresta", 9],
+        [-2, 3, 2, "barreiro", 11],
+        [-2, 4, 2, "floresta", 4],
+        [-1, 0, 0, "barreiro", 5],
+        [-1, 1, 0, "floresta", 5],
+        [-1, 3, 2, "floresta", 8],
+        [-1, 4, 2, "campina", 3],
+        [0, -1, 0, "pasto", 6],
+        [0, 0, 0, "pasto", 4],
+        [0, 1, 0, "barreiro", 11],
+        [1, -4, 3, "floresta", 6],
+        [1, -1, 0, "deserto", null],
+        [1, 2, 4, "floresta", 4],
+        [1, 3, 4, "garimpo", 12],
+        [2, -4, 3, "garimpo", 5],
+        [2, 0, 1, "pasto", 11],
+        [3, -3, 1, "pedreira", 10],
+        [3, -2, 1, "barreiro", 10],
+        [3, -1, 1, "pasto", 6],
+        [3, 0, 1, "campina", 4],
+        [3, 1, 1, "campina", 9],
+        [4, -3, 1, "pedreira", 8],
+        [4, -2, 1, "pedreira", 3],
+        [4, -1, 1, "campina", 9],
+        [4, 0, 1, "pasto", 5]
+      ],
+      "entrepostos": [
+        ["ovelha", "3_-5", "3_-7"],
+        ["barro", "-3_-1", "-2_-2"],
+        ["pedra", "5_11", "4_10"],
+        ["madeira", "0_-4", "1_-5"],
+        ["feno", "3_-1", "4_-2"]
+      ]
+    },
+    "rng": { "estado": 560318956 },
+    "jogadores": [
+      {
+        "id": 0,
+        "bot": false,
+        "recursos": { "pedra": 0, "barro": 0, "feno": 2, "madeira": 1, "ovelha": 0, "ouro": 0 },
+        "tecnologias": [],
+        "cartas": [],
+        "ilhasNatais": [0, 1]
+      },
+      {
+        "id": 1,
+        "bot": false,
+        "recursos": { "pedra": 0, "barro": 0, "feno": 2, "madeira": 0, "ovelha": 2, "ouro": 0 },
+        "tecnologias": [],
+        "cartas": [],
+        "ilhasNatais": [0, 1]
+      },
+      {
+        "id": 2,
+        "bot": false,
+        "recursos": { "pedra": 0, "barro": 0, "feno": 1, "madeira": 0, "ovelha": 1, "ouro": 0 },
+        "tecnologias": [],
+        "cartas": [],
+        "ilhasNatais": [1, 2]
+      }
+    ],
+    "construcoes": {
+      "-3_1": { "dono": 0, "nivel": 1 },
+      "-1_-1": { "dono": 1, "nivel": 1 },
+      "6_-4": { "dono": 2, "nivel": 1 },
+      "0_10": { "dono": 2, "nivel": 1 },
+      "7_-1": { "dono": 1, "nivel": 1 },
+      "5_-1": { "dono": 0, "nivel": 1 }
+    },
+    "ligacoes": {
+      "-2_2|-3_1": { "dono": 0, "peca": "rota" },
+      "-1_-1|-1_1": { "dono": 1, "peca": "rota" },
+      "5_-5|6_-4": { "dono": 2, "peca": "rota" },
+      "0_10|1_11": { "dono": 2, "peca": "rota" },
+      "6_-2|7_-1": { "dono": 1, "peca": "rota" },
+      "4_-2|5_-1": { "dono": 0, "peca": "rota" },
+      "-1_1|0_2": { "dono": 1, "peca": "rota", "turno": 8 },
+      "5_-5|5_-7": { "dono": 2, "peca": "rota", "turno": 9 }
+    },
+    "fase": "rolar",
+    "atual": 2,
+    "turno": 12,
+    "vencedor": null,
+    "proximoEvento": 96,
+    "modulos": {
+      "preparacao": { "etapa": "ligacao", "indice": 6, "ultimaCasa": null },
+      "producao": {
+        "dados": null,
+        "ultimaProducao": {
+          "turno": 11,
+          "ganhos": [
+            { "pedra": 0, "barro": 0, "feno": 0, "madeira": 0, "ovelha": 0, "ouro": 0 },
+            { "pedra": 0, "barro": 0, "feno": 0, "madeira": 0, "ovelha": 0, "ouro": 0 },
+            { "pedra": 0, "barro": 0, "feno": 0, "madeira": 0, "ovelha": 0, "ouro": 0 }
+          ]
+        }
+      },
+      "cavalaria": {
+        "terreno": 4,
+        "descartes": {},
+        "alvosRoubo": [],
+        "ultimoRoubo": { "de": 2, "para": 1, "recurso": "madeira" },
+        "semRoubo": false,
+        "escolhasPendentes": 0
+      },
+      "construcao": { "barcoMovido": false, "ligacoesGratis": 0 },
+      "comercio": { "proposta": null, "propostasNoTurno": 0 },
+      "trocas": {},
+      "cartas": {
+        "baralho": [
+          "pepita",
+          "ventoForte",
+          "safraExtra",
+          "mutirao",
+          "reliquia",
+          "ventoForte",
+          "ventoForte",
+          "pedagio",
+          "safraExtra",
+          "safraExtra",
+          "safraExtra",
+          "reliquia",
+          "reliquia",
+          "pedagio",
+          "reliquia",
+          "mutirao",
+          "mutirao",
+          "pedagio",
+          "pepita",
+          "pepita",
+          "mutirao",
+          "safraExtra",
+          "pepita",
+          "ventoForte"
+        ],
+        "cartaJogada": false
+      },
+      "tecnologias": {},
+      "pontuacao": { "donoRede": null },
+      "estatisticas": {
+        "jogadores": {
+          "0": {
+            "produzido": {
+              "pedra": 0,
+              "barro": 0,
+              "feno": 1,
+              "madeira": 0,
+              "ovelha": 1,
+              "ouro": 0
+            },
+            "gasto": { "pedra": 0, "barro": 0, "feno": 0, "madeira": 0, "ovelha": 0, "ouro": 0 },
+            "despejado": { "pedra": 0, "barro": 0, "feno": 0, "madeira": 0, "ovelha": 4, "ouro": 0 }
+          },
+          "1": {
+            "produzido": {
+              "pedra": 0,
+              "barro": 0,
+              "feno": 1,
+              "madeira": 0,
+              "ovelha": 2,
+              "ouro": 0
+            },
+            "gasto": { "pedra": 0, "barro": 1, "feno": 0, "madeira": 1, "ovelha": 0, "ouro": 0 },
+            "despejado": { "pedra": 0, "barro": 0, "feno": 0, "madeira": 0, "ovelha": 0, "ouro": 0 }
+          },
+          "2": {
+            "produzido": {
+              "pedra": 0,
+              "barro": 0,
+              "feno": 0,
+              "madeira": 4,
+              "ovelha": 1,
+              "ouro": 0
+            },
+            "gasto": { "pedra": 0, "barro": 1, "feno": 0, "madeira": 1, "ovelha": 0, "ouro": 0 },
+            "despejado": { "pedra": 0, "barro": 0, "feno": 0, "madeira": 4, "ovelha": 0, "ouro": 0 }
+          }
+        }
+      },
+      "bando": {
+        "passo": 1,
+        "ataques": 0,
+        "dado": "bando",
+        "ultimo": {
+          "turno": 9,
+          "forca": 0,
+          "defesa": 0,
+          "partes": [0, 0, 0],
+          "venceu": true,
+          "defensor": null,
+          "premiados": [],
+          "perdas": []
+        },
+        "sentinelas": {},
+        "defesas": { "0": 0, "1": 0, "2": 0 }
+      },
+      "contratos": {
+        "abertos": [
+          {
+            "id": 1,
+            "entreposto": 0,
+            "pedido": { "madeira": 2, "pedra": 1 },
+            "premio": { "pontos": 0, "ouro": 4 },
+            "prazo": 2
+          },
+          {
+            "id": 2,
+            "entreposto": 3,
+            "pedido": { "barro": 2, "feno": 1 },
+            "premio": { "pontos": 0, "ouro": 4 },
+            "prazo": 2
+          },
+          {
+            "id": 3,
+            "entreposto": 1,
+            "pedido": { "feno": 2, "pedra": 2, "ovelha": 1 },
+            "premio": { "pontos": 1, "ouro": 2 },
+            "prazo": 2
+          }
+        ],
+        "proximoId": 4,
+        "entregouNoTurno": false,
+        "jogadores": {
+          "0": { "entregas": 0, "pontos": 0 },
+          "1": { "entregas": 0, "pontos": 0 },
+          "2": { "entregas": 0, "pontos": 0 }
+        }
+      }
+    }
+  }
+}

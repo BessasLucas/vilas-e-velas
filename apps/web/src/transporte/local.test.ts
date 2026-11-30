@@ -1,11 +1,17 @@
+import * as bots from '@vivelas/bots';
+import { resolverRegrasAtuais } from '@vivelas/conteudo';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { criarBot } from '@vivelas/bots';
+import type { ConfigLocal } from './tipos';
 import type { Visao } from '@vivelas/motor';
 import { validarMensagemServidor } from '@vivelas/protocolo';
 import type { MensagemServidor } from '@vivelas/protocolo';
 import { SessaoLocal } from './sessao-local';
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('autoridade no aparelho', () => {
   it('projeta o mesmo contrato online, sem sementes nem mão dos rivais', () => {
@@ -25,6 +31,50 @@ describe('autoridade no aparelho', () => {
     expect(inicio.visao?.jogadores[0]).toHaveProperty('recursos');
     expect(inicio.visao?.jogadores[1]).not.toHaveProperty('recursos');
     sessao.fechar();
+  });
+
+  it('usa a edição atual e conserva o estilo e os níveis independentes dos bots', () => {
+    const criar = vi.spyOn(bots, 'criarBot');
+    const mensagens: MensagemServidor[] = [];
+    const sessao = new SessaoLocal(
+      {
+        nome: 'Ana',
+        bots: 3,
+        estilo: 'passagem',
+        niveisBots: { 1: 'facil', 2: 'dificil' },
+        sementes: { mapa: 17, jogo: 23 },
+      },
+      ['Bento', 'Marina', 'Tomé'],
+      (m) => mensagens.push(m),
+    );
+    sessao.iniciar();
+    const inicio = mensagens[0];
+    if (inicio?.tipo !== 'bemVindo') throw new Error('fotografiaAusente');
+    expect(inicio.visao?.regras.versao).toBe(resolverRegrasAtuais('classico').versao);
+    expect(inicio.visao?.mapa.opcoes?.estilo).toBe('passagem');
+    expect(inicio.sala.assentos.map((a) => a.nivelBot)).toEqual([
+      undefined,
+      'facil',
+      'dificil',
+      'normal',
+    ]);
+    expect(criar.mock.calls.map(([opcoes]) => opcoes)).toEqual([
+      { nivel: 'facil', simulacao: bots.ORCAMENTO_LOCAL },
+      { nivel: 'dificil', simulacao: bots.ORCAMENTO_LOCAL },
+      { nivel: 'normal', simulacao: bots.ORCAMENTO_LOCAL },
+    ]);
+    for (const jogador of inicio.visao!.jogadores) expect(jogador).not.toHaveProperty('nivelBot');
+    sessao.fechar();
+  });
+
+  it('recusa estilo e nível desconhecidos também na criação local', () => {
+    const base = { nome: 'Ana', bots: 1, sementes: { mapa: 17, jogo: 23 } };
+    for (const config of [
+      { ...base, estilo: 'inexistente' },
+      { ...base, niveisBots: { 1: 'inexistente' } },
+    ]) {
+      expect(() => new SessaoLocal(config as ConfigLocal, ['Bento'], () => undefined)).toThrow();
+    }
   });
 
   it('conserva idempotência e rejeita o controle de outro assento', () => {

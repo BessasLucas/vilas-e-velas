@@ -66,6 +66,7 @@ const dados: Parameters<typeof criarModuloBase>[2] = {
       },
     ),
     encerrarTurno: comando([], sempre, semParametros, (ctx) => {
+      ctx.disparar('antesEncerrarTurno');
       const anterior = ctx.estado.atual;
       const indice = ctx.estado.jogadores.findIndex((j) => j.id === anterior);
       ctx.estado.atual = ctx.estado.jogadores[(indice + 1) % ctx.estado.jogadores.length]!.id;

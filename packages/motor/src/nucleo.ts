@@ -2,6 +2,7 @@ import type { ConjuntoRegras } from '@vivelas/conteudo';
 import { resolverMapa, resolverRegras } from '@vivelas/conteudo';
 import { criarRng } from './aleatorio.js';
 import { gerarGeografia, compactarGeografia, restaurarGeografia } from './geografia.js';
+import { resolverEstiloPartida } from './geografia-estilos.js';
 import { criarModulosBase } from './modulos/base/index.js';
 import { criarModuloBando } from './modulos/bando.js';
 import { criarModuloContratos } from './modulos/contratos.js';
@@ -174,16 +175,21 @@ function validarConfiguracao(
 
 export function criarPartida(config: ConfigPartida, sementes: Sementes): Estado {
   const { conjunto, ids, habilitados } = validarConfiguracao(config, sementes);
+  const estilo = resolverEstiloPartida(
+    config.mapa.opcoes?.estilo,
+    config.regras.versao,
+    sementes.mapa,
+  );
   const regras = {
     ...copiar(config.regras),
     modulos: [...conjunto.modulos, ...conjunto.expansoes.filter((id) => habilitados.has(id))],
   };
   const estado: Estado = {
-    versaoEsquema: 1,
+    versaoEsquema: 2,
     regras,
-    mapa: copiar(config.mapa),
+    mapa: { ...copiar(config.mapa), opcoes: { ...copiar(config.mapa.opcoes ?? {}), estilo } },
     sementeMapa: sementes.mapa >>> 0,
-    geografia: compactarGeografia(gerarGeografia(resolverMapa(config.mapa), sementes.mapa)),
+    geografia: compactarGeografia(gerarGeografia(resolverMapa(config.mapa), sementes.mapa, estilo)),
     rng: criarRng(sementes.jogo),
     jogadores: config.jogadores.map((j) => ({
       id: j.id + 0,

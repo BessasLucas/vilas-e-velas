@@ -2,17 +2,26 @@
  * Valida a representação compacta antes de reconstruir referências geométricas.
  * Não altera o estado e só devolve uma geografia quando todas as relações são coerentes.
  */
-import { recursosBasicos, recursoPorTerreno, resolverMapa } from '@vivelas/conteudo';
+import {
+  recursosBasicos,
+  recursoPorTerreno,
+  resolverMapa,
+  resolverEstiloMapa,
+} from '@vivelas/conteudo';
 import { restaurarGeografia } from './geografia.js';
 import type { Geografia, GeografiaCompacta } from './geografia.js';
 import { conhecido, exigir, inteiro, registro, texto } from './migracoes-validadores.js';
 import type { Registro } from './migracoes-validadores.js';
+import { planoDoMapa } from './geografia-estilos.js';
 
 /** Confere o formato compacto antes de reconstruir qualquer referência geométrica. */
-export function validarGeografia(valor: unknown, mapa: Registro): Geografia {
+export function validarGeografia(valor: unknown, mapa: Registro, versao: number): Geografia {
   const compacta = registro(valor);
   exigir(texto(mapa.id) && compacta.formato === mapa.id);
-  const formato = resolverMapa({ id: mapa.id });
+  const estilo = versao === 1 ? 'marAberto' : compacta.estilo;
+  exigir(texto(estilo));
+  const definicao = resolverMapa({ id: mapa.id });
+  const formato = planoDoMapa(definicao, resolverEstiloMapa(estilo));
   const coordenadas = new Set<string>();
   exigir(Array.isArray(compacta.terrenos) && compacta.terrenos.length > 0);
   for (const terreno of compacta.terrenos) {
@@ -38,10 +47,11 @@ export function validarGeografia(valor: unknown, mapa: Registro): Geografia {
   const semEntrepostos = restaurarGeografia(
     {
       formato: mapa.id,
+      estilo: resolverEstiloMapa(estilo).id,
       terrenos: compacta.terrenos as GeografiaCompacta['terrenos'],
       entrepostos: [],
     },
-    formato,
+    definicao,
   );
   const usados = new Set<string>();
   for (const entreposto of compacta.entrepostos) {
@@ -55,5 +65,5 @@ export function validarGeografia(valor: unknown, mapa: Registro): Geografia {
     usados.add(a);
     usados.add(b);
   }
-  return restaurarGeografia(compacta as unknown as GeografiaCompacta, formato);
+  return restaurarGeografia({ ...compacta, estilo } as unknown as GeografiaCompacta, definicao);
 }

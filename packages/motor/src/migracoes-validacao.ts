@@ -2,7 +2,7 @@
  * Valida integralmente o esquema persistido, suas peças e as fatias dos módulos.
  * Não migra nem corrige dados; qualquer incoerência encerra a leitura do estado.
  */
-import { recursos, resolverRegras } from '@vivelas/conteudo';
+import { recursos, resolverRegras, estilosMapaV1 } from '@vivelas/conteudo';
 import type { ConjuntoRegras, DefinicoesClassico } from '@vivelas/conteudo';
 import type { Geografia } from './geografia.js';
 import { validarGeografia } from './migracoes-geografia.js';
@@ -293,7 +293,33 @@ function validarConstrucoesLigacoes(estado: Registro, geo: Geografia, ids: Set<n
 }
 
 export function validarEsquema1(estado: Registro): void {
-  exigir(estado.versaoEsquema === 1);
+  validarEsquema(estado, 1);
+}
+
+export function validarEsquema2(estado: Registro): void {
+  validarEsquema(estado, 2);
+  const mapa = registro(estado.mapa);
+  const opcoes = registro(mapa.opcoes);
+  exigir(conhecido(opcoes.estilo, Object.keys(estilosMapaV1)));
+  exigir(registro(estado.geografia).estilo === opcoes.estilo);
+  const estatisticas = registro(registro(estado.modulos).estatisticas);
+  const regras = registro(estado.regras);
+  const dados = resolverRegras({ id: regras.id as string, versao: regras.versao as number })
+    .definicoes.base.dados;
+  exigir(
+    lista(estatisticas.rolagens, inteiro) &&
+      estatisticas.rolagens.length === dados.quantidade * (dados.faces - 1) + 1,
+  );
+  exigir(
+    lista(
+      estatisticas.historicoPontos,
+      (v) => lista(v, inteiro) && v.length === (estado.jogadores as unknown[]).length,
+    ),
+  );
+}
+
+function validarEsquema(estado: Registro, versao: number): void {
+  exigir(estado.versaoEsquema === versao);
   const regras = registro(estado.regras),
     mapa = registro(estado.mapa),
     rng = registro(estado.rng);
@@ -330,7 +356,7 @@ export function validarEsquema1(estado: Registro): void {
         'fim',
       ]),
   );
-  const geo = validarGeografia(estado.geografia, mapa);
+  const geo = validarGeografia(estado.geografia, mapa, versao);
   const ids = validarJogadores(estado, geo, conjunto);
   validarConstrucoesLigacoes(estado, geo, ids);
   validarFatias(estado, geo, ids, conjunto.definicoes, ativos);

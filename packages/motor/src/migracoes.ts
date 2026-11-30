@@ -1,6 +1,7 @@
 import { copiar, criarContexto, jsonValido } from './nucleo.js';
 import type { Estado } from './tipos.js';
-import { validarEsquema1 } from './migracoes-validacao.js';
+import { validarEsquema1, validarEsquema2 } from './migracoes-validacao.js';
+import { resolverRegras } from '@vivelas/conteudo';
 import { exigir, positivo, registro } from './migracoes-validadores.js';
 import type { Registro } from './migracoes-validadores.js';
 
@@ -41,9 +42,42 @@ export function migrarEmCadeia(
 }
 
 export function migrar(estadoAntigo: unknown): Estado {
-  const estado = migrarEmCadeia(estadoAntigo, 1, []);
+  const estado = migrarEmCadeia(estadoAntigo, 2, [
+    {
+      de: 1,
+      para: 2,
+      transformar(antigo) {
+        validarEsquema1(antigo);
+        const mapa = registro(antigo.mapa);
+        const modulos = registro(antigo.modulos);
+        const regras = registro(antigo.regras);
+        const dados = resolverRegras({ id: regras.id as string, versao: regras.versao as number })
+          .definicoes.base.dados;
+        return {
+          ...antigo,
+          versaoEsquema: 2,
+          mapa: {
+            ...mapa,
+            opcoes: {
+              ...(mapa.opcoes === undefined ? {} : registro(mapa.opcoes)),
+              estilo: 'marAberto',
+            },
+          },
+          geografia: { ...registro(antigo.geografia), estilo: 'marAberto' },
+          modulos: {
+            ...modulos,
+            estatisticas: {
+              ...registro(modulos.estatisticas),
+              rolagens: Array.from({ length: dados.quantidade * (dados.faces - 1) + 1 }, () => 0),
+              historicoPontos: [],
+            },
+          },
+        };
+      },
+    },
+  ]);
   try {
-    validarEsquema1(estado);
+    validarEsquema2(estado);
     criarContexto(estado as unknown as Estado);
   } catch {
     throw new Error('estadoInvalido');

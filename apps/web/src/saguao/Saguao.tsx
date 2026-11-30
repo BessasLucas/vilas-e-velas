@@ -1,3 +1,4 @@
+import { resolverRegrasAtuais } from '@vivelas/conteudo';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import type { RespostaCriarSala, RespostaEu, ResumoPartida } from '@vivelas/protocolo';
@@ -94,9 +95,10 @@ export function Saguao({ onLocal, onOnline }: SaguaoProps) {
     void executar(async () => {
       const eu = await identificar();
       try {
+        const regras = resolverRegrasAtuais('classico');
         const sala = await api.criar({
-          mapa: { id: preferencias.mapa },
-          regras: { id: 'classico', versao: 1, modulos: preferencias.modulos },
+          mapa: { id: preferencias.mapa, opcoes: { estilo: 'sorteado' } },
+          regras: { id: regras.id, versao: regras.versao, modulos: preferencias.modulos },
           vagas: preferencias.vagas,
           relogio: { decisaoMs: preferencias.decisaoMs },
         });

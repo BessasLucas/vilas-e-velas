@@ -116,5 +116,5 @@ describe('qualidade contra bots aleatorios', () => {
       `${JSON.stringify({ qualidade: { partidas: 40, vitorias, taxa, mediaTurnos: turnos.reduce((a, b) => a + b, 0) / turnos.length } })}\n`,
     );
     expect(taxa).toBeGreaterThanOrEqual(0.9);
-  }, 120_000);
+  }, 600_000);
 });

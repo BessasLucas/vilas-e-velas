@@ -5,11 +5,16 @@
 import { recursos } from '@vivelas/conteudo';
 import type { DefinicoesClassico, Recurso, Recursos } from '@vivelas/conteudo';
 import type { Modulo } from '../../tipos.js';
-import { maoVazia, somar } from '../base-consultas.js';
+import { maoVazia, pontuacao, somar } from '../base-consultas.js';
 import { criarModuloBase, jsonCopia } from './comum.js';
 
 const dados: Parameters<typeof criarModuloBase>[2] = {
   estadoInicial: (ctx) => ({
+    rolagens: Array.from(
+      { length: ctx.definicoes.base.dados.quantidade * (ctx.definicoes.base.dados.faces - 1) + 1 },
+      () => 0,
+    ),
+    historicoPontos: [],
     jogadores: Object.fromEntries(
       ctx.estado.jogadores.map((j) => [
         j.id,
@@ -18,6 +23,15 @@ const dados: Parameters<typeof criarModuloBase>[2] = {
     ),
   }),
   ganchos: {
+    aoRolarAntesProducao(ctx, dados) {
+      const indice = (dados.soma as number) - ctx.definicoes.base.dados.quantidade;
+      ctx.estado.modulos.estatisticas.rolagens[indice]!++;
+    },
+    antesEncerrarTurno(ctx) {
+      ctx.estado.modulos.estatisticas.historicoPontos.push(
+        ctx.estado.jogadores.map((j) => pontuacao(ctx, j.id).pontos),
+      );
+    },
     aoPagar(ctx, dados) {
       const mao = dados.recursos as Recursos,
         contagem = ctx.estado.modulos.estatisticas.jogadores[dados.jogador as number]!.gasto;
@@ -39,13 +53,15 @@ const dados: Parameters<typeof criarModuloBase>[2] = {
     },
   },
   visao(ctx, observador) {
-    return observador !== null && ctx.estado.modulos.estatisticas.jogadores[observador]
-      ? {
-          jogadores: {
-            [observador]: jsonCopia(ctx.estado.modulos.estatisticas.jogadores[observador]!),
-          },
-        }
-      : { jogadores: {} };
+    const estatisticas = ctx.estado.modulos.estatisticas;
+    return {
+      rolagens: [...estatisticas.rolagens],
+      historicoPontos: estatisticas.historicoPontos.map((pontos) => [...pontos]),
+      jogadores:
+        observador !== null && estatisticas.jogadores[observador]
+          ? { [observador]: jsonCopia(estatisticas.jogadores[observador]!) }
+          : {},
+    };
   },
 };
 

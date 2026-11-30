@@ -50,7 +50,45 @@ export const CONFIGURACAO_PADRAO: Readonly<ConfiguracaoEstrategia> = Object.free
   margemLiderTroca: 2,
 });
 
-export type OpcoesBot = Partial<ConfiguracaoEstrategia>;
+export type NivelBot = 'facil' | 'normal' | 'dificil';
+
+/** Limites de trabalho, nunca dependentes de relógio ou carga da máquina. */
+export interface OrcamentoSimulacao {
+  amostras: number;
+  rodadas: number;
+  opcoes: number;
+  maximoPassos: number;
+  margem: number;
+}
+
+export const ORCAMENTO_SERVIDOR: Readonly<OrcamentoSimulacao> = Object.freeze({
+  amostras: 3,
+  rodadas: 2,
+  opcoes: 3,
+  maximoPassos: 60,
+  margem: 0.25,
+});
+// O padrão local usa o mesmo orçamento cuja força foi medida. O chamador pode
+// ampliar os limites explicitamente, sem prometer melhora de força sem novo ensaio.
+export const ORCAMENTO_LOCAL: Readonly<OrcamentoSimulacao> = Object.freeze({
+  ...ORCAMENTO_SERVIDOR,
+});
+
+export type OpcoesBot = Partial<ConfiguracaoEstrategia> & {
+  nivel?: NivelBot;
+  simulacao?: Partial<OrcamentoSimulacao>;
+};
+
+export function resolverOrcamento(opcoes: Partial<OrcamentoSimulacao> = {}): OrcamentoSimulacao {
+  const resultado = { ...ORCAMENTO_LOCAL, ...opcoes };
+  for (const chave of ['amostras', 'rodadas', 'opcoes', 'maximoPassos'] as const) {
+    if (!Number.isSafeInteger(resultado[chave]) || resultado[chave] < 1)
+      throw new Error('orcamentoSimulacaoInvalido');
+  }
+  if (!Number.isFinite(resultado.margem) || resultado.margem < 0)
+    throw new Error('orcamentoSimulacaoInvalido');
+  return resultado;
+}
 
 export function resolverConfiguracao(opcoes: OpcoesBot): ConfiguracaoEstrategia {
   return {

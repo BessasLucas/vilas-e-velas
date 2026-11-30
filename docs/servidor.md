@@ -92,7 +92,10 @@ Regras:
 
 - Criar, entrar por código, sair, trocar de assento e de cor, anfitrião expulsar, anfitrião iniciar.
 - Quem sai da sala libera a vaga. Se o anfitrião sai, o mais antigo vira anfitrião; se a sala esvazia, é encerrada.
-- O anfitrião escolhe mapa, módulos, relógio e pode preencher vagas com bots.
+- O anfitrião configura mapa, estilo (`mapa.opcoes.estilo`), módulos e relógio; pode preencher vagas com bots e alterar o nível de cada bot nativo pela ação `configurarBot`. O protocolo admite `facil`, `normal` e `dificil`; omissão usa `normal`. Os seletores de estilo e nível na tela ficam para outra tarefa.
+- Novas salas usam `resolverRegrasAtuais('classico')` e estilo `sorteado`; partidas existentes preservam a edição gravada. O conteúdo resolve os seis estilos, e o motor executa o sorteio reproduzível.
+- Níveis são metadados dos assentos na sala, persistidos no `meta` do objeto. O motor recebe somente `{id, bot}`; substitutos por ausência/desistência sempre usam nível normal. O adaptador usa `ORCAMENTO_SERVIDOR`, e o transporte local usa `ORCAMENTO_LOCAL`, ambos de `@vivelas/bots`. A estratégia só recebe visão redigida e ações legais.
+- O estilo acompanha a configuração JSON em `partidas.opcoes`; não há alteração de esquema D1.
 - Limites de jogadores vêm do conjunto de regras.
 
 ### Relógio, presença e abandono

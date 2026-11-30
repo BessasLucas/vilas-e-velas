@@ -1,9 +1,16 @@
-import { recursosBasicos, terrenoPorRecurso } from '@vivelas/conteudo';
-import type { DefinicaoMapa, RecursoBasico, TipoTerreno } from '@vivelas/conteudo';
+import { recursosBasicos, terrenoPorRecurso, resolverEstiloMapa } from '@vivelas/conteudo';
+import type {
+  DefinicaoMapa,
+  DefinicaoEstiloMapa,
+  EstiloMapa,
+  RecursoBasico,
+  TipoTerreno,
+} from '@vivelas/conteudo';
 
 import { criarRng, embaralhar, sortear } from './aleatorio.js';
 import type { EstadoRng } from './aleatorio.js';
 import { montarTopologia } from './geografia-topologia.js';
+import { planoDoMapa } from './geografia-estilos.js';
 export { compactarGeografia, restaurarGeografia } from './geografia-topologia.js';
 export type { GeografiaCompacta } from './geografia-topologia.js';
 
@@ -52,6 +59,7 @@ export interface Entreposto {
 }
 export interface Geografia {
   formato: string;
+  estilo: EstiloMapa;
   terrenos: Terreno[];
   mares: Mar[];
   vertices: Record<string, Vertice>;
@@ -131,14 +139,21 @@ function crescerIlha(
   naRegiao: Set<string>,
   dono: Map<string, number>,
   rng: EstadoRng,
+  estilo: DefinicaoEstiloMapa,
 ): boolean {
   const opcoes = fronteiraDaIlha(indiceIlha, ilhas, naRegiao, dono);
   if (!opcoes.length) return false;
-  const total = opcoes.reduce((s, opcao) => s + opcao.peso * opcao.peso, 0);
+  // Preserva a ordem das multiplicações do gerador publicado.
+  const chance = (peso: number) => {
+    let produto = 1;
+    for (let i = 0; i < Math.abs(estilo.expoenteFronteira); i++) produto *= peso;
+    return estilo.expoenteFronteira < 0 ? 1 / produto : produto;
+  };
+  const total = opcoes.reduce((s, opcao) => s + chance(opcao.peso), 0);
   let sorteio = sortear(rng) * total;
   let escolhida = opcoes[opcoes.length - 1]!;
   for (const opcao of opcoes) {
-    sorteio -= opcao.peso * opcao.peso;
+    sorteio -= chance(opcao.peso);
     if (sorteio <= 0) {
       escolhida = opcao;
       break;
@@ -149,7 +164,11 @@ function crescerIlha(
   return true;
 }
 
-function gerarIlhas(formato: DefinicaoMapa, rng: EstadoRng): Map<string, number> {
+function gerarIlhas(
+  formato: DefinicaoMapa,
+  rng: EstadoRng,
+  estilo: DefinicaoEstiloMapa,
+): Map<string, number> {
   const celulas = celulasDaRegiao(formato.raio);
   const naRegiao = new Set(celulas.map((c) => chave(c.q, c.r)));
   let melhor: Map<string, number> | null = null;
@@ -158,6 +177,7 @@ function gerarIlhas(formato: DefinicaoMapa, rng: EstadoRng): Map<string, number>
     if (!sementes) continue;
     const centro = { q: 0, r: 0 };
     sementes.sort((a, b) => distancia(a, centro) - distancia(b, centro));
+    if (estilo.ilhotasNoMeio) sementes.reverse();
     const ehIlhota = (i: number) => i >= formato.ilhas;
     const dono = new Map<string, number>();
     const ilhas = sementes.map((s, i) => {
@@ -168,6 +188,8 @@ function gerarIlhas(formato: DefinicaoMapa, rng: EstadoRng): Map<string, number>
     const pesos = sementes.map(
       () => formato.pesoMinimoIlha + sortear(rng) * formato.variacaoPesoIlha,
     );
+    if (estilo.iguais) pesos.fill(1);
+    pesos[0]! *= estilo.principal;
     const somaPesos = pesos.slice(0, formato.ilhas).reduce((s, p) => s + p, 0);
     const cotas = pesos.map((p, i) =>
       ehIlhota(i)
@@ -181,7 +203,7 @@ function gerarIlhas(formato: DefinicaoMapa, rng: EstadoRng): Map<string, number>
         cresceu = false;
         for (let i = 0; i < ilhas.length && dono.size < formato.terra; i++) {
           if ((respeitarCota || ehIlhota(i)) && ilhas[i]!.length >= cotas[i]!) continue;
-          if (crescerIlha(i, ilhas, naRegiao, dono, rng)) cresceu = true;
+          if (crescerIlha(i, ilhas, naRegiao, dono, rng, estilo)) cresceu = true;
         }
       }
     }
@@ -223,7 +245,12 @@ function criarCelulas(
   return { terrenos, mares };
 }
 
-function sortearTiposTerreno(formato: DefinicaoMapa, terrenos: Terreno[], rng: EstadoRng): void {
+function sortearTiposTerreno(
+  formato: DefinicaoMapa,
+  terrenos: Terreno[],
+  rng: EstadoRng,
+  estilo: DefinicaoEstiloMapa,
+): void {
   const ouros = new Set<number>();
   for (const ilha of new Set(terrenos.filter((t) => t.ilhota).map((t) => t.ilha))) {
     const daIlhota = terrenos.filter((t) => t.ilha === ilha);
@@ -254,7 +281,30 @@ function sortearTiposTerreno(formato: DefinicaoMapa, terrenos: Terreno[], rng: E
           1,
         )[0]!;
   }
-  for (const t of terrenos.filter((x) => !x.ilhota)) t.tipo = tipos.pop()!;
+  const desertos = new Set<number>();
+  if (estilo.desertoJunto) {
+    const daPrincipal = new Map(
+      terrenos.filter((t) => t.ilha === 0).map((t) => [chave(t.q, t.r), t]),
+    );
+    const faixa: Terreno[] = [];
+    const [dq, dr] = direcoes[Math.floor(sortear(rng) * direcoes.length)]!;
+    let atual = [...daPrincipal.values()][Math.floor(sortear(rng) * daPrincipal.size)];
+    while (atual && faixa.length < formato.desertos) {
+      faixa.push(atual);
+      daPrincipal.delete(chave(atual.q, atual.r));
+      atual =
+        daPrincipal.get(chave(atual.q + dq, atual.r + dr)) ??
+        faixa
+          .flatMap((t) => direcoes.map(([aq, ar]) => daPrincipal.get(chave(t.q + aq, t.r + ar))))
+          .find((t) => t !== undefined);
+    }
+    for (const t of faixa) {
+      t.tipo = 'deserto';
+      desertos.add(t.id);
+      tipos.splice(tipos.indexOf('deserto'), 1);
+    }
+  }
+  for (const t of terrenos.filter((x) => !x.ilhota && !desertos.has(x.id))) t.tipo = tipos.pop()!;
 }
 
 function ligarVizinhos(terrenos: Terreno[]): void {
@@ -328,14 +378,20 @@ function sortearEntrepostos(
 }
 
 /** Geografia independente do jogo: os IDs, a ordem e os sorteios preservam a arte publicada. */
-export function gerarGeografia(formato: DefinicaoMapa, semente: number): Geografia {
+export function gerarGeografia(
+  definicao: DefinicaoMapa,
+  semente: number,
+  idEstilo: EstiloMapa = 'marAberto',
+): Geografia {
+  const estilo = resolverEstiloMapa(idEstilo);
+  const formato = planoDoMapa(definicao, estilo);
   const rng = criarRng(semente);
-  const ilhaDe = gerarIlhas(formato, rng);
+  const ilhaDe = gerarIlhas(formato, rng, estilo);
   const { terrenos, mares } = criarCelulas(formato, ilhaDe);
-  sortearTiposTerreno(formato, terrenos, rng);
+  sortearTiposTerreno(formato, terrenos, rng, estilo);
   ligarVizinhos(terrenos);
   sortearNumeros(formato, terrenos, rng);
   const { vertices, arestas } = montarTopologia(formato, terrenos, mares);
   const entrepostos = sortearEntrepostos(formato, mares, vertices, arestas, rng);
-  return { formato: formato.id, terrenos, mares, vertices, arestas, entrepostos };
+  return { formato: formato.id, estilo: idEstilo, terrenos, mares, vertices, arestas, entrepostos };
 }

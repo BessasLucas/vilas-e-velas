@@ -53,6 +53,7 @@ function criarAssento(assento: number, usuario: UsuarioMesa | null): AssentoPubl
     cor: CORES_ASSENTOS[assento % CORES_ASSENTOS.length]!,
     brasao: BRASOES_ASSENTOS[assento % BRASOES_ASSENTOS.length]!,
     bot: usuario === null,
+    ...(usuario === null ? { nivelBot: 'normal' as const } : {}),
     desistiu: false,
     faltas: 0,
   };
@@ -108,7 +109,9 @@ export function acaoSala(
   const sala = meta.sala;
   const atual = assentoDoUsuario(meta, usuario.id);
   if (
-    ['expulsar', 'configurar', 'preencherBots', 'iniciar'].includes(mensagem.acao) &&
+    ['expulsar', 'configurar', 'configurarBot', 'preencherBots', 'iniciar'].includes(
+      mensagem.acao,
+    ) &&
     sala.anfitriao !== usuario.id
   )
     falhar('somenteAnfitriao');
@@ -160,10 +163,17 @@ export function acaoSala(
         falhar('assentoOcupado');
       sala.config = mensagem.config;
       break;
+    case 'configurarBot': {
+      const bot = sala.assentos.find((assento) => assento.assento === mensagem.assento);
+      if (!bot || !bot.bot || bot.usuario !== null) falhar('assentoInvalido');
+      bot.nivelBot = mensagem.nivel;
+      break;
+    }
     case 'preencherBots':
       for (let numero = 0; numero < sala.config.vagas; numero++) {
         if (!sala.assentos.some((assento) => assento.assento === numero)) {
           const novo = criarAssento(numero, null);
+          novo.nivelBot = mensagem.nivel ?? 'normal';
           novo.cor = CORES_ASSENTOS.find(
             (cor) => !sala.assentos.some((assento) => assento.cor === cor),
           )!;

@@ -141,7 +141,11 @@ export interface FatiasModulos {
   cartas: { baralho: TipoCarta[]; cartaJogada: boolean };
   tecnologias: Record<string, Json>;
   pontuacao: { donoRede: IdJogador | null };
-  estatisticas: { jogadores: Record<number, Contadores> };
+  estatisticas: {
+    jogadores: Record<number, Contadores>;
+    rolagens: number[];
+    historicoPontos: number[][];
+  };
   bando?: EstadoBando;
   contratos?: EstadoContratos;
   [id: string]: Json | undefined;

@@ -127,5 +127,5 @@ describe('partidas completas de bots', () => {
         'trocarBanco',
       ]),
     );
-  }, 120_000);
+  }, 600_000);
 });

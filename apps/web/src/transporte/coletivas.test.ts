@@ -1,3 +1,4 @@
+import { resolverRegrasAtuais } from '@vivelas/conteudo';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aplicar, criarPartida, pendencias } from '@vivelas/motor';
 import type { Estado } from '@vivelas/motor';
@@ -15,7 +16,7 @@ function preparar(fase: 'troca' | 'descartar') {
   vi.useFakeTimers();
   let estado = criarPartida(
     {
-      regras: { id: 'classico', versao: 1, modulos: [] },
+      regras: { id: 'classico', versao: resolverRegrasAtuais('classico').versao, modulos: [] },
       mapa: { id: 'pequeno' },
       jogadores: [{ id: 0 }, { id: 1, bot: true }, { id: 2, bot: true }],
     },

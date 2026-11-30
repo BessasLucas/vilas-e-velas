@@ -7,5 +7,12 @@
     "types": ["node", "vitest/globals"]
   },
   "include": ["src/**/*.ts", "test/**/*.ts"],
-  "references": [{ "path": "../motor" }]
+  "references": [
+    {
+      "path": "../motor"
+    },
+    {
+      "path": "../conteudo"
+    }
+  ]
 }

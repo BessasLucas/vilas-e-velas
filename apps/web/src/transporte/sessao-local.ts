@@ -1,5 +1,5 @@
-import { criarBot } from '@vivelas/bots';
-import { BRASOES_ASSENTOS, CORES_ASSENTOS } from '@vivelas/conteudo';
+import { criarBot, ORCAMENTO_LOCAL } from '@vivelas/bots';
+import { BRASOES_ASSENTOS, CORES_ASSENTOS, resolverRegrasAtuais } from '@vivelas/conteudo';
 import {
   acaoPadrao,
   acoesLegais,
@@ -24,7 +24,7 @@ import type { ConfigLocal, Receber } from './tipos';
 export class SessaoLocal {
   private estado: Estado;
   private readonly sala: SalaPublica;
-  private readonly bot = criarBot();
+  private readonly bots: Record<number, ReturnType<typeof criarBot>> = {};
   private readonly comandos = new Map<string, MensagemServidor>();
   private eventos: EventoVisivel[] = [];
   private temporizador: ReturnType<typeof setTimeout> | null = null;
@@ -43,10 +43,16 @@ export class SessaoLocal {
       mapa: crypto.getRandomValues(new Uint32Array(1))[0]!,
       jogo: crypto.getRandomValues(new Uint32Array(1))[0]!,
     };
+    const regras = resolverRegrasAtuais('classico');
+    for (let assento = 1; assento < quantidade; assento++) {
+      const nivel = config.niveisBots?.[assento] ?? 'normal';
+      if (!['facil', 'normal', 'dificil'].includes(nivel)) throw new Error('configuracaoInvalida');
+      this.bots[assento] = criarBot({ nivel, simulacao: ORCAMENTO_LOCAL });
+    }
     this.estado = criarPartida(
       {
-        regras: { id: 'classico', versao: 1, modulos: config.modulos ?? [] },
-        mapa: { id: config.mapa ?? 'pequeno' },
+        regras: { id: regras.id, versao: regras.versao, modulos: config.modulos ?? [] },
+        mapa: { id: config.mapa ?? 'pequeno', opcoes: { estilo: config.estilo ?? 'sorteado' } },
         jogadores: Array.from({ length: quantidade }, (_, id) => ({ id, bot: id !== 0 })),
       },
       sementes,
@@ -70,6 +76,7 @@ export class SessaoLocal {
         cor: CORES_ASSENTOS[jogador.id]!,
         brasao: BRASOES_ASSENTOS[jogador.id]!,
         bot: jogador.bot,
+        ...(jogador.bot ? { nivelBot: config.niveisBots?.[jogador.id] ?? 'normal' } : {}),
         desistiu: false,
         faltas: 0,
       })),
@@ -178,7 +185,7 @@ export class SessaoLocal {
       // Uma decisão humana pode ter resolvido a pendência durante o intervalo.
       const proxima = this.proximoBot();
       if (!proxima || this.encerrada) return;
-      const comando = this.bot.decidir(
+      const comando = this.bots[proxima.jogador]!.decidir(
         visao(this.estado, proxima.jogador),
         acoesLegais(this.estado, proxima.jogador),
         () => {

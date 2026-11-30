@@ -1,3 +1,4 @@
+import { resolverRegrasAtuais } from '@vivelas/conteudo';
 import { env } from 'cloudflare:workers';
 import { SELF, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it, vi } from 'vitest';
@@ -251,4 +252,27 @@ describe('HTTP autenticado e proteção do catálogo', () => {
     ws.webSocket!.accept();
     ws.webSocket!.close(1000, 'fim');
   });
+});
+
+it('recusa estilo desconhecido sem reservar sala e preserva estilo válido no catálogo', async () => {
+  const id = usuario();
+  const criar = (estilo: unknown) =>
+    SELF.fetch('https://mesa.test/api/partidas', {
+      method: 'POST',
+      headers: headers(id),
+      body: JSON.stringify({ vagas: 2, mapa: { id: 'pequeno', opcoes: { estilo } } }),
+    });
+  for (const estilo of ['inexistente', null, 1]) {
+    const resposta = await criar(estilo);
+    expect(resposta.status).toBe(400);
+    expect(await resposta.json()).toEqual({ codigo: 'configuracaoInvalida' });
+  }
+  const resposta = await criar('ilhasIrmas');
+  expect(resposta.status).toBe(201);
+  const sala = await resposta.json<RespostaCriarSala>();
+  const resumo = await (
+    await SELF.fetch(`https://mesa.test/api/partidas/${sala.codigo}`, { headers: headers(id) })
+  ).json<SalaPublica>();
+  expect(resumo.config.mapa.opcoes?.estilo).toBe('ilhasIrmas');
+  expect(resumo.config.regras.versao).toBe(resolverRegrasAtuais('classico').versao);
 });

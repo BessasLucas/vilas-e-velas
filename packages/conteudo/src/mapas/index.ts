@@ -1,5 +1,6 @@
 import { congelar } from '../imutavel.js';
 import type { DefinicaoMapa } from '../tipos.js';
+export { estilosMapaV1, resolverEstiloMapa } from './estilos-v1.js';
 
 const parametrosComuns = {
   versao: 1,

@@ -43,6 +43,33 @@ interface Sementes { mapa: number; jogo: number }          // inteiros de 32 bit
 - `Sementes.jogo` alimenta tudo o que é segredo ou sorte durante a partida: baralho, dados, roubos, dado de evento, contratos. Nunca sai do servidor.
 - O estado guarda o gerador como dado (`estado.rng`), avançado a cada sorteio.
 
+### Edições, estilos e esquema 2
+
+`resolverRegrasAtuais('classico')`, em `@vivelas/conteudo`, é a única resolução da edição para partidas novas: hoje devolve o conjunto completo da versão 2. Partidas salvas continuam usando `resolverRegras({id, versao})`. A versão 1 permanece publicada e seu arquivo não mudou. Na versão 2, as pesquisas custam:
+
+| Tecnologia | Custo da versão 2 |
+|---|---|
+| Engenharia | 2 Pedra, 3 Barro |
+| Abrigos | 2 Barro, 2 Feno, 1 Ovelha |
+| Mercado | 2 Pedra, 3 Madeira |
+| Batedores | 3 Feno, 2 Pedra |
+
+O formato permanece em `mapa.id` (`pequeno`, `medio`, `grande`). `mapa.opcoes.estilo` aceita `marAberto`, `terraFirme`, `ilhasIrmas`, `cordilheira`, `passagem`, `sertao` ou `sorteado`. Os parâmetros dos seis estilos estão em `packages/conteudo/src/mapas/estilos-v1.ts`, sem nomes de apresentação. O sorteio mistura somente a semente pública, com o mesmo algoritmo do legado, sem consumir o gerador da geografia ou o privado. Depois da criação, `estado.mapa.opcoes.estilo` e `estado.geografia.estilo` contêm o ID resolvido; a visão também os publica. Estilo omitido em regras v1 significa `marAberto`; em v2 significa `sorteado`.
+
+Novas partidas usam `versaoEsquema: 2`. `migrar` valida primeiro o instantâneo do esquema 1, conserva sua edição de regras e acrescenta `marAberto` como estilo. Não regenera a geografia nem altera peças, fase, recursos, cartas, RNG ou sequência de eventos. Os contadores novos começam vazios, pois o instantâneo antigo não permite recuperar rolagens nem pontos de turnos anteriores. Migrar um esquema 2 é identidade de valor, com cópia isolada. Um instantâneo real produzido pelo motor anterior (`cde6551`) demonstra a migração e a continuidade de comandos.
+
+### Estatísticas e segredo
+
+`modulos.estatisticas` mantém os contadores privados por jogador (`produzido`, `gasto`, `despejado`) e dois registros públicos: `rolagens`, com onze posições correspondentes às somas 2 a 12, e `historicoPontos`, uma linha por turno encerrado na ordem de `estado.jogadores`. A contagem avança exatamente uma vez por comando `rolar` aceito. A linha de pontos é registrada antes de passar a vez, usando somente pontos visíveis; não inclui Relíquias nem totais privados.
+
+Toda visão, inclusive a do espectador, recebe esses dois registros públicos. Os contadores individuais continuam restritos ao próprio jogador, inclusive no encerramento. Comandos recusados não alteram nenhuma estatística. Em partidas migradas, os novos registros cobrem somente o período posterior à migração.
+
+### Simulações por visão
+
+`simularVisao(vista, comando, {semente, rodadas, maximoPassos}, decidir)` permite aos bots comparar futuros hipotéticos sem receber o estado autoritativo. O comando inicial pode ser `null`; a resposta contém `{visao, acoes, passos, comandoAceito}` para o observador original. O decisor recebe apenas `(vista, acoes, sorteio)` do jogador hipotético da vez.
+
+O motor reconstrói recursos, cartas e baralho desconhecidos por amostragem a partir das contagens públicas e restrições visíveis de trocas. Sorteia novamente os futuros com a semente exclusiva da simulação. A entrada não é alterada, o resultado não expõe o estado reconstruído e nenhuma amostra lê mãos, baralho ou RNG reais. As decisões da simulação continuam passando por `acoesLegais` e `aplicar`.
+
 ### Comando
 
 ```ts
@@ -130,6 +157,7 @@ O motor novo usa os nomes do jogo. Correspondência com o código herdado:
 | Tecnologias | `engenharia`, `abrigos`, `mercado`, `batedores` | `propulsao`, `escudos`, `mercado`, `sondas` |
 | Cartas | `safraExtra`, `ventoForte`, `pedagio`, `pepita`, `mutirao`, `reliquia` | `pulso`, `desvio`, `contrabando`, `veio`, `fantasma`, `reliquia` |
 | Módulos | `bando`, `contratos` | `enxame`, `contratos` |
+| Estilos de arquipélago | `marAberto`, `terraFirme`, `ilhasIrmas`, `cordilheira`, `passagem`, `sertao` | `classico`, `continente`, `irmas`, `cordilheira`, `passagem`, `sertao` |
 | Fases | `preparacao`, `rolar`, `descartar`, `cavalaria`, `roubar`, `escolher`, `acoes`, `safra`, `troca`, `fim` | `preparacao`, `rolar`, `descartar`, `anomalia`, `roubar`, `escolher`, `acoes`, `pulso`, `troca`, `fim` |
 
 Identificadores em português sem acento, `camelCase` em código e nos tipos de comando e evento.
@@ -138,9 +166,13 @@ Identificadores em português sem acento, `camelCase` em código e nos tipos de 
 
 Enquanto o código herdado existir, `js/regras.js` e `js/tabuleiro.js` são o oráculo.
 
-- Um teste de paridade joga partidas completas com jogadas legais sorteadas, aplicando cada jogada nos dois motores e comparando o estado traduzido pela tabela acima depois de cada uma. Cobre os três formatos de mapa, de 2 a 4 jogadores, e as quatro combinações de Bando e Contratos.
+- Um teste de paridade joga partidas completas da v2 com jogadas legais sorteadas, aplicando cada jogada nos dois motores e comparando o estado traduzido pela tabela acima depois de cada uma. Cobre os seis estilos, os três formatos de mapa, de 2 a 4 jogadores e as quatro combinações de Bando e Contratos. O arnês passa o estilo explicitamente ao oráculo, evitando o sorteio implícito que foi acrescentado ao legado. Rolagens e histórico de pontos entram na comparação.
 - Para comparar, o motor novo usa o mesmo gerador (mulberry32) e consome os sorteios na mesma ordem que o herdado. O arnês de teste pode preparar o motor herdado para as duas sementes (reembaralhar o baralho e trocar `jogo.rng`, como `online/motor.cjs` já faz), mas não pode alterar os arquivos herdados.
 - Toda diferença intencional de comportamento entra em `docs/regras/desvios-do-legado.md` com o motivo, e o teste de paridade trata aquele caso explicitamente. Diferença não listada é bug.
+- As reproduções da v1 foram gravadas antes da alteração do motor, com configuração, sementes, comandos e SHA-256 do estado anterior. Sua conferência remove somente os campos acrescentados pelo esquema 2; não usa o legado atualizado como oráculo de custos v1.
+- A geografia compara 1.650 mapas completos: preserva as 300 sementes por formato de Mar Aberto e acrescenta cinquenta sementes por formato para cada um dos outros cinco estilos, inclusive IDs, coordenadas, mares e entrepostos. Testa separação e conectividade das ilhas, recursos das ilhotas, quantidades, costas e a faixa de Deserto do Sertão. Preferências de tamanho e forma não viram garantias adicionais: limitações preservadas estão em `docs/regras/achados-do-legado.md`.
+- `preparacao-estilos.test.ts` completa a fundação de quatro jogadores em 360 mapas (seis estilos × três formatos × vinte sementes). Confere todos os alvos oferecidos em cada etapa, recusa comandos em ilhotas e vértices que só tocam Deserto, e exige ordem em cobra, duas Casas e duas ligações por jogador e recursos produtivos na segunda Casa.
+- A execução normal contém 300 partidas dos lotes com estilos explícitos e mais 18 partidas com `mapa.opcoes.estilo: 'sorteado'`, cobrindo os seis resultados possíveis nos três formatos. `PARIDADE_PARTIDAS=5000` amplia os lotes para a variante longa.
 
 ## Testes obrigatórios
 

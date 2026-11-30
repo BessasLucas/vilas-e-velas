@@ -9,3 +9,5 @@ export {
   acaoPadrao,
 } from './nucleo.js';
 export { migrar } from './migracoes.js';
+export { simularVisao } from './simulacao.js';
+export type { OpcoesSimulacao, ResultadoSimulacao, DecisorSimulacao } from './simulacao.js';

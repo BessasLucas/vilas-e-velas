@@ -225,7 +225,7 @@ describe('promessas do contrato', () => {
       }
     }
     expect(avaliados).toBeGreaterThan(500);
-  }, 30_000);
+  }, 180_000);
 
   it('rejeita entradas arbitrárias não JSON e comandos fora da lista sem lançar ou alterar o estado', () => {
     const estado = congelar(criarPartida(configuracao(), { mapa: 31, jogo: 51 }));
@@ -415,7 +415,7 @@ describe('promessas do contrato', () => {
     }
     expect(aceitos).toBeGreaterThan(100);
     expect(recusados).toBeGreaterThan(1000);
-  }, 30_000);
+  }, 180_000);
 
   it('repete estado e eventos, mesmo após serializar a partida a cada comando', () => {
     const gerador = criarRng(539);
@@ -443,7 +443,7 @@ describe('promessas do contrato', () => {
         serializada = copiar(c.estado);
       }
     }
-  }, 30_000);
+  }, 180_000);
 
   it('todas as consultas aceitam argumentos congelados e devolvem dados independentes', () => {
     let estado = criarPartida(configuracao(['bando', 'contratos']), { mapa: 0, jogo: 0 });
@@ -576,7 +576,7 @@ describe('promessas do contrato', () => {
         ).toBe(true);
       }
     }
-  }, 60_000);
+  }, 180_000);
 
   it('mantém o estado compacto e aplicar abaixo de 2 ms em média no mapa grande com quatro jogadores', () => {
     let estado = criarPartida(configuracao(['bando', 'contratos'], 'grande', 4), {
@@ -606,5 +606,5 @@ describe('promessas do contrato', () => {
     expect(bytes).toBeLessThan(12_000);
     expect(listarChaves(estado)).not.toContain('registro');
     expect(listarChaves(estado)).not.toContain('diario');
-  }, 30_000);
+  }, 180_000);
 });

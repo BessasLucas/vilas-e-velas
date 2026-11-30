@@ -35,7 +35,6 @@ try {
   const sala = await pedir<RespostaCriarSala>('/api/partidas', `${prefixo}-0`, 'POST', {
     vagas: quantidade,
     mapa: { id: 'pequeno' },
-    regras: { id: 'classico', versao: 1, modulos: [] },
   });
   await pedir(`/api/partidas/${sala.codigo}`, `${prefixo}-1`);
   for (let i = 0; i < quantidade; i++) {

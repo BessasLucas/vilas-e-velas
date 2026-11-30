@@ -5,6 +5,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
+    "@vivelas/conteudo": "0.0.0",
     "@vivelas/motor": "0.0.0"
   }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { criarPartida, visao } from '@vivelas/motor';
 import { separarVisao } from '@vivelas/protocolo';
-import { resolverRegras } from '@vivelas/conteudo';
+import { resolverRegrasAtuais } from '@vivelas/conteudo';
 import {
   ampliarCamera,
   aproximarAlvos,
@@ -21,7 +21,7 @@ function fotografia(formato: string) {
     visao(
       criarPartida(
         {
-          regras: { id: 'classico', versao: 1, modulos: [] },
+          regras: { id: 'classico', versao: resolverRegrasAtuais('classico').versao, modulos: [] },
           mapa: { id: formato },
           jogadores: [{ id: 0 }, { id: 1 }],
         },
@@ -123,7 +123,7 @@ describe('câmera do mapa em 375 × 812', () => {
 });
 
 describe('pontos de probabilidade dos medalhões', () => {
-  const dados = resolverRegras({ id: 'classico', versao: 1 }).definicoes.base.dados;
+  const dados = resolverRegrasAtuais('classico').definicoes.base.dados;
   it.each([
     [2, 1],
     [3, 2],

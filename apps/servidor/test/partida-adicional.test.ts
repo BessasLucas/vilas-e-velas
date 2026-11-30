@@ -67,12 +67,16 @@ it('configura mapa, módulos e relógio, atribui aparências, expulsa e troca as
   expect(salaBots.assentos.map((a) => a.cor)).toEqual(CORES_ASSENTOS.slice(0, 3));
   expect(salaBots.assentos.map((a) => a.brasao)).toEqual(BRASOES_ASSENTOS.slice(0, 3));
   expect(salaBots.assentos.filter((a) => a.bot)).toHaveLength(2);
+  expect(salaBots.assentos.filter((a) => a.bot).map((a) => a.nivelBot)).toEqual([
+    'normal',
+    'normal',
+  ]);
   await mudar(mesa.cliente, { acao: 'expulsar', assento: 2 }, (s) => s.assentos.length === 2);
   const config = {
     ...structuredClone(CONFIG_SALA_PADRAO),
     vagas: 2,
     mapa: { id: 'medio' },
-    regras: { id: 'classico', versao: 1, modulos: ['contratos'] },
+    regras: { ...CONFIG_SALA_PADRAO.regras, modulos: ['contratos'] },
     relogio: { ...CONFIG_SALA_PADRAO.relogio, decisaoMs: 12_345 },
   };
   expect(
@@ -159,4 +163,58 @@ it('o bot nativo decide pelo adaptador, e desistir impede retomada humana', asyn
     comando: { jogador: 0, tipo: 'padrao' },
   });
   expect((await mesa.cliente.receber('recusa')).erro.codigo).toBe('jogadorDesistiu');
+});
+
+it('mantém estilo e níveis por assento na sala e só envia regras e estilo ao motor', async () => {
+  const mesa = await criar();
+  const inicial = await mesa.cliente.sincronizar();
+  expect(inicial.sala.config.regras).toEqual(CONFIG_SALA_PADRAO.regras);
+  expect(inicial.sala.config.mapa.opcoes?.estilo).toBe('sorteado');
+  const config = {
+    ...inicial.sala.config,
+    mapa: { id: 'medio', opcoes: { estilo: 'terraFirme' } },
+  };
+  await mudar(
+    mesa.cliente,
+    { acao: 'configurar', config },
+    (s) => s.config.mapa.opcoes?.estilo === 'terraFirme',
+  );
+  const bots = await mudar(
+    mesa.cliente,
+    { acao: 'preencherBots', nivel: 'facil' },
+    (s) => s.assentos.length === 3,
+  );
+  expect(bots.assentos.filter((a) => a.bot).map((a) => a.nivelBot)).toEqual(['facil', 'facil']);
+  await mudar(
+    mesa.cliente,
+    { acao: 'configurarBot', assento: 2, nivel: 'dificil' },
+    (s) => s.assentos[2]?.nivelBot === 'dificil',
+  );
+  const convidado = await conectar(mesa.id, `nivel-${Date.now()}`);
+  convidado.enviar({ v, tipo: 'sala', acao: 'configurarBot', assento: 1, nivel: 'normal' });
+  expect((await convidado.receber('recusa')).erro.codigo).toBe('somenteAnfitriao');
+  for (const assento of [0, 4]) {
+    mesa.cliente.enviar({ v, tipo: 'sala', acao: 'configurarBot', assento, nivel: 'normal' });
+    expect((await mesa.cliente.receber('recusa')).erro.codigo).toBe('assentoInvalido');
+  }
+  const reconectado = await mesa.cliente.sincronizar();
+  expect(reconectado.sala.assentos.map((a) => a.nivelBot)).toEqual([undefined, 'facil', 'dificil']);
+  await expect
+    .poll(async () => {
+      const opcoes = await env.DB.prepare('SELECT opcoes FROM partidas WHERE id = ?')
+        .bind(mesa.id)
+        .first<string>('opcoes');
+      return opcoes ? JSON.parse(opcoes).mapa.opcoes.estilo : null;
+    })
+    .toBe('terraFirme');
+  mesa.cliente.enviar({ v, tipo: 'sala', acao: 'iniciar' });
+  const iniciado = await mesa.cliente.receber('bemVindo', (m) => m.visao !== null);
+  expect(iniciado.visao?.mapa.opcoes?.estilo).toBe('terraFirme');
+  const meta = await runInDurableObject(mesa.stub, (i) => i.carregarMeta()!);
+  expect(meta.configMotor?.jogadores).toEqual([
+    { id: 0, bot: false },
+    { id: 1, bot: true },
+    { id: 2, bot: true },
+  ]);
+  expect(meta.sala.assentos[2]?.nivelBot).toBe('dificil');
 });

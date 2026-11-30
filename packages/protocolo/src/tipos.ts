@@ -1,3 +1,4 @@
+import { resolverRegrasAtuais } from '@vivelas/conteudo';
 import type { AcaoLegal, Comando, ConfigPartida, Erro, EventoVisivel, Visao } from '@vivelas/motor';
 
 export const VERSAO_PROTOCOLO = 1 as const;
@@ -19,9 +20,10 @@ export interface ConfigSala {
   vagas: number;
   relogio: ConfigRelogio;
 }
+const regrasAtuais = resolverRegrasAtuais('classico');
 export const CONFIG_SALA_PADRAO: ConfigSala = {
-  regras: { id: 'classico', versao: 1, modulos: [] },
-  mapa: { id: 'pequeno' },
+  regras: { id: regrasAtuais.id, versao: regrasAtuais.versao, modulos: [] },
+  mapa: { id: 'pequeno', opcoes: { estilo: 'sorteado' } },
   vagas: 4,
   relogio: {
     decisaoMs: 90_000,
@@ -36,6 +38,7 @@ export type PedidoCriarSala = Partial<Omit<ConfigSala, 'relogio'>> & {
   relogio?: Partial<ConfigRelogio>;
 };
 export type EstadoSala = 'sala' | 'em_jogo' | 'encerrada' | 'abandonada';
+export type NivelBot = 'facil' | 'normal' | 'dificil';
 export interface AssentoPublico {
   assento: number;
   usuario: string | null;
@@ -43,6 +46,8 @@ export interface AssentoPublico {
   cor: string;
   brasao: string;
   bot: boolean;
+  /** Ausente em salas antigas e em humanos: substitutos usam normal. */
+  nivelBot?: NivelBot;
   desistiu: boolean;
   faltas: number;
 }
@@ -63,7 +68,9 @@ export interface Prazo {
 /** Geografia é estável; nenhuma semente atravessa a fronteira de transporte. */
 export type VisaoDinamica = Omit<Visao, 'geografia' | 'sementeMapa'>;
 export type AcaoSala =
-  | { acao: 'entrar' | 'sair' | 'preencherBots' | 'iniciar' }
+  | { acao: 'entrar' | 'sair' | 'iniciar' }
+  | { acao: 'preencherBots'; nivel?: NivelBot }
+  | { acao: 'configurarBot'; assento: number; nivel: NivelBot }
   | { acao: 'trocarAssento' | 'expulsar'; assento: number }
   | { acao: 'trocarCor'; cor: string }
   | { acao: 'configurar'; config: ConfigSala };

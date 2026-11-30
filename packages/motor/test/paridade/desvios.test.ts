@@ -15,7 +15,12 @@ interface JogoHerdado {
   vertices: Record<string, { id: string }>;
 }
 interface Oraculo {
-  novoJogo(config: { jogadores: { nome: string }[]; mapa: string; semente: number }): JogoHerdado;
+  novoJogo(config: {
+    jogadores: { nome: string }[];
+    mapa: string;
+    estilo: string;
+    semente: number;
+  }): JogoHerdado;
   colocarPostoInicial(jogo: JogoHerdado, vertice: string): boolean;
   verticesIniciais(jogo: JogoHerdado): { id: string }[];
   proporTroca(
@@ -40,6 +45,7 @@ function criarPar(semente = 46): { novo: Estado; antigo: JogoHerdado } {
     antigo: herdado.novoJogo({
       jogadores: [{ nome: 'A' }, { nome: 'B' }],
       mapa: 'pequeno',
+      estilo: 'classico',
       semente,
     }),
   };

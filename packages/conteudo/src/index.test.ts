@@ -6,6 +6,9 @@ import {
   recursosBasicos,
   resolverMapa,
   resolverRegras,
+  resolverRegrasAtuais,
+  resolverEstiloMapa,
+  estilosMapaV1,
   versaoPacote,
 } from './index.js';
 
@@ -79,7 +82,46 @@ describe('conteúdo versionado', () => {
       expect(() => resolverMapa({ id })).toThrow('mapaDesconhecido');
       expect(() => resolverRegras({ id, versao: 1 })).toThrow('regrasDesconhecidas');
     }
-    expect(() => resolverRegras({ id: 'classico', versao: 2 })).toThrow('regrasDesconhecidas');
+    expect(() => resolverRegras({ id: 'classico', versao: 3 })).toThrow('regrasDesconhecidas');
     expect(() => resolverMapa({ id: 'medio', versao: 2 })).toThrow('mapaDesconhecido');
+  });
+  it('resolve a edição atual e mantém os quatro custos publicados de cada versão isolados', () => {
+    const atual = resolverRegrasAtuais('classico');
+    expect(atual.versao).toBe(2);
+    expect(atual.definicoes.base.tecnologias).toEqual({
+      engenharia: { custo: { pedra: 2, barro: 3 } },
+      abrigos: { custo: { barro: 2, feno: 2, ovelha: 1 } },
+      mercado: { custo: { pedra: 2, madeira: 3 } },
+      batedores: { custo: { feno: 3, pedra: 2 } },
+    });
+    for (const tecnologia of Object.values(atual.definicoes.base.tecnologias))
+      expect(Object.values(tecnologia.custo).reduce((a, b) => a + b, 0)).toBe(5);
+    for (const tecnologia of Object.values(
+      resolverRegras({ id: 'classico', versao: 1 }).definicoes.base.tecnologias,
+    ))
+      expect(Object.values(tecnologia.custo).reduce((a, b) => a + b, 0)).toBe(4);
+    atual.definicoes.base.tecnologias.engenharia.custo.barro = 99;
+    expect(
+      resolverRegrasAtuais('classico').definicoes.base.tecnologias.engenharia.custo.barro,
+    ).toBe(3);
+    expect(() => resolverRegrasAtuais('__proto__')).toThrow('regrasDesconhecidas');
+  });
+  it('mantém estilos como dados isolados e recusa nomes desconhecidos', () => {
+    expect(Object.keys(estilosMapaV1)).toEqual([
+      'marAberto',
+      'terraFirme',
+      'ilhasIrmas',
+      'cordilheira',
+      'passagem',
+      'sertao',
+    ]);
+    const estilo = resolverEstiloMapa('terraFirme');
+    estilo.principal = 99;
+    expect(resolverEstiloMapa('terraFirme').principal).toBe(3.4);
+    expect(() => resolverEstiloMapa('sorteado')).toThrow('estiloDesconhecido');
+    expect(() => resolverEstiloMapa('__proto__')).toThrow('estiloDesconhecido');
+    expect(() => {
+      estilosMapaV1.sertao.desertos = 99;
+    }).toThrow();
   });
 });
