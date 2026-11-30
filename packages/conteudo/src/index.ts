@@ -1,2 +1,19 @@
-// Dados versionados de regras, expansões e mapas do jogo.
+export type * from './tipos.js';
+export * from './recursos.js';
+export * from './mapas/index.js';
+export { classicoV1 } from './regras/classico-v1.js';
+
+import { classicoV1 } from './regras/classico-v1.js';
+import type { ConjuntoRegras } from './tipos.js';
+
 export const versaoPacote = '0.0.0';
+const registroRegras: Readonly<Record<string, Readonly<Record<number, ConjuntoRegras>>>> = {
+  classico: { 1: classicoV1 },
+};
+
+/** Versões publicadas permanecem resolvíveis; a cópia isola o registro de alterações externas. */
+export function resolverRegras(referencia: { id: string; versao: number }): ConjuntoRegras {
+  const regras = Object.hasOwn(registroRegras, referencia.id) ? registroRegras[referencia.id]?.[referencia.versao] : null;
+  if (!regras) throw new Error('regrasDesconhecidas');
+  return JSON.parse(JSON.stringify(regras)) as ConjuntoRegras;
+}

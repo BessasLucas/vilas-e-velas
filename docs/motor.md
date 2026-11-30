@@ -21,7 +21,7 @@ acoesLegais(estado: Estado, jogador: IdJogador): AcaoLegal[]
 visao(estado: Estado, observador: IdJogador | null): Visao      // null = espectador
 eventosVisiveis(eventos: Evento[], observador: IdJogador | null): EventoVisivel[]
 pendencias(estado: Estado): Pendencia[]                           // quem deve agir agora
-acaoPadrao(estado: Estado, jogador: IdJogador): Comando | null    // usada quando o relógio estoura
+acaoPadrao(estado: Estado, jogador: IdJogador): Comando | null    // devolve { tipo: 'padrao' } se o jogador tem pendência
 migrar(estadoAntigo: unknown): Estado                             // entre versões do esquema
 ```
 
@@ -53,6 +53,10 @@ Parâmetros nomeados, nunca posicionais. Exemplos: `{ jogador: 0, tipo: 'constru
 
 O motor valida formato e regra. O servidor só confere que `comando.jogador` é o assento autenticado.
 
+O comando `padrao` é a jogada de quem não respondeu a tempo. Ele não carrega parâmetros: o motor escolhe a ação mínima para a pendência do jogador e faz os sorteios necessários com o gerador da partida, dentro de `aplicar`. Assim `acaoPadrao` continua sendo uma consulta pura.
+
+`criarPartida` não devolve eventos. O evento `preparacaoIniciada` sai junto com o primeiro comando aceito, de modo que a sequência de eventos começa em zero sem guardar histórico no estado.
+
 ### Evento
 
 ```ts
@@ -78,9 +82,11 @@ interface AcaoLegal {
   custo?: Recursos;                     // o que será pago
   pagavel?: boolean;                    // false = regra permite, falta recurso
   motivo?: CodigoErro;                  // por que não está disponível agora, quando útil à tela
-  limites?: Record<string, Json>;       // ex.: quantidade a descartar, taxa do banco por recurso
+  limites?: Record<string, Json>;       // restrições de parâmetros não enumeráveis (ver abaixo)
 }
 ```
+
+Cada entrada cobre o produto cartesiano dos seus `alvos`. Pares dependentes (origem e destino de um Barco ou de uma Sentinela) vêm em entradas separadas por origem. Duas ações têm parâmetros que não dá para enumerar e usam `limites`: `descartar` (`quantidade` exata e `maximos` por recurso) e `proporTroca` (`ofertaMaxima`, `pedidoMaximo`, `semSobreposicao`). O catálogo completo está em `docs/regras/motor-t1.md`.
 
 A lista inclui as ações do jogador fora da vez (descartar, responder troca). Ações que a regra permitiria mas o jogador não pode pagar aparecem com `pagavel: false`, para a tela mostrar o que falta. Só entradas sem `pagavel: false` e sem `motivo` contam para a promessa 5.
 
