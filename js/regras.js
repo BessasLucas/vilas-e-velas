@@ -71,7 +71,7 @@ const Regras = (() => {
     escudos: {
       nome: 'Abrigos',
       custo: { minerio: 2, cereal: 1, comida: 1 },
-      descricao: 'O Ladrão não bloqueia sua produção e ninguém rouba de você.',
+      descricao: 'A cavalaria real não bloqueia sua produção e ninguém rouba de você.',
     },
     mercado: {
       nome: 'Mercado',
@@ -93,7 +93,7 @@ const Regras = (() => {
     },
     desvio: {
       nome: 'Vento Forte', quantidade: 4,
-      descricao: 'Mova o Ladrão para qualquer setor, sem roubar.',
+      descricao: 'Mova a cavalaria real para qualquer setor, sem roubar.',
     },
     contrabando: {
       nome: 'Pedágio', quantidade: 3,
@@ -206,6 +206,8 @@ const Regras = (() => {
     Tab.embaralhar(baralho, rng);
 
     const jogo = {
+      semente: config.semente,
+      formato: tab.formato,
       setores: tab.setores,
       mares: tab.mares,
       vertices: tab.vertices,
@@ -257,12 +259,13 @@ const Regras = (() => {
       descartes: {},      // depois de um 7: id do jogador → quantos recursos ainda deve descartar
       alvosRoubo: [],
       ultimoPosto: null,
+      ultimoRoubo: null,
       proposta: null,       // troca entre jogadores em aberto: { de, oferta, pedido, respostas }
       propostasNoTurno: 0,
       cartaJogada: false, // só uma carta de ação por turno
       rotasGratis: 0,
       naveMovida: false,  // só se move um Barco por turno
-      semRoubo: false,    // a carta Desvio move o Ladrão sem roubar
+      semRoubo: false,    // a carta Desvio move a cavalaria real sem roubar
       vencedor: null,
       registro: [],
       diario: [],            // { n, turno, autor, texto }
@@ -695,7 +698,7 @@ const Regras = (() => {
   const sentinelasParaMover = (jogo, jogadorId) =>
     sentinelasProntas(jogo, jogadorId).filter(v => destinosDaSentinela(jogo, v.id).length > 0);
 
-  // Sentinelas prontas encostadas no setor onde está o Ladrão.
+  // Sentinelas prontas encostadas no setor onde está a cavalaria real.
   const sentinelasParaExpulsar = (jogo, jogadorId) =>
     sentinelasProntas(jogo, jogadorId).filter(v => v.setores.includes(jogo.anomalia));
 
@@ -768,7 +771,7 @@ const Regras = (() => {
     return true;
   }
 
-  // Uma Sentinela ao lado do Ladrão pode expulsá-la: o jogador move o Ladrão e rouba, como quando sai 7.
+  // Uma Sentinela ao lado da cavalaria real pode expulsá-la: o jogador move a cavalaria real e rouba, como quando sai 7.
   function expulsarTempestade(jogo, verticeId) {
     const v = jogo.vertices[verticeId];
     const j = jogadorAtual(jogo);
@@ -776,7 +779,7 @@ const Regras = (() => {
     v.sentinela.ativa = false;
     jogo.semRoubo = false;
     jogo.fase = 'anomalia';
-    registrar(jogo, `Uma Sentinela de ${j.nome} expulsou o Ladrão.`);
+    registrar(jogo, `${j.nome === 'Você' && !j.bot ? 'Sua Sentinela' : 'Uma Sentinela de ' + j.nome} expulsou a cavalaria real.`);
     return true;
   }
 
@@ -812,7 +815,7 @@ const Regras = (() => {
 
     if (soma === 7) {
       // Ninguém produz. Quem tem mais de LIMITE_MAO recursos descarta a metade (arredondada
-      // para baixo); depois o jogador da vez move o Ladrão e rouba.
+      // para baixo); depois o jogador da vez move a cavalaria real e rouba.
       jogo.descartes = {};
       for (const p of jogo.jogadores) {
         const total = totalRecursos(p.recursos);
@@ -842,7 +845,7 @@ const Regras = (() => {
   }
 
   // Depois de um 7: o jogador entrega exatamente a quantidade que deve, escolhendo quais recursos.
-  // Vale fora da vez. Quando todos descartaram, o jogador da vez move o Ladrão.
+  // Vale fora da vez. Quando todos descartaram, o jogador da vez move a cavalaria real.
   function descartar(jogo, jogadorId, mao) {
     const j = jogo.jogadores[jogadorId];
     const deve = j && jogo.descartes[jogadorId];
@@ -870,7 +873,7 @@ const Regras = (() => {
     if (jogo.fase !== 'anomalia' || !s || s.id === jogo.anomalia) return false;
     const j = jogadorAtual(jogo);
     jogo.anomalia = s.id;
-    registrar(jogo, `${j.nome} moveu o Ladrão para ${nomeSetor(s)}.`);
+    registrar(jogo, `${j.nome} enviou a cavalaria real para o setor ${nomeSetor(s).replace(/^o /, '')}.`);
 
     if (jogo.semRoubo) {
       jogo.semRoubo = false;
@@ -904,7 +907,7 @@ const Regras = (() => {
     jogo.alvosRoubo = [];
     jogo.fase = 'acoes';
     jogo.ultimoRoubo = { de: vitima.id, para: j.id, recurso }; // só os dois envolvidos sabem o que foi
-    registrar(jogo, `${j.nome} roubou 1 recurso de ${vitima.nome}.`);
+    registrar(jogo, `${j.nome} roubou 1 recurso de ${!vitima.bot && vitima.nome === 'Você' ? 'você' : vitima.nome}.`);
     return true;
   }
 

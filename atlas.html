@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#192019"><title>Atlas de São Telmo · Vilas e Velas</title><link rel="icon" href="data:,"><link rel="stylesheet" href="estilo.css"><link rel="stylesheet" href="camera.css"></head>
+<body>
+<main id="game" aria-label="Vilas e Velas">
+  <div id="viewport"><div id="land"><img id="plate" src="assets/vale.jpg" alt="Vista aérea do vale medieval de São Telmo, da pedreira até o mar"><div id="pieces"></div><div id="markers"></div></div></div>
+  <div class="shade"></div>
+  <header class="hud">
+    <a class="brand" href="index.html" title="Voltar à partida" style="color:inherit;text-decoration:none"><span class="seal" data-icon="selo"></span><span>Vilas <i>e</i> Velas</span></a>
+    <div id="supplies" aria-label="Estoque de recursos"></div>
+    <div class="tools"><button id="end" class="turn" title="Encerrar turno e receber a produção"><small>Turno</small><b id="turn">01</b><i data-icon="next"></i></button><span class="line"></span><button class="plain" id="sound" aria-label="Ligar som ambiente" title="Ligar som ambiente"></button><button class="plain fullscreen" id="full" aria-label="Tela cheia" title="Tela cheia"><i data-icon="expand"></i></button></div>
+  </header>
+  <button id="back" class="back hud"><i data-icon="back"></i><span>Voltar ao vale</span></button>
+  <section id="caption" class="hud">
+    <div id="story"><div class="eyebrow"><span></span><b id="kicker">Costa ocidental</b></div><h1 id="title">Vale de São Telmo</h1><p id="description">Da pedreira ao cais, escolha um território para explorar.</p></div>
+    <div id="actions"></div>
+  </section>
+  <nav id="bar" class="hud" aria-label="Territórios"><button id="chart" class="atlas"><i data-icon="compass"></i><span>Vale</span></button><div id="regions"></div><div class="camera-tools" role="group" aria-label="Câmera do cenário"><button type="button" id="zoom-out" aria-label="Afastar câmera" title="Afastar câmera">−</button><button type="button" id="zoom-reset" aria-label="Restaurar enquadramento" title="Restaurar enquadramento">1×</button><button type="button" id="zoom-in" aria-label="Aproximar câmera" title="Aproximar câmera">+</button></div><button class="plain eye" id="hide" title="Contemplar a paisagem (H)" aria-label="Ocultar interface"><i data-icon="eye"></i></button></nav>
+  <button id="restore" title="Mostrar interface (H)" aria-label="Mostrar interface"><i data-icon="eye"></i></button>
+  <div id="notice" role="status" aria-live="polite"></div>
+</main>
+<dialog id="panel" aria-labelledby="panel-title"><div class="panel-head"><div class="eyebrow"><span></span><b id="panel-kicker"></b></div><button id="close" class="plain" aria-label="Fechar"><i data-icon="close"></i></button></div><h2 id="panel-title"></h2><p id="panel-sub"></p><div id="options"></div></dialog>
+<script src="model.js"></script><script src="fronteiras.js"></script><script src="ambiente.js"></script><script src="paisagem.js"></script><script src="camera.js"></script><script src="jogo.js"></script></body></html>

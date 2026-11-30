@@ -1,0 +1,31 @@
+.camera-tools {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  flex: none;
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 12px;
+}
+.camera-tools button {
+  background: none;
+  border: 0;
+  color: var(--white);
+  padding: 4px;
+  min-width: 29px;
+  min-height: 35px;
+  font: 22px/1 Georgia, serif;
+}
+.camera-tools button:hover:not(:disabled) { color: var(--gold); }
+.camera-tools button:disabled { opacity: .38; }
+#zoom-reset {
+  min-width: 37px;
+  font: 12px/1 "Avenir Next", sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+}
+#viewport.can-pan { cursor: grab; }
+#viewport.is-dragging { cursor: grabbing; user-select: none; }
+#viewport:focus-visible { outline: 1px solid var(--gold); outline-offset: -3px; }
+@media (max-width: 700px) {
+  .camera-tools { display: none; }
+}

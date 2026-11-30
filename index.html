@@ -1,167 +1,56 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Vilas e Velas</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&amp;display=swap"><link rel="stylesheet" href="css/estilo.css">
-</head>
-<body>
-  <!-- Ilustrações e degradês usados pelo mapa e pela mão. Ficam aqui uma vez só. -->
-  <svg class="arte" aria-hidden="true" focusable="false">
-    <defs>
-      <!-- chão de cada tipo de terreno -->
-      <linearGradient id="topo-flora" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f9a52"/><stop offset="1" stop-color="#2a6335"/></linearGradient>
-      <linearGradient id="topo-minerio" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c46c56"/><stop offset="1" stop-color="#7e392b"/></linearGradient>
-      <linearGradient id="topo-concreto" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9c1c8"/><stop offset="1" stop-color="#77808a"/></linearGradient>
-      <linearGradient id="topo-comida" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#aed766"/><stop offset="1" stop-color="#6aa03a"/></linearGradient>
-      <linearGradient id="topo-cereal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efcf62"/><stop offset="1" stop-color="#bd972d"/></linearGradient>
-      <linearGradient id="topo-ouro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b08a62"/><stop offset="1" stop-color="#6f5033"/></linearGradient>
-      <linearGradient id="topo-vazio" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#637f6a"/><stop offset="1" stop-color="#384d3f"/></linearGradient>
-      <linearGradient id="agua" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f9bbb"/><stop offset="1" stop-color="#226c8f"/></linearGradient>
-      <radialGradient id="luz" cx="50%" cy="25%" r="80%">
-        <stop offset="0" stop-color="#fff" stop-opacity=".24"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".26"/>
-      </radialGradient>
-      <!-- sombreado das figuras -->
-      <linearGradient id="g-pinho" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#58b862"/><stop offset="1" stop-color="#1c5a2a"/></linearGradient>
-      <linearGradient id="g-rocha" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6b9a8"/><stop offset=".5" stop-color="#cc5640"/><stop offset="1" stop-color="#6a241a"/></linearGradient>
-      <linearGradient id="g-bloco" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f5f7f9"/><stop offset="1" stop-color="#8a939c"/></linearGradient>
-      <linearGradient id="g-celeiro" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f7a04e"/><stop offset="1" stop-color="#b8541b"/></linearGradient>
-      <linearGradient id="g-trigo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffeb9e"/><stop offset="1" stop-color="#c8932a"/></linearGradient>
-      <radialGradient id="g-ouro" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="#fff6c2"/><stop offset=".45" stop-color="#ffc21f"/><stop offset="1" stop-color="#9a6a05"/></radialGradient>
-      <radialGradient id="g-vazio" cx="50%" cy="50%" r="50%"><stop offset=".45" stop-color="#22382b"/><stop offset=".8" stop-color="#22382b" stop-opacity=".5"/><stop offset="1" stop-color="#22382b" stop-opacity="0"/></radialGradient>
-
-      <!-- falésia das ilhas: grama em cima, rocha no meio, pedra molhada junto da água -->
-      <linearGradient id="falesia-clara" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9a877"/><stop offset=".55" stop-color="#9b7448"/><stop offset="1" stop-color="#4f3a26"/></linearGradient>
-      <linearGradient id="falesia-escura" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8f6d47"/><stop offset=".55" stop-color="#6a4c2e"/><stop offset="1" stop-color="#2f2216"/></linearGradient>
-      <radialGradient id="ficha-face" cx="38%" cy="28%" r="85%"><stop offset="0" stop-color="#fffaf0"/><stop offset=".7" stop-color="#f1e4c3"/><stop offset="1" stop-color="#d9c596"/></radialGradient>
-      <radialGradient id="madeira" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#b98654"/><stop offset="1" stop-color="#5d3b1e"/></radialGradient>
-      <clipPath id="recorte-porto"><circle r="16"/></clipPath>
-
-      <g id="pinheiro">
-        <rect x="-1.6" y="9" width="3.2" height="6" fill="#5a3a1e" stroke="#2a1a0c" stroke-width=".8"/>
-        <path d="M0,-17 L7,-7 H3.5 L9,2 H4.5 L11,11 H-11 L-4.5,2 H-9 L-3.5,-7 H-7 Z" fill="url(#g-pinho)" stroke="#0f3318" stroke-width="1.1" stroke-linejoin="round"/>
-        <path d="M0,-17 L-7,-7 H-3.5 L-9,2 H-4.5 L-11,11 H-4 Z" fill="#fff" opacity=".12"/>
-      </g>
-      <g id="feixe">
-        <path d="M-7,-7 l-3.5,-8 M-3,-9 l-1.2,-9 M1,-9 l1.2,-9 M5,-8 l3.5,-8" fill="none" stroke="#f0c040" stroke-width="2.6" stroke-linecap="round"/>
-        <path d="M-6,12 L-9,-4 C-9,-11 9,-11 9,-4 L6,12 Z" fill="url(#g-trigo)" stroke="#7a5a12" stroke-width="1.1" stroke-linejoin="round"/>
-        <path d="M-3,-8 V11 M0,-9 V12 M3,-8 V11" fill="none" stroke="#7a5a12" stroke-width=".7" opacity=".5"/>
-        <path d="M-8.2,1 H8.2 L7.6,5 H-7.6 Z" fill="#b5551d" stroke="#5a2a0c" stroke-width=".8"/>
-      </g>
-
-      <!-- Cada figura é desenhada em volta de (0,0), "em pé" sobre o setor. -->
-      <g id="fig-flora">
-        <ellipse cx="0" cy="14" rx="21" ry="5" fill="#000" opacity=".3"/>
-        <use href="#pinheiro" transform="translate(-11,-1) scale(.82)"/>
-        <use href="#pinheiro" transform="translate(12,0) scale(.76)"/>
-        <use href="#pinheiro" transform="translate(0,-1)"/>
-      </g>
-      <g id="fig-minerio">
-        <ellipse cx="0" cy="13" rx="23" ry="5" fill="#000" opacity=".3"/>
-        <path d="M-23,12 L-9,-14 L-1,-1 L6,-10 L23,12 Z" fill="url(#g-rocha)" stroke="#3a1410" stroke-width="1.2" stroke-linejoin="round"/>
-        <path d="M-9,-14 L-13,-6 L-9,-8 L-6,-5 L-4,-6.5 Z" fill="#fff"/>
-        <path d="M6,-10 L2.5,-5 L5.5,-6 L8.5,-3.5 L10.5,-4.5 Z" fill="#fff"/>
-        <path d="M-9,-14 L-6,12 M6,-10 L10,12" fill="none" stroke="#3a1410" stroke-width=".9" opacity=".35"/>
-        <path d="M-4,12 V6.5 A3.5,3.5 0 0 1 3,6.5 V12 Z" fill="#161b21" stroke="#3a1410" stroke-width="1"/>
-        <path d="M13,4 l2.2,-2.2 2.2,2.2 -2.2,2.2 Z M-15,6 l1.8,-1.8 1.8,1.8 -1.8,1.8 Z" fill="#ffe2b0" stroke="#3a1410" stroke-width=".6"/>
-      </g>
-      <g id="fig-concreto">
-        <ellipse cx="0" cy="13" rx="22" ry="5" fill="#000" opacity=".3"/>
-        <path d="M-19,12 V1 H-1 V12 Z" fill="url(#g-bloco)" stroke="#3b4248" stroke-width="1.2" stroke-linejoin="round"/>
-        <path d="M1,12 V-1 H19 V12 Z" fill="url(#g-bloco)" stroke="#3b4248" stroke-width="1.2" stroke-linejoin="round"/>
-        <path d="M-10,0 V-12 H9 V0 Z" fill="url(#g-bloco)" stroke="#3b4248" stroke-width="1.2" stroke-linejoin="round"/>
-        <path d="M-18,2.2 H-2 M2,.2 H18 M-9,-10.8 H8" fill="none" stroke="#fff" stroke-width="1.2" opacity=".7"/>
-        <path d="M-12,5 l3,2 M8,3 l4,3 M-3,-7 l4,2 M12,8 l3,1" fill="none" stroke="#3b4248" stroke-width=".8" opacity=".6"/>
-      </g>
-      <g id="fig-comida">
-        <ellipse cx="0" cy="13" rx="22" ry="5" fill="#000" opacity=".3"/>
-        <rect x="9" y="-11" width="9.5" height="23" rx="1" fill="#dfe4e8" stroke="#3b4248" stroke-width="1.1"/>
-        <path d="M9,-11 A4.75,5 0 0 1 18.5,-11 Z" fill="#aeb6bd" stroke="#3b4248" stroke-width="1.1"/>
-        <path d="M9,-4 H18.5 M9,3 H18.5" fill="none" stroke="#3b4248" stroke-width=".7" opacity=".5"/>
-        <path d="M-19,12 V-2 L-14,-10 L-6.5,-14 L1,-10 L6,-2 V12 Z" fill="url(#g-celeiro)" stroke="#5a2a0c" stroke-width="1.2" stroke-linejoin="round"/>
-        <path d="M-20,-1 L-14.5,-10.5 L-6.5,-15 L1.5,-10.5 L7,-1" fill="none" stroke="#f6eedb" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-        <path d="M-11,12 V3 H-2 V12 Z" fill="#8a4a17" stroke="#f6eedb" stroke-width="1"/>
-        <path d="M-11,3 L-2,12 M-2,3 L-11,12" fill="none" stroke="#f6eedb" stroke-width=".8"/>
-        <rect x="-8.5" y="-8" width="4" height="4" fill="#f6eedb"/>
-      </g>
-      <g id="fig-cereal">
-        <ellipse cx="0" cy="14" rx="21" ry="5" fill="#000" opacity=".3"/>
-        <use href="#feixe" transform="translate(-12,3) scale(.72)"/>
-        <use href="#feixe" transform="translate(12,3) scale(.72)"/>
-        <use href="#feixe" transform="translate(0,1)"/>
-      </g>
-      <g id="fig-ouro">
-        <ellipse cx="0" cy="13" rx="22" ry="5" fill="#000" opacity=".3"/>
-        <path d="M-20,12 L-13,-1 L-3,-8 L9,-4 L18,5 L20,12 Z" fill="#6f5a48" stroke="#2e231a" stroke-width="1.2" stroke-linejoin="round"/>
-        <path d="M-13,-1 L-5,3 L-3,-8 M-5,3 L4,12 M9,-4 L6,4" fill="none" stroke="#2e231a" stroke-width=".8" opacity=".5"/>
-        <path d="M-10,4 l4,-4 5.5,2 -1,5.5 -6.5,1 Z M4,5 l4.5,-3.5 4.5,3.5 -3,4.5 -4.5,-1 Z M-2,-4 l3.5,-2.5 3.5,2.5 -2,3.5 -3.5,0 Z" fill="url(#g-ouro)" stroke="#6b4a05" stroke-width="1" stroke-linejoin="round"/>
-        <path d="M15,-16 l1.4,3.4 3.4,1.4 -3.4,1.4 -1.4,3.4 -1.4,-3.4 -3.4,-1.4 3.4,-1.4 Z" fill="#fff"/>
-      </g>
-      <g id="fig-vazio">
-        <circle r="27" fill="url(#g-vazio)"/>
-        <circle r="17" fill="#2a4634" stroke="#16261c" stroke-width="1.5"/>
-        <circle cx="-6" cy="-4" r="5.5" fill="#4d7a58" opacity=".9"/><circle cx="7" cy="5" r="4" fill="#4d7a58" opacity=".9"/><circle cx="6" cy="-9" r="2.6" fill="#4d7a58" opacity=".8"/>
-        <path d="M-13,9 q3,-3 6,0 M-2,12 q3,-3 6,0" fill="none" stroke="#a9d6b2" stroke-width="1.2" opacity=".5"/>
-      </g>
-    </defs>
-  </svg>
-
-  <div id="inicio" class="tela">
-    <div class="cartao-inicio">
-      <p class="sobretitulo">Um jogo de ilhas, rotas e comércio</p>
-      <h1>Vilas e Velas</h1>
-      <p class="sub">Um arquipélago diferente a cada partida: florestas, barreiros, pedreiras, pastos e campinas. O primeiro a somar 12 pontos vence.</p>
-      <div id="config-jogadores"></div>
-      <p id="erro-config" class="erro"></p>
-      <button id="comecar" class="primario">Começar partida</button>
-      <details>
-        <summary>Como se joga</summary>
-        <ul>
-          <li>Cada setor tem um número. Quando os dados somam esse número, quem tem construção num canto do setor recebe o recurso dele (Casa: 1, Cabeçote: 2).</li>
-          <li><b>Casa</b>: num ponto ligado a uma Rota ou a um Barco seu, e nunca colada em outra construção (os três pontos vizinhos têm de estar vazios).</li>
-          <li><b>Rota</b>: em aresta com terra de pelo menos um lado, encostada numa construção sua ou em outra Rota sua.</li>
-          <li><b>Barco</b>: em aresta com mar de pelo menos um lado (mar aberto ou costa), encostado numa construção sua ou em outro Barco seu.</li>
-          <li>Na <b>costa</b> cabe uma Rota ou um Barco, nunca os dois. Rota não continua em Barco nem Barco em Rota: para trocar de um para o outro é preciso ter uma construção sua no ponto de junção.</li>
-          <li>Ninguém passa por um ponto ocupado pela construção de outro jogador.</li>
-          <li><b>Mover Barco</b>: uma vez por turno, de graça, você pode recolocar o Barco da ponta de uma rota marítima aberta (o que tem um lado solto). Não vale para o Barco lançado no mesmo turno, nem para uma rota que já liga duas construções suas.</li>
-          <li>Fundar uma Casa numa ilha nova rende 1 ponto de <b>Pioneiro</b>.</li>
-          <li><b>Ouro</b>: só existe nas <b>ilhotas</b> afastadas, onde ninguém começa a partida; para chegar lá é preciso navegar. <b>2 Ouro</b> cobrem 1 recurso que faltar numa compra.</li>
-          <li>Saiu <b>7</b>: ninguém produz. Quem tem mais de 7 recursos descarta a metade (arredondada para baixo). Depois, quem rolou move a <b>Ladrão</b> para outro setor, que para de produzir, e rouba 1 recurso de quem tem construção lá.</li>
-          <li><b>Cartas de ação</b>: uma por turno, e nunca no turno em que foi comprada. Relíquias valem 1 ponto escondido.</li>
-          <li><b>Maior Rede</b>: 2 pontos para quem tiver o maior caminho contínuo de Rotas e Barcos (mínimo 5). Conta uma linha só, sem ramificações; a construção de um rival interrompe o caminho, e Rota só emenda em Barco numa construção sua. Só perde o título quem for superado.</li>
-          <li>Na sua vez você pode <b>propor trocas</b> aos outros jogadores. O banco troca 4 iguais por 1; num <b>entreposto</b> seu, 2 por 1.</li>
-          <li>Você vê só a sua mão. Dos rivais aparece apenas quantos recursos e cartas eles têm.</li>
-          <li><b>Planejar</b>: na vez dos rivais você pode clicar nas ações para ver onde poderia construir e deixar marcas no mapa. Na sua vez, um clique na marca constrói.</li>
-          <li><b>Módulo Bando</b> (opcional): a cada rolagem um dado de evento aproxima o Bando ou dá um Sinal. Quando o Bando chega, a força dele é o número de Cabeçotes no mapa, e a defesa é a soma das <b>Sentinelas ativas</b> de todos. Defesa suficiente: quem mais ajudou ganha 1 ponto. Defesa insuficiente: quem menos ajudou perde um Cabeçote. Sentinelas são recrutadas na sua rede, precisam ser ativadas, sobem de nível, andam pelas suas ligações e podem expulsar o Ladrão.</li>
-          <li><b>Módulo Contratos</b> (opcional): os entrepostos encomendam cargas; quem chega lá com os recursos ganha Ouro ou pontos.</li>
-        </ul>
-      </details>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#152522"><link rel="icon" href="data:,">
+<title>Vilas e Velas · Arquipélagos</title>
+<link rel="stylesheet" href="css/estilo.css"><link rel="stylesheet" href="expedicao/mesa.css"><link rel="stylesheet" href="expedicao/mapa.css">
+<script src="expedicao/recursos.js"></script>
+</head><body>
+<svg class="arte" aria-hidden="true" focusable="false"><defs><symbol id="selo-real" viewBox="0 0 42 50"><g stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" fill="none"><path d="m21 2 17 7v16c0 10-8 17-17 22C12 42 4 35 4 25V9z"/><path d="m21 5 14 6v14c0 8-6 14-14 19-8-5-14-11-14-19V11z" opacity=".5"/><path d="M21 10v22M19 12 10.5 26H19Zm4 3 7.5 11H23ZM11 30h20l-4.3 5.2H16ZM15 38c2-2 3 1 6 0s4 1 6-1"/></g></symbol></defs></svg>
+<main id="inicio" class="tela">
+  <div class="inicio-topo"><span class="wordmark"><svg aria-hidden="true"><use href="#selo-real"/></svg>Vilas <i>e</i> Velas</span><a class="link-atlas" href="atlas.html">Atlas de São Telmo <span aria-hidden="true">↗</span></a></div>
+  <section class="embarque"><p class="sobrelinha"><span></span>Expedição marítima</p><h1>Vilas <i>e</i> Velas</h1><p class="chamada-inicial">Um novo arquipélago a cada partida. Funde suas vilas, abra rotas pelo mar e chegue a 12 pontos antes dos rivais.</p>
+  <div class="iniciar-acoes"><button id="continuar" class="primario" hidden>Retomar partida</button><button id="comecar" class="primario">Iniciar expedição</button><button id="ajustes" class="secundario">Configurar mesa</button></div>
+  <p id="erro-config" class="erro" role="alert"></p>
+  <div class="resumo-config" id="resumo-config"></div></section>
+</main>
+<dialog id="preparar" class="folha"><div class="topo-folha"><div><p class="sobrelinha">Antes de zarpar</p><h2>Configurar mesa</h2></div><button data-fechar aria-label="Fechar">×</button></div>
+<p class="instrucao">Escolha quem joga neste navegador e o tamanho do arquipélago.</p><div id="config-jogadores"></div><button class="primario" id="pronto-config">Pronto</button></dialog>
+<div id="partida" class="tela oculto">
+  <div class="cabine"><span class="wordmark"><svg aria-hidden="true"><use href="#selo-real"/></svg>Vilas <i>e</i> Velas</span>
+  <span id="ciclo" class="ciclo">Fundação</span><div class="comandos"><button id="ver-placar" aria-expanded="false">Casas rivais</button><button id="guia">Guia</button><button id="audio" aria-pressed="false">Som</button><button id="mesa-menu">Menu</button></div></div>
+  <div id="linha-rodada"><header id="status" aria-label="Vez e dados"></header>
+    <section id="numeros-jogador" aria-labelledby="numeros-titulo" hidden><strong id="numeros-titulo">Meus números</strong><div id="numeros-opcoes"></div></section>
+  </div>
+  <main id="palco">
+    <div id="oceano" aria-hidden="true"></div>
+    <svg id="tabuleiro" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Mapa navegável do arquipélago"></svg>
+    <div id="ceu" aria-hidden="true"></div>
+    <div id="narrador" aria-live="polite"></div><div id="dados-mesa"></div><div id="faixa"></div><div id="dica-mapa" class="oculto"></div>
+    <div class="localizador">
+      <button id="alternar-carta" aria-expanded="true" aria-controls="carta-nav" title="Mostrar ou recolher minimapa"><span aria-hidden="true">⌖</span><strong id="nome-mapa">São Telmo</strong><svg viewBox="0 0 12 7" aria-hidden="true"><path d="m1 1 5 5 5-5"/></svg></button>
+      <div id="carta-nav"><svg id="miniatura" role="group" tabindex="0" aria-label="Minimapa. Clique ou use as setas para deslocar a vista." xmlns="http://www.w3.org/2000/svg"><defs><symbol id="coroa-rei" viewBox="0 0 24 20"><path d="M3 5l5 4 4-7 4 7 5-4-2.5 10h-13zM6 18h12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></symbol></defs><use href="#vivelas-superficie"/><use href="#mv-board-frame" class="mini-tabuleiro"/><polygon id="mini-terra-ocupada"/><g id="mini-rotas"></g><g id="mini-casas"></g><g id="mini-rei" aria-hidden="true"><circle r="38"/><use href="#coroa-rei" x="-25" y="-22" width="50" height="42"/></g><rect id="mini-visor"/></svg>
+        <button id="localizar-rei" title="Localizar o terreno ocupado"><svg viewBox="0 0 24 20" aria-hidden="true"><use href="#coroa-rei"/></svg><span>Localizar o rei</span></button>
+      </div>
     </div>
-  </div>
-
-  <div id="partida" class="tela oculto">
-    <header id="status"></header>
-    <aside id="placar" aria-label="Jogadores"></aside>
-    <main id="palco">
-      <div id="oceano" aria-hidden="true"><i class="fundo"></i><i class="reflexo um"></i><i class="reflexo dois"></i></div>
-      <svg id="tabuleiro" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mapa do arquipélago"></svg>
-      <div id="ceu" aria-hidden="true"><i class="nuvem-sombra a"></i><i class="nuvem-sombra b"></i><i class="nuvem-sombra c"></i><i class="moldura"></i></div>
-      <div id="narrador" aria-live="polite"></div>
-      <div id="dados-mesa"></div>
-      <div id="faixa"></div>
-      <div id="dica-mapa" class="oculto"></div>
-    </main>
-    <footer id="mao"></footer>
-    <aside id="painel"></aside>
-  </div>
-
-  <div id="passar" class="sobreposto oculto"></div>
-  <div id="fim" class="sobreposto oculto"></div>
-
-  <script src="js/tabuleiro.js"></script>
-  <script src="js/regras.js"></script>
-  <script src="js/bot.js"></script>
-  <script src="js/interface.js"></script>
-</body>
-</html>
+    <div class="map-bar"><div class="map-controles" role="group" aria-label="Controles do mapa">
+      <button id="map-territorio" aria-pressed="true">Território</button><button id="map-geral" aria-pressed="false">Geral</button><span></span>
+      <button id="map-zoom-out" aria-label="Afastar mapa" title="Afastar">−</button><button id="map-zoom-in" aria-label="Aproximar mapa" title="Aproximar">+</button><span></span>
+      <button id="map-inspect" aria-pressed="false" title="Visitar os territórios e as fronteiras">Visitar</button>
+      <button id="map-expandir" aria-pressed="false" aria-label="Expandir área do mapa" title="Expandir área do mapa"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ampliar" d="M8.5 4H4v4.5M15.5 4H20v4.5M20 15.5V20h-4.5M8.5 20H4v-4.5"/><path class="restaurar" d="M4 8.5h4.5V4M20 8.5h-4.5V4M15.5 20v-4.5H20M4 15.5h4.5V20"/></svg></button>
+    </div></div>
+  </main>
+  <aside id="placar" aria-label="Placar das casas" hidden></aside>
+  <footer id="mao"></footer><aside id="charter" aria-label="Comando da expedição"><button id="postal" title="Visitar este território"><img id="postal-foto" alt=""><span><small id="postal-ilha"></small><strong id="postal-nome"></strong></span><b aria-hidden="true">↗</b></button><div id="painel" aria-label="Ações da partida"></div><div id="fundacoes" hidden></div><section id="leitura" hidden aria-label="Recursos do local"><small>Recursos deste ponto</small><div id="leitura-itens"></div></section></aside>
+</div>
+<div id="passar" class="sobreposto oculto"></div><div id="fim" class="sobreposto oculto"></div>
+<dialog id="manual" class="folha"><div class="topo-folha"><div><p class="sobrelinha">Guia de navegação</p><h2>Como jogar</h2></div><button data-fechar aria-label="Fechar">×</button></div><div class="guia-mapa"><h3>Explorar a ilha</h3><p>Arraste o mapa para seguir a costa. Aproxime com a roda do mouse, com dois dedos ou com o botão +. Use <b>Geral</b> para ver as ilhas e toque no minimapa para entrar em outra região. Em <b>Visitar</b>, escolha um terreno ou uma fronteira para vê-los de perto.</p></div><section class="guia-mapa rv-legenda" aria-labelledby="titulo-recursos"><h3 id="titulo-recursos">Recursos e terrenos</h3><ul id="legenda-recursos"></ul><p>Deserto e mar não produzem recursos.</p></section><div id="regras-texto"></div></dialog>
+<dialog id="visita" aria-labelledby="visita-nome"><div class="quadro"><div id="vista-plano"><img id="vista-foto" alt=""><div id="vista-pecas"></div></div><div class="vista-sombra"></div>
+<div class="vista-topo"><button id="fechar-vista">‹ &nbsp; Voltar ao mapa</button><span class="wordmark"><svg aria-hidden="true"><use href="#selo-real"/></svg>Vilas <i>e</i> Velas</span></div>
+<div class="vista-base"><div><p id="vista-local" class="sobrelinha"></p><h2 id="visita-nome"></h2><p id="vista-texto"></p></div><div id="vista-botoes"></div></div></div>
+<div class="travessias"><div class="travessia-titulo" id="travessia-titulo">Fronteiras deste terreno</div><div id="travessia-opcoes"></div></div></dialog>
+<script src="ambiente.js"></script><script src="fronteiras.js"></script>
+<script src="js/tabuleiro.js"></script><script src="js/regras.js"></script><script src="js/bot.js"></script>
+<script src="expedicao/terreno.js"></script><script src="expedicao/marcos.js"></script><script src="expedicao/heraldica.js"></script><script src="expedicao/ocupacao.js"></script><script src="expedicao/probabilidade.js"></script><script src="expedicao/mapa.js"></script><script src="expedicao/mesa.js"></script><script src="expedicao/navegacao.js"></script><script src="expedicao/numeros.js"></script><script src="expedicao/colheita.js"></script><script src="js/interface.js"></script>
+</body></html>

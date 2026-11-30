@@ -15,171 +15,10 @@
   const NOME_VELOCIDADE = { lento: 'Lento', normal: 'Normal', rapido: 'Rápido', passo: 'Passo a passo' };
   const CORES = ['#ff5d73', '#4db5ff', '#ffd23f', '#f4f1ff'];
 
-  // Perspectiva do tabuleiro: o plano é achatado na vertical e as ilhas sobem acima do mar.
-  const ACHATAMENTO = 0.62;
-  const ALTURA_ILHA = 16;
-
   // Ações que dá para planejar no mapa fora da vez (as que põem uma peça num lugar).
   const PLANEJAVEIS = ['rota', 'nave', 'posto', 'cidadela', 'bastiao', 'sentinela'];
   const NOME_MODO = { rota: 'Rota', nave: 'Barco', posto: 'Casa', cidadela: 'Cabeçote', bastiao: 'Bastião', sentinela: 'Sentinela' };
   const NOME_NIVEL = { 1: 'Casa', 2: 'Cabeçote', 3: 'Bastião' };
-  // Pintura de cada terreno: arquivo em img/ ou, para o Deserto e o mar, textura que o próprio
-  // jogo pinta ao abrir (veja prepararTexturas). Quem não tiver pintura usa o desenho vetorial.
-  const PINTURA = {
-    flora: 'img/cenario/flora-2.jpg', minerio: 'img/cenario/minerio-2.jpg', concreto: 'img/cenario/concreto-4.jpg',
-    comida: 'img/cenario/comida-3.jpg', cereal: 'img/cenario/cereal-4.jpg', ouro: 'img/cenario/ouro-1.jpg',
-  };
-  // Cenário realista: cada terreno tem alguns recortes da arte do arquipélago (img/cenario/).
-  // O setor escolhe o seu pelo próprio id, para vizinhos iguais não ficarem idênticos.
-  const VARIANTES = {
-    flora: [1, 2, 4, 6], minerio: [2, 5], concreto: [3, 4, 5], comida: [2, 3, 4],
-    cereal: [2, 4, 5], ouro: [1, 2], vazio: [1, 2, 3],
-  };
-  const pinturaDe = s => {
-    const v = VARIANTES[s.tipo];
-    return v ? `img/cenario/${s.tipo}-${v[(s.id * 7 + 3) % v.length]}.jpg` : PINTURA[s.tipo];
-  };
-  const ANCORA = '<g class="ancora"><circle cx="0" cy="-3.6" r="1.3"/><path d="M0,-2.3 V4.6 M-3.6,0.6 a3.6,3.6 0 0 0 7.2,0 M-2,-0.4 H2"/></g>';
-
-  // ---------- texturas pintadas pelo próprio jogo ----------
-
-  // Ruído suave e periódico (repete a cada "periodo" células): a textura emenda sem costura.
-  function criarRuido(semente, periodo) {
-    const rng = Tabuleiro.criarRng(semente);
-    const grade = Array.from({ length: periodo * periodo }, () => rng());
-    const g = (x, y) => grade[(((y % periodo) + periodo) % periodo) * periodo + (((x % periodo) + periodo) % periodo)];
-    const suave = t => t * t * (3 - 2 * t);
-    return (x, y) => {
-      const x0 = Math.floor(x);
-      const y0 = Math.floor(y);
-      const fx = suave(x - x0);
-      const fy = suave(y - y0);
-      const a = g(x0, y0) + (g(x0 + 1, y0) - g(x0, y0)) * fx;
-      const b = g(x0, y0 + 1) + (g(x0 + 1, y0 + 1) - g(x0, y0 + 1)) * fx;
-      return a + (b - a) * fy;
-    };
-  }
-  const misturar = (c1, c2, t) => c1.map((v, i) => v + (c2[i] - v) * Math.max(0, Math.min(1, t)));
-  const emDegraus = (t, n) => Math.round(t * n) / n; // poucos tons, como guache
-
-  // Pinta uma textura quadrada ponto a ponto, aplica retoques e devolve um endereço curto para a imagem.
-  function pintarTextura(lado, corDoPonto, retoques) {
-    const tela = document.createElement('canvas');
-    tela.width = tela.height = lado;
-    const ctx = tela.getContext('2d');
-    const dados = ctx.createImageData(lado, lado);
-    for (let y = 0; y < lado; y++) {
-      for (let x = 0; x < lado; x++) {
-        const cor = corDoPonto(x / lado, y / lado);
-        const i = (y * lado + x) * 4;
-        dados.data[i] = cor[0];
-        dados.data[i + 1] = cor[1];
-        dados.data[i + 2] = cor[2];
-        dados.data[i + 3] = 255;
-      }
-    }
-    ctx.putImageData(dados, 0, 0);
-    if (retoques) retoques(ctx, lado);
-    const binario = atob(tela.toDataURL('image/png').split(',')[1]);
-    const bytes = new Uint8Array(binario.length);
-    for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
-    return URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
-  }
-
-  // Oceano vivo: duas texturas de reflexos de luz, sem costura, que deslizam uma sobre a outra
-  // por trás do mapa (veja #oceano em estilo.css). São pintadas uma vez só, ao abrir o jogo.
-  function pintarReflexos(semente, lado, grossura) {
-    const a = criarRuido(semente, 6);
-    const b = criarRuido(semente + 1, 12);
-    const tela = document.createElement('canvas');
-    tela.width = tela.height = lado;
-    const ctx = tela.getContext('2d');
-    const dados = ctx.createImageData(lado, lado);
-    for (let y = 0; y < lado; y++) {
-      for (let x = 0; x < lado; x++) {
-        const u = x / lado;
-        const v = y / lado;
-        const n = a(u * 6, v * 6) * 0.68 + b(u * 12, v * 12) * 0.32;
-        const crista = 1 - Math.abs(n - 0.5) * 2;           // 1 bem em cima da "veia" de luz
-        const brilho = Math.pow(Math.max(0, (crista - (1 - grossura)) / grossura), 2.2);
-        const i = (y * lado + x) * 4;
-        dados.data[i] = 214; dados.data[i + 1] = 246; dados.data[i + 2] = 255;
-        dados.data[i + 3] = Math.round(brilho * 255);
-      }
-    }
-    ctx.putImageData(dados, 0, 0);
-    return tela.toDataURL('image/png');
-  }
-  function prepararOceano() {
-    const oceano = $('#oceano');
-    if (!oceano) return;
-    oceano.style.setProperty('--reflexo-1', `url(${pintarReflexos(41, 256, 0.2)})`);
-    oceano.style.setProperty('--reflexo-2', `url(${pintarReflexos(57, 256, 0.13)})`);
-  }
-
-  function prepararTexturas() {
-    const DOIS_PI = Math.PI * 2;
-    // Mar: faixas de onda que se repetem, com manchas e um pouco de espuma.
-    const largo = criarRuido(11, 4);
-    const fino = criarRuido(12, 16);
-    const mar = pintarTextura(256, (u, v) => {
-      const onda = Math.sin(DOIS_PI * (v * 6 + (largo(u * 4, v * 4) - 0.5) * 2.4));
-      const grao = fino(u * 16, v * 16);
-      const t = emDegraus(0.5 + onda * 0.27 + (grao - 0.5) * 0.4, 6);
-      const cor = misturar([26, 98, 134], [70, 164, 196], t);
-      return onda > 0.9 && grao > 0.52 ? misturar(cor, [222, 244, 252], 0.55) : cor;
-    });
-    prepararOceano();
-    $('svg.arte defs').insertAdjacentHTML('beforeend', `<pattern id="mar-pintado" patternUnits="userSpaceOnUse" width="176" height="110">
-      <image href="${mar}" width="176" height="110" preserveAspectRatio="none"/></pattern>`);
-
-    // Deserto: dunas de areia, com rachaduras, pedras e arbustos secos.
-    const duna = criarRuido(21, 6);
-    const areia = criarRuido(22, 32);
-    PINTURA.vazio = pintarTextura(256, (u, v) => {
-      const crista = Math.abs(Math.sin(DOIS_PI * (u * 2.5 + v * 2 + duna(u * 6, v * 6) * 1.2)));
-      const t = emDegraus(duna(u * 6 + 3, v * 6) * 0.45 + crista * 0.4 + (areia(u * 32, v * 32) - 0.5) * 0.3, 7);
-      return misturar([232, 204, 140], [190, 144, 80], t);
-    }, (ctx, lado) => {
-      const rng = Tabuleiro.criarRng(23);
-      const sorte = (min, max) => min + rng() * (max - min);
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(128, 92, 44, .5)'; // rachaduras
-      ctx.lineWidth = 1.6;
-      for (let i = 0; i < 9; i++) {
-        let x = sorte(0, lado);
-        let y = sorte(0, lado);
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        for (let k = 0; k < 4; k++) {
-          x += sorte(-22, 22);
-          y += sorte(-22, 22);
-          ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-      }
-      for (let i = 0; i < 10; i++) { // pedras, com sombra e luz
-        const x = sorte(10, lado - 10);
-        const y = sorte(10, lado - 10);
-        const r = sorte(4, 9);
-        ctx.fillStyle = 'rgba(70, 48, 22, .35)';
-        ctx.beginPath(); ctx.ellipse(x + 2, y + 3, r, r * 0.7, 0, 0, DOIS_PI); ctx.fill();
-        ctx.fillStyle = '#9c8463';
-        ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.72, sorte(0, 3), 0, DOIS_PI); ctx.fill();
-        ctx.fillStyle = 'rgba(255, 244, 214, .45)';
-        ctx.beginPath(); ctx.ellipse(x - r * 0.25, y - r * 0.25, r * 0.45, r * 0.3, 0, 0, DOIS_PI); ctx.fill();
-      }
-      for (let i = 0; i < 8; i++) { // arbustos secos
-        const x = sorte(12, lado - 12);
-        const y = sorte(12, lado - 12);
-        for (let k = 0; k < 7; k++) {
-          ctx.fillStyle = k % 2 ? '#7f8a48' : '#5f6a34';
-          ctx.beginPath(); ctx.arc(x + sorte(-7, 7), y + sorte(-6, 6), sorte(2, 4.5), 0, DOIS_PI); ctx.fill();
-        }
-      }
-    });
-  }
-
   let jogo = null;
   let modo = null;            // ação escolhida para fazer (ou planejar) no mapa: 'rota' | 'nave' | 'mover-nave' | 'posto'
                               //   | 'cidadela' | 'bastiao' | 'sentinela' | 'ativar' | 'promover' | 'mover' | 'expulsar'
@@ -208,18 +47,11 @@
 
   const $ = seletor => document.querySelector(seletor);
 
-  // Ícones pequenos (fichas de custo, botões), desenhados numa caixa de -15 a 15.
-  const FORMAS = {
-    concreto: '<path d="M-12,1 H12 V11 H-12 Z M-7,-10 H7 V-1 H-7 Z"/><path class="traco" d="M0,1 V11 M-12,6 H12"/>',
-    minerio: '<path d="M-12,4 L-6,-9 L4,-11 L12,-2 L8,9 L-4,11 Z"/><path class="traco" d="M-6,-9 L-1,1 L8,9 M-1,1 L12,-2"/>',
-    cereal: '<path d="M0,-13 C3,-10 3,-7 0,-5 C-3,-7 -3,-10 0,-13 Z M-6,-8 C-2,-8 -1,-5 -1,-2 C-5,-2 -7,-4 -6,-8 Z M6,-8 C2,-8 1,-5 1,-2 C5,-2 7,-4 6,-8 Z M-6,-1 C-2,-1 -1,2 -1,5 C-5,5 -7,3 -6,-1 Z M6,-1 C2,-1 1,2 1,5 C5,5 7,3 6,-1 Z"/><path class="anel" d="M0,5 V13"/>',
-    flora: '<path d="M0,-13 L8,-3 H4 L11,7 H-11 L-4,-3 H-8 Z"/><path class="anel" d="M0,7 V13"/>',
-    comida: '<path d="M0,-6 C-4,-10 -12,-7 -11,1 C-10,9 -4,13 0,11 C4,13 10,9 11,1 C12,-7 4,-10 0,-6 Z"/><path class="anel" d="M0,-6 C0,-10 2,-12 5,-13"/>',
-    ouro: '<circle r="12"/><circle class="traco" r="7.5"/>',
-  };
-  const icone = tipo => `<svg class="ico r-${tipo}" viewBox="-15 -15 30 30" aria-hidden="true">${FORMAS[tipo]}</svg>`;
-  // Ilustração grande do mundo que dá o recurso (definida em index.html).
-  const figura = tipo => `<svg class="figura" viewBox="-27 -29 54 50" aria-hidden="true"><use href="#fig-${tipo}"/></svg>`;
+  const RV = window.RecursosVisuais;
+  const icone = RV.icone;
+  const nomeRecurso = key => RV.obter(key).nome;
+  $('#legenda-recursos').innerHTML = RV.itens.map(r =>
+    '<li class="rv-'+r.id+'">'+icone(r.id)+'<span>'+r.nome+'</span></li>').join('');
 
   const PINTAS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
   const dado = (n, classe = '') => `<span class="dado${classe}" aria-label="dado ${n}">${
@@ -239,8 +71,9 @@
     return `<span class="dado evento ${face}" title="${dica}"><svg viewBox="-15 -15 30 30" aria-label="${s ? s.nome : 'Bando'}">${FACES[face]}</svg></span>`;
   }
 
-  const forca = numero => (numero ? 6 - Math.abs(7 - numero) : 0);
-  const n1 = numero => numero.toFixed(1);
+  const voce = j => !j.bot && j.nome === 'Você';
+  const vezDe = j => voce(j) ? 'Sua vez' : 'Vez de ' + j.nome;
+  const construcaoDe = (nivel, j) => voce(j) ? (nivel === 1 ? 'Sua Casa' : 'Seu ' + NOME_NIVEL[nivel]) : NOME_NIVEL[nivel] + ' de ' + j.nome;
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
   // ---------- tela inicial ----------
@@ -291,8 +124,10 @@
       return;
     }
     $('#erro-config').textContent = '';
+    clearTimeout(temporizadorBot);
+    const semente = crypto.getRandomValues(new Uint32Array(1))[0];
     jogo = R.novoJogo({
-      jogadores,
+      jogadores, semente,
       mapa: $('#config-mapa').value,
       enxame: $('#config-enxame').checked,
       contratos: $('#config-contratos').checked,
@@ -319,9 +154,7 @@
     marcos = {};
     $('#narrador').innerHTML = '';
     $('#faixa').innerHTML = '';
-    ajustarEnquadramento();
-    pecasVistas = null;
-    estreias = new Map();
+    definirInicio(false);
     $('#inicio').classList.add('oculto');
     $('#partida').classList.remove('oculto');
     atualizar();
@@ -329,7 +162,11 @@
 
   function voltarAoInicio() {
     clearTimeout(temporizadorBot);
+    if (jogo) salvarPartida();
     jogo = null;
+    definirInicio(true);
+    exibirContinuar();
+    document.dispatchEvent(new CustomEvent('partida:inicio'));
     $('#fim').classList.add('oculto');
     $('#passar').classList.add('oculto');
     $('#partida').classList.add('oculto');
@@ -503,367 +340,34 @@
     }
   }
 
-  // ---------- tabuleiro em perspectiva (SVG) ----------
-  // Cada ponto do mapa (x, y) vira (x, y achatado − altura). Ilhas ficam acima do mar,
-  // ganham paredes laterais, e as peças são desenhadas "em pé" sobre o plano.
-
-  const alturaDe = v => (v.setores.length ? ALTURA_ILHA : 0);
-  const px = v => v.x;
-  const py = v => v.y * ACHATAMENTO - alturaDe(v);
-
-  function ajustarEnquadramento() {
-    const vs = Object.values(jogo.vertices);
-    const minX = Math.min(...vs.map(px)) - 36;
-    const maxX = Math.max(...vs.map(px)) + 36;
-    const minY = Math.min(...vs.map(py)) - 64; // folga para as peças altas
-    const maxY = Math.max(...vs.map(py)) + 44;
-    $('#tabuleiro').setAttribute('viewBox', `${n1(minX)} ${n1(minY)} ${n1(maxX - minX)} ${n1(maxY - minY)}`);
-  }
-
-  // Cantos de um hexágono, encolhidos em direção ao centro e projetados a uma certa altura.
-  function cantos(celula, encolhe, altura) {
-    return celula.vertices.map(id => {
-      const v = jogo.vertices[id];
-      return [celula.x + (v.x - celula.x) * encolhe, (celula.y + (v.y - celula.y) * encolhe) * ACHATAMENTO - altura];
-    });
-  }
-  const poligono = pontos => pontos.map(p => n1(p[0]) + ',' + n1(p[1])).join(' ');
-
-  // Peças "em pé". Todas usam a cor do jogador pela variável --cor.
-  // Desenho da Casa, usado sozinha e como anexo das construções maiores.
-  const CASA = `
-      <path class="frente" d="M-10,3 V-8 L-4,-17 L2,-8 V3 Z"/>
-      <path class="lado" d="M2,3 V-8 L11,-10.5 V.5 Z"/>
-      <path class="chamine" d="M5.4,-22 h2.6 v6 h-2.6 Z"/>
-      <path class="telhado" d="M-4,-17 L5,-19.5 L11.6,-10.2 L2.4,-7.6 Z"/>
-      <path class="beiral" d="M-11,-7.4 L-4,-18 L2.6,-7.4"/>
-      <path class="porta" d="M-6.2,3 V-2.6 a2.2,2.2 0 0 1 4.4,0 V3 Z"/>
-      <path class="janela" d="M5,-5.6 L8.4,-6.5 V-3 L5,-2.1 Z"/>`;
-  const TORRE = `
-      <path class="frente" d="M-14,4 V-8 H0 V4 Z"/>
-      <path class="lado" d="M0,4 V-8 L13,-11.5 V.5 Z"/>
-      <path class="terraco" d="M-14,-8 L-1,-11.5 H13 L0,-8 Z"/>
-      <path class="ameia" d="M-14,-8 v-3 h3 v3 M-8.5,-8 v-3 h3 v3 M-3,-8 v-3 h3 v3"/>
-      <path class="porta" d="M-9.5,4 V-1.5 a2.6,2.6 0 0 1 5.2,0 V4 Z"/>
-      <path class="janela" d="M4,-3.6 L7,-4.4 V-1 L4,-.2 Z M9,-4.9 L11.4,-5.5 V-2.2 L9,-1.6 Z"/>
-      <path class="frente" d="M-6,-10 V-27 H2 V-9.5 Z"/>
-      <path class="lado" d="M2,-9.5 V-27 L7.5,-28.5 V-11 Z"/>
-      <path class="telhado" d="M-7.6,-26.4 L-1,-40 L9,-28.4 L2,-26.4 Z"/>
-      <path class="beiral" d="M-7.6,-26.4 L-1,-40"/>
-      <path class="janela" d="M-3.6,-21 a1.6,1.6 0 0 1 3.2,0 v3.6 h-3.2 Z"/>
-      <path class="mastro" d="M-1,-40 V-48"/>
-      <path class="bandeira" d="M-1,-48 L7,-45.6 L-1,-43.2 Z"/>`;
-  // Peças "em pé", com a luz vindo da esquerda. Todas usam a cor do jogador pela variável --cor.
-  const PECAS = {
-    posto: `
-      <ellipse class="sombra" cx="6" cy="2.5" rx="14" ry="5"/>${CASA}`,
-    cidadela: `
-      <ellipse class="sombra" cx="7" cy="3" rx="19" ry="7"/>${TORRE}`,
-    bastiao: `
-      <ellipse class="sombra" cx="7" cy="4" rx="24" ry="9.5"/>
-      <path class="muralha fundo" d="M-20,0 A20,8.5 0 0 1 20,0"/>${TORRE}
-      <path class="muralha frente" d="M-20,0 A20,8.5 0 0 0 20,0"/>
-      <path class="muralha topo" d="M-20,-4 A20,8.5 0 0 0 20,-4"/>
-      <circle class="orbe" cx="-1" cy="-51" r="3.2"/>`,
-    nave: `
-      <ellipse class="esteira" cy="6.5" rx="17" ry="4.2"/>
-      <g class="balanco">
-        <path class="mastro" d="M0,1 V-23"/>
-        <path class="vela" d="M1.4,-22 C9,-17 12,-10 12.5,-4 H1.4 Z"/>
-        <path class="vela menor" d="M-1.4,-18 C-6,-14 -9,-9 -10,-4 H-1.4 Z"/>
-        <path class="bandeira" d="M0,-23 L6,-25 L0,-27 Z"/>
-        <path class="casco" d="M-14,-1.5 H14 L10,6.5 H-9.5 Z"/>
-        <path class="faixa-casco" d="M-14,-1.5 H14 L13,.8 H-12.8 Z"/>
-        <path class="casco-sombra" d="M2,-1.5 H14 L10,6.5 H2 Z"/>
-      </g>`,
-  };
-
-  // Sentinela: um escudo em pé, com uma divisa por nível. Ativa = cheia e com a luz acesa;
-  // inativa = só o contorno.
-  const pecaSentinela = s => `
-    <ellipse class="sombra" cx="3" cy="2" rx="9" ry="4"/>
-    <path class="corpo" d="M-8.5,-25 H8.5 V-13 C8.5,-6 3.5,-2 0,1 C-3.5,-2 -8.5,-6 -8.5,-13 Z"/>
-    <path class="escuro" d="M0,-25 H8.5 V-13 C8.5,-6 3.5,-2 0,1 Z"/>
-    ${Array.from({ length: s.nivel }, (_, i) =>
-      `<path class="divisa" d="M-4.5,${-20 + i * 4.6} L0,${-17 + i * 4.6} L4.5,${-20 + i * 4.6}"/>`).join('')}
-    ${s.ativa ? '<circle class="orbe" cy="-30" r="2.8"/>' : ''}`;
-
-  // Animações que sobrevivem ao redesenho. O mapa é refeito a cada jogada, então:
-  //  - as que ficam em laço (mar, barcos, tempestade) usam --agora para continuar de onde estavam;
-  //  - as de "acabou de acontecer" guardam a hora em que começaram e retomam do ponto certo.
-  const DURACAO_ESTREIA = 900;
-  let estreias = new Map();   // peça ou produção → quando apareceu
-  let pecasVistas = null;     // o que havia no mapa no desenho anterior
-  function estreia(chave) {
-    const t = estreias.get(chave);
-    if (t === undefined) return '';
-    const passou = performance.now() - t;
-    return passou < DURACAO_ESTREIA ? ` style="animation-delay:${-Math.round(passou)}ms"` : '';
-  }
-  const estreando = chave => {
-    const t = estreias.get(chave);
-    return t !== undefined && performance.now() - t < DURACAO_ESTREIA;
-  };
-  function notarEstreias(soma) {
-    const agora = performance.now();
-    const atuais = new Map();
-    for (const v of Object.values(jogo.vertices)) {
-      if (v.dono !== null) atuais.set('v:' + v.id, `${v.dono}:${v.nivel}`);
-      else if (v.sentinela) atuais.set('v:' + v.id, `s${v.sentinela.dono}:${v.sentinela.nivel}`);
-    }
-    for (const a of Object.values(jogo.arestas)) if (a.dono !== null) atuais.set('a:' + a.id, `${a.dono}:${a.peca}`);
-    atuais.set('dados', soma ? `${jogo.turno}:${soma}` : '');
-    if (pecasVistas) {
-      for (const [k, estado] of atuais) {
-        if (estado && pecasVistas.get(k) !== estado) estreias.set(k, agora);
-      }
-    }
-    pecasVistas = atuais;
-    for (const [k, t] of estreias) if (agora - t > DURACAO_ESTREIA) estreias.delete(k);
-  }
-
   function desenharTabuleiro() {
-    const alvos = alvosValidos();
-    const classePlano = alvos.plano ? ' plano' : '';
-    const soma = jogo.dados && jogo.fase !== 'rolar' ? jogo.dados[0] + jogo.dados[1] : 0;
-    const porProfundidade = (a, b) => a.y - b.y || a.x - b.x; // desenha primeiro o que está mais ao fundo
-    const ultima = Math.max(0, ...[...novidades.values()].map(nv => nv.n));
-    const classeNovidade = nv => `novidade${nv.n === ultima ? ' ultima' : ''}`;
-    const p = [];
-
-    notarEstreias(soma);
-    $('#tabuleiro').style.setProperty('--agora', (-performance.now() / 1000).toFixed(2) + 's');
-    const produzindo = estreando('dados');
-
-    // Mar: a água é o oceano animado por trás do mapa; aqui fica só a malha onde os Barcos navegam.
-    p.push('<g class="malha-mar">');
-    for (const m of jogo.mares) p.push(`<polygon class="mar" points="${poligono(cantos(m, 1, 0))}"/>`);
-    p.push('</g>');
-
-    // Em volta de cada ilha: água rasa, duas linhas de espuma que se alternam e a faixa de areia.
-    const emVolta = (classe, escala) => `<g class="${classe}">${
-      jogo.setores.map(s => `<polygon points="${poligono(cantos(s, escala, 0))}"/>`).join('')}</g>`;
-    p.push(emVolta('raso', 1.5), emVolta('raso claro', 1.3), emVolta('espuma longe', 1.25),
-      emVolta('espuma', 1.18), emVolta('praia', 1.11));
-
-    // Ilhas: cada setor é um bloco com duas paredes visíveis, o topo e o mundo que dá o recurso.
-    for (const s of [...jogo.setores].sort(porProfundidade)) {
-      const topo = cantos(s, 1, ALTURA_ILHA);
-      const base = cantos(s, 1, -3);
-      const pontos = poligono(topo);
-      const cx = s.x;
-      const cy = s.y * ACHATAMENTO - ALTURA_ILHA;
-      const produtor = s.tipo !== 'vazio';
-      const classes = ['setor', 'tipo-' + s.tipo];
-      const clicavel = alvos.setores.has(s.id);
-      if (clicavel) classes.push('clicavel');
-      if (produtor && s.id === jogo.anomalia) classes.push('bloqueado');
-      else if (produtor && s.numero === soma) classes.push('produziu', ...(produzindo ? ['brilhando'] : []));
-
-      p.push(`<g class="${classes.join(' ')}" data-dica="setor:${s.id}"${clicavel ? ` data-tipo="setor" data-id="${s.id}"` : ''}>`);
-      // Paredes da frente (cantos 1-2 e 2-3), depois o topo.
-      p.push(`<polygon class="parede direita" points="${poligono([topo[1], topo[2], base[2], base[1]])}"/>`);
-      p.push(`<polygon class="parede esquerda" points="${poligono([topo[2], topo[3], base[3], base[2]])}"/>`);
-      p.push(`<polyline class="relva" points="${poligono([topo[1], topo[2], topo[3]])}"/>`);
-      // Terrenos com pintura (pasta img/): a imagem cobre o topo do bloco, achatada pela perspectiva.
-      const pintado = !!PINTURA[s.tipo];
-      p.push(`<polygon class="chao" points="${pontos}"/>`);
-      if (pintado) {
-        p.push(`<clipPath id="recorte-${s.id}"><polygon points="${pontos}"/></clipPath>
-          <image class="pintura" href="${pinturaDe(s)}" x="${n1(cx - 56)}" y="${n1(cy - 40.3)}" width="112" height="80.6"
-            preserveAspectRatio="none" clip-path="url(#recorte-${s.id})"/>`);
-      }
-      p.push(`<polygon class="luz" points="${pontos}"/>`);
-      p.push(pintado ? `<polygon class="contorno" points="${pontos}"/>`
-        : `<polygon class="filete" points="${poligono(cantos(s, 0.86, ALTURA_ILHA))}"/>`);
-      if (produtor) {
-        if (!pintado) p.push(`<use class="mundo" href="#fig-${s.tipo}" transform="translate(${n1(cx)},${n1(cy - 13)})"/>`);
-        const f = forca(s.numero);
-        p.push(`<g class="ficha${f >= 5 ? ' forte' : ''}" transform="translate(${n1(cx)},${n1(cy + (pintado ? 4 : 13))})"><g class="disco"${estreia('dados')}>
-          <ellipse class="sombra-ficha" cx="0" cy="4" rx="4" ry="2"/>
-          <line class="haste" x1="0" y1="4" x2="0" y2="-7"/>
-          <circle class="face" cy="-20" r="13.5"/>
-          <text y="-17">${s.numero}</text>
-          ${Array.from({ length: f }, (_, i) => `<circle class="pip" cx="${n1((i - (f - 1) / 2) * 3.2)}" cy="-12" r=".95"/>`).join('')}</g></g>`);
-      } else if (!pintado) {
-        p.push(`<use class="mundo" href="#fig-vazio" transform="translate(${n1(cx)},${n1(cy)}) scale(1,${ACHATAMENTO})"/>`);
-      }
-      if (s.id === jogo.anomalia) {
-        const nv = novidades.get('s:anomalia');
-        p.push(`<g class="anomalia${nv ? ' ' + classeNovidade(nv) : ''}" transform="translate(${n1(cx)},${n1(cy)})">
-          <ellipse class="chuva" rx="30" ry="18"/>
-          <image class="ladrao" href="img/cenario/ladrao.png" x="-27" y="-74" width="130" height="104.1"/>
-          <g class="rotulo" transform="translate(-21,9)"><rect x="-21" y="-7" width="42" height="13" rx="6.5"/><text y="3">LADRÃO</text></g></g>`);
-      }
-      p.push('</g>');
-    }
-
-    // Entrepostos: uma boia no mar, ligada aos dois pontos que dão direito à troca 2:1.
-    for (const e of jogo.entrepostos) {
-      const [a, b] = e.vertices.map(id => jogo.vertices[id]);
-      const ex = e.x;
-      const ey = e.y * ACHATAMENTO;
-      const encomendas = jogo.contratos ? jogo.contratos.abertos.filter(c => c.entreposto === e.id).length : 0;
-      p.push(`<g class="entreposto r-${e.recurso}${encomendas ? ' com-contrato' : ''}" data-dica="entreposto:${e.id}">
-        <line x1="${n1(ex)}" y1="${n1(ey)}" x2="${n1(px(a))}" y2="${n1(py(a))}"/>
-        <line x1="${n1(ex)}" y1="${n1(ey)}" x2="${n1(px(b))}" y2="${n1(py(b))}"/>
-        <ellipse class="sombra" cx="${n1(ex + 3)}" cy="${n1(ey + 5)}" rx="17" ry="6.5"/>
-        <g class="boia" transform="translate(${n1(ex)},${n1(ey - 12)})">
-          <g class="pilula" transform="translate(0,8)"><rect x="-42" y="-10" width="84" height="20" rx="10"/>
-            <g transform="translate(-33,0)">${ANCORA}</g><circle class="cor" cx="-23" cy="0" r="3.4"/>
-            <text x="-16" y="3.6">${R.NOMES[e.recurso]} 2:1</text></g>
-        </g></g>`);
-    }
-
-    // Ligações: Rotas são barras sobre o chão; Barcos flutuam no meio da aresta.
-    for (const a of Object.values(jogo.arestas)) {
-      const v1 = jogo.vertices[a.a];
-      const v2 = jogo.vertices[a.b];
-      const x1 = px(v1) + (px(v2) - px(v1)) * 0.18;
-      const y1 = py(v1) + (py(v2) - py(v1)) * 0.18;
-      const x2 = px(v1) + (px(v2) - px(v1)) * 0.82;
-      const y2 = py(v1) + (py(v2) - py(v1)) * 0.82;
-      const linha = (dy = 0) => `x1="${n1(x1)}" y1="${n1(y1 + dy)}" x2="${n1(x2)}" y2="${n1(y2 + dy)}"`;
-      const alvo = alvos.arestas.has(a.id);
-      if (a.dono !== null) {
-        const cor = jogo.jogadores[a.dono].cor;
-        const nv = novidades.get('a:' + a.id);
-        if (nv) p.push(`<line class="${classeNovidade(nv)} de-aresta" style="--cor:${cor}" ${linha()}/>`);
-        if (a.peca === 'nave') {
-          // No modo "mover Barco", as Barcos que podem sair ganham uma área clicável por baixo da peça.
-          if (alvo) p.push(`<line class="opcao-aresta" data-tipo="aresta" data-id="${a.id}" ${linha()}/>`);
-          p.push(`<g class="ligacao nave${naveEscolhida === a.id ? ' escolhida' : ''}" style="--cor:${cor}"><line class="rastro" ${linha()}/>
-            <g class="peca" transform="translate(${n1((x1 + x2) / 2)},${n1((y1 + y2) / 2 - 3)})"><g class="chegada"${estreia('a:' + a.id)}>${PECAS.nave}</g></g></g>`);
-        } else {
-          p.push(`<g class="ligacao rota" style="--cor:${cor}"><g class="chegada"${estreia('a:' + a.id)}>
-            <line class="chao-rota" ${linha(3.2)}/><line class="base" ${linha(1.2)}/><line class="barra" ${linha()}/><line class="brilho" ${linha(-1.5)}/></g></g>`);
-        }
-      } else if (alvo) {
-        p.push(`<line class="opcao-aresta${classePlano}" data-tipo="aresta" data-id="${a.id}" ${linha()}/>`);
-      }
-    }
-
-    // Construções e Sentinelas, das mais ao fundo para as mais à frente.
-    for (const v of Object.values(jogo.vertices).sort(porProfundidade)) {
-      const pos = `transform="translate(${n1(px(v))},${n1(py(v))})"`;
-      const alvo = alvos.vertices.has(v.id);
-      const s = v.sentinela;
-      if (v.dono === null && !s) {
-        if (alvo) p.push(`<ellipse class="opcao-vertice${classePlano}" rx="11" ry="7" ${pos} data-tipo="vertice" data-id="${v.id}"/>`);
-        continue;
-      }
-      const cor = jogo.jogadores[v.dono !== null ? v.dono : s.dono].cor;
-      const nv = novidades.get('v:' + v.id);
-      if (nv) p.push(`<ellipse class="${classeNovidade(nv)}" style="--cor:${cor}" rx="22" ry="13" ${pos}/>`);
-      p.push(`<circle class="alvo-dica" r="15" cy="-10" ${pos} data-dica="vertice:${v.id}"/>`);
-      if (alvo) {
-        p.push(`<g class="opcao-evoluir${classePlano}" ${pos} data-tipo="vertice" data-id="${v.id}" data-dica="vertice:${v.id}">
-          <ellipse rx="21" ry="12"/><rect x="-15" y="-42" width="30" height="48"/></g>`);
-      }
-      if (v.dono !== null) {
-        const tipo = v.nivel === 3 ? 'bastiao' : v.nivel === 2 ? 'cidadela' : 'posto';
-        const nova = estreando('v:' + v.id);
-        if (nova) p.push(`<g ${pos}><ellipse class="poeira" rx="16" ry="9"${estreia('v:' + v.id)}/></g>`);
-        p.push(`<g class="peca ${tipo}" style="--cor:${cor}" ${pos}><g class="chegada"${estreia('v:' + v.id)}>${PECAS[tipo]}</g></g>`);
-      } else {
-        p.push(`<g class="peca sentinela ${s.ativa ? 'ativa' : 'inativa'}${sentinelaEscolhida === v.id ? ' escolhida' : ''}"
-          style="--cor:${cor}" ${pos}><g class="chegada"${estreia('v:' + v.id)}>${pecaSentinela(s)}</g></g>`);
-      }
-    }
-
-    // O que os dados renderam nesta rolagem: uma ficha "+N" em cima de cada construção que recebeu.
-    if (soma && soma !== 7 && jogo.ultimaProducao && jogo.ultimaProducao.turno === jogo.turno) {
-      for (const v of Object.values(jogo.vertices)) {
-        if (v.dono === null) continue;
-        const dono = jogo.jogadores[v.dono];
-        const ganhos = {};
-        for (const sid of v.setores) {
-          const s = jogo.setores[sid];
-          if (s.numero !== soma || s.tipo === 'vazio') continue;
-          if (s.id === jogo.anomalia && !R.temTecnologia(dono, 'escudos')) continue;
-          ganhos[s.tipo] = (ganhos[s.tipo] || 0) + Math.min(v.nivel, 2);
-        }
-        const tipos = Object.keys(ganhos);
-        const alto = v.nivel >= 2 ? 54 : 32;
-        tipos.forEach((tipo, i) => {
-          const x = px(v) + (i - (tipos.length - 1) / 2) * 30;
-          p.push(`<g class="ganho r-${tipo}" style="--cor:${dono.cor}" transform="translate(${n1(x)},${n1(py(v) - alto)})"><g class="sobe"${estreia('dados')}>
-            <rect x="-14" y="-10" width="28" height="19" rx="9.5"/>
-            <g class="icone" transform="translate(-5.5,-.5) scale(.46)">${FORMAS[tipo]}</g>
-            <text x="6.5" y="4">+${ganhos[tipo]}</text></g></g>`);
-        });
-      }
-    }
-
-    // A jogada mais recente de um rival ganha uma etiqueta no próprio lugar: quem fez e o quê.
-    const recente = [...novidades.entries()].find(([, nv]) => nv.n === ultima);
-    if (recente) {
-      const [chave, nv] = recente;
-      const id = chave.slice(2);
-      let x = null;
-      let y = 0;
-      let oQue = '';
-      if (chave === 's:anomalia') {
-        const s = jogo.setores[jogo.anomalia];
-        x = s.x;
-        y = s.y * ACHATAMENTO - ALTURA_ILHA - 62;
-        oQue = 'moveu o Ladrão';
-      } else if (chave[0] === 'v') {
-        const v = jogo.vertices[id];
-        x = px(v);
-        y = py(v) - (v.dono !== null && v.nivel >= 2 ? 66 : 44);
-        oQue = v.sentinela ? 'Sentinela' : v.dono !== null ? NOME_NIVEL[v.nivel] : '';
-      } else {
-        const a = jogo.arestas[id];
-        if (a.dono !== null) {
-          x = (px(jogo.vertices[a.a]) + px(jogo.vertices[a.b])) / 2;
-          y = (py(jogo.vertices[a.a]) + py(jogo.vertices[a.b])) / 2 - 30;
-          oQue = a.peca === 'nave' ? 'Barco' : 'Rota';
-        }
-      }
-      if (x !== null && oQue) {
-        const autor = jogo.jogadores[nv.autor];
-        const texto = `${autor.nome}: ${oQue}`;
-        const largura = texto.length * 6.4 + 18;
-        p.push(`<g class="chamada" style="--cor:${autor.cor}" transform="translate(${n1(x)},${n1(y)})">
-          <path class="seta" d="M-6,8 L0,17 L6,8 Z"/>
-          <rect x="${n1(-largura / 2)}" y="-11" width="${n1(largura)}" height="21" rx="10.5"/>
-          <text y="4">${texto}</text></g>`);
-      }
-    }
-
-    // Planos do jogador em foco: marcas tracejadas com o nome da peça.
-    if (maoVisivel()) {
-      const eu = jogadorEmFoco();
-      for (const pl of planosDe(eu)) {
-        const rotulo = `<g class="etiqueta"><rect x="-22" y="-9" width="44" height="16" rx="8"/><text y="3">${NOME_MODO[pl.modo]}</text></g>`;
-        if (pl.tipo === 'aresta') {
-          const a = jogo.arestas[pl.id];
-          const v1 = jogo.vertices[a.a];
-          const v2 = jogo.vertices[a.b];
-          const mx = (px(v1) + px(v2)) / 2;
-          const my = (py(v1) + py(v2)) / 2;
-          p.push(`<g class="marca" style="--cor:${eu.cor}" data-tipo="plano" data-id="${chavePlano(pl)}">
-            <line x1="${n1(px(v1) + (px(v2) - px(v1)) * 0.18)}" y1="${n1(py(v1) + (py(v2) - py(v1)) * 0.18)}"
-              x2="${n1(px(v1) + (px(v2) - px(v1)) * 0.82)}" y2="${n1(py(v1) + (py(v2) - py(v1)) * 0.82)}"/>
-            <g transform="translate(${n1(mx)},${n1(my - 14)})">${rotulo}</g></g>`);
-        } else {
-          const v = jogo.vertices[pl.id];
-          const alto = v.dono !== null ? 52 : 20; // acima da construção que vai ser evoluída
-          p.push(`<g class="marca" style="--cor:${eu.cor}" data-tipo="plano" data-id="${chavePlano(pl)}" transform="translate(${n1(px(v))},${n1(py(v))})">
-            <ellipse rx="14" ry="8.5"/><line class="haste" y1="0" y2="${-alto + 8}"/>
-            <g transform="translate(0,${-alto})">${rotulo}</g></g>`);
-        }
-      }
-    }
-
-    $('#tabuleiro').innerHTML = p.join('');
+    window.MapaVivo.draw({
+      jogo, svg: $('#tabuleiro'), alvos: alvosValidos(), modo, foco,
+      soma: jogo.dados && jogo.fase !== 'rolar' ? jogo.dados[0] + jogo.dados[1] : 0,
+      planos: maoVisivel() ? planosDe(jogadorEmFoco()) : [], novidades, sentinelaEscolhida, naveEscolhida,
+      pecaInicial, cor: jogadorEmFoco().cor, planejando: planejando(),
+    });
   }
 
   function cliqueTabuleiro(evento) {
     const alvo = evento.target.closest('[data-tipo]');
-    if (!alvo) return;
-    const { tipo, id } = alvo.dataset;
+    if (alvo) executarAlvo(alvo.dataset.tipo, alvo.dataset.id);
+  }
+
+  function executarAlvo(tipo, valor) {
+    if (!jogo || !maoVisivel() || jogadorEmFoco().bot) return false;
+    const id = tipo === 'setor' ? Number(valor) : String(valor);
+    if (tipo === 'plano') {
+      if (!planosDe(jogadorEmFoco()).some(p => chavePlano(p) === id)) return false;
+    } else {
+      const classe = {vertice: 'vertices', aresta: 'arestas', setor: 'setores'}[tipo];
+      if (!classe || !alvosValidos()[classe]?.has(id)) return false;
+    }
+    aplicarAlvo(tipo, id);
+    return true;
+  }
+
+  function aplicarAlvo(tipo, id) {
     avisoPlano = '';
     if (tipo === 'plano') {
       usarPlano(planosDe(jogadorEmFoco()).find(p => chavePlano(p) === id));
@@ -927,29 +431,39 @@
     const [tipo, id] = chave.split(':');
     if (tipo === 'setor') {
       const s = jogo.setores[id];
-      const produtor = s.tipo !== 'vazio';
+      if (!s) return '';
+      const recurso = RV.obter(s.tipo);
+      const produtor = recurso.produz && ProbabilidadeDados.combinacoes(s.numero) > 0;
       const quem = s.vertices.map(vid => jogo.vertices[vid]).filter(v => v.dono !== null)
-        .map(v => etiquetaJogador(jogo.jogadores[v.dono], `${NOME_NIVEL[v.nivel]} de ${jogo.jogadores[v.dono].nome}`));
-      return `<b>${R.NOMES_SETOR[s.tipo]}${s.numero ? ` · ${s.numero}` : ''}</b>
-        <span>${produtor ? `Produz ${R.NOMES[s.tipo]} quando os dados somam ${s.numero} (${forca(s.numero)} em 36 rolagens).` : 'Não produz nada.'}</span>
+        .map(v => etiquetaJogador(jogo.jogadores[v.dono], construcaoDe(v.nivel, jogo.jogadores[v.dono])));
+      return `<b>${icone(s.tipo)} ${R.NOMES_SETOR[s.tipo]}${s.numero ? ` · ${s.numero}` : ''}</b>
+        <span>${produtor ? `Produz ${recurso.nome} quando os dados somam ${s.numero}. ${ProbabilidadeDados.descricao(s.numero)}.` : 'Não produz recursos.'}</span>
         ${s.tipo === 'ouro' ? `<span>${R.TAXA_OURO} Ouro cobrem 1 recurso que faltar numa compra.</span>` : ''}
         ${s.ilhota ? '<span>Ilhota: ninguém começa a partida aqui.</span>' : ''}
-        ${s.id === jogo.anomalia && produtor ? '<span class="aviso">O Ladrão está aqui: o setor não produz.</span>' : ''}
+        ${s.id === jogo.anomalia ? '<span class="aviso">Ocupado pelo rei.' + (produtor ? ' Só construções protegidas por Abrigos recebem a produção deste terreno.' : '') + '</span>' : ''}
         ${quem.length ? `<div class="quem">${quem.join('')}</div>` : '<span class="fraco">Ninguém construiu aqui ainda.</span>'}`;
     }
     if (tipo === 'entreposto') {
       const e = jogo.entrepostos[id];
+      if (!e) return '';
       const donos = [...new Set(e.vertices.map(vid => jogo.vertices[vid].dono).filter(d => d !== null))];
       const encomendas = jogo.contratos ? jogo.contratos.abertos.filter(c => c.entreposto === e.id).length : 0;
-      return `<b>Entreposto ${R.letraEntreposto(e)} · ${R.NOMES[e.recurso]} 2:1</b>
-        <span>Quem constrói num dos dois pontos ligados troca 2 ${R.NOMES[e.recurso]} por 1 recurso à escolha.</span>
+      return `<b>Entreposto ${R.letraEntreposto(e)} · ${icone(e.recurso)} ${nomeRecurso(e.recurso)} 2:1</b>
+        <span>Quem constrói num dos dois pontos ligados troca 2 ${nomeRecurso(e.recurso)} por 1 recurso à escolha.</span>
         ${encomendas ? `<span>Tem ${plural(encomendas, 'contrato', 'contratos')} em aberto.</span>` : ''}
         ${donos.length ? `<div class="quem">${donos.map(d => etiquetaJogador(jogo.jogadores[d], jogo.jogadores[d].nome)).join('')}</div>` : '<span class="fraco">Ainda sem dono.</span>'}`;
     }
+    if (tipo === 'aresta') {
+      const a = jogo.arestas[id];
+      if (!a || a.dono === null) return '';
+      return '<b>' + (a.peca === 'nave' ? 'Barco' : 'Estrada') + ' · ' + jogo.jogadores[a.dono].nome + '</b>';
+    }
+    if (tipo !== 'vertice') return '';
     const v = jogo.vertices[id];
+    if (!v) return '';
     if (v.sentinela) {
       const s = v.sentinela;
-      return `<b>Sentinela de ${jogo.jogadores[s.dono].nome} · nível ${s.nivel}</b>
+      return `<b>${voce(jogo.jogadores[s.dono]) ? 'Sua Sentinela' : 'Sentinela de ' + jogo.jogadores[s.dono].nome} · nível ${s.nivel}</b>
         <span>${s.ativa ? `Ativa: soma ${s.nivel} à defesa contra o Bando.` : 'Inativa: não defende até ser ativada.'}</span>
         <span>Ocupa o ponto: ninguém funda Casa aqui, e ela barra as ligações dos rivais.</span>`;
     }
@@ -957,10 +471,10 @@
     const dono = jogo.jogadores[v.dono];
     const rende = Math.min(v.nivel, 2);
     const fontes = v.setores.map(sid => jogo.setores[sid]).filter(s => s.tipo !== 'vazio')
-      .map(s => `${R.NOMES[s.tipo]} no ${s.numero}`);
-    return `<b>${etiquetaJogador(dono, `${NOME_NIVEL[v.nivel]} de ${dono.nome}`)}</b>
+      .map(s => `${nomeRecurso(s.tipo)} no ${s.numero}`);
+    return `<b>${etiquetaJogador(dono, construcaoDe(v.nivel, dono))}</b>
       <span>Recebe ${rende} de cada: ${fontes.join(', ') || 'nada (só Deserto ao redor)'}.</span>
-      ${v.entreposto ? `<span>Troca ${R.NOMES[v.entreposto]} a 2 por 1 (entreposto).</span>` : ''}
+      ${v.entreposto ? `<span>Troca ${nomeRecurso(v.entreposto)} a 2 por 1 (entreposto).</span>` : ''}
       ${v.nivel === 3 ? '<span>Bastião: o Bando não derruba.</span>' : ''}`;
   }
 
@@ -991,7 +505,8 @@
       fala.className = 'fala';
       fala.style.setProperty('--cor', jogo.jogadores[e.autor].cor);
       fala.textContent = e.texto;
-      fala.addEventListener('animationend', () => fala.remove());
+      // Reduced motion disables the CSS animation. The notice still expires.
+      setTimeout(() => fala.remove(), 8000);
       el.appendChild(fala);
     }
     while (el.children.length > 4) el.firstChild.remove();
@@ -1003,13 +518,13 @@
     turnoAnunciado = jogo.turno;
     const j = R.jogadorAtual(jogo);
     const minha = !j.bot && !variosHumanos();
-    $('#faixa').innerHTML = `<div class="faixa-vez${minha ? ' minha' : ''}" style="--cor:${j.cor}">${minha ? 'Sua vez' : `Vez de ${j.nome}`}</div>`;
+    $('#faixa').innerHTML = `<div class="faixa-vez${minha ? ' minha' : ''}" style="--cor:${j.cor}">${minha ? 'Sua vez' : vezDe(j)}</div>`;
   }
 
   // ---------- pedaços reaproveitados ----------
 
   const ficha = (recurso, quantidade, classe = '') =>
-    `<span class="chip r-${recurso}${quantidade ? '' : ' zerado'}${classe}" title="${R.NOMES[recurso]}">${icone(recurso)}${quantidade}</span>`;
+    `<span class="chip r-${recurso}${quantidade ? '' : ' zerado'}${classe}" title="${quantidade} ${nomeRecurso(recurso)}" role="img" aria-label="${quantidade} ${nomeRecurso(recurso)}">${icone(recurso)}${quantidade}</span>`;
 
   const fichasDe = mao => R.TODOS.filter(r => mao[r]).map(r => ficha(r, mao[r])).join('');
 
@@ -1022,7 +537,7 @@
       const texto = rotulo ? rotulo(r) : '';
       const ativo = selecionado === r || (selecionado === true && texto);
       return `<button class="recurso r-${r}${ativo ? ' ativo' : ''}" data-acao="${acao}" data-valor="${r}"
-        title="${R.NOMES[r]}" aria-label="${R.NOMES[r]}" ${habilitado(r) ? '' : 'disabled'}>${icone(r)}${
+        title="${nomeRecurso(r)}" aria-label="${nomeRecurso(r)}${texto ? ', '+texto : ''}" ${habilitado(r) ? '' : 'disabled'}>${icone(r)}${
         texto ? `<small>${texto}</small>` : ''}</button>`;
     }).join('');
   }
@@ -1030,7 +545,7 @@
   // O que falta para pagar um custo, em palavras.
   function oQueFalta(jogador, custo) {
     const faltas = R.RECURSOS.filter(r => jogador.recursos[r] < (custo[r] || 0))
-      .map(r => `${custo[r] - jogador.recursos[r]} ${R.NOMES[r]}`);
+      .map(r => `${custo[r] - jogador.recursos[r]} ${nomeRecurso(r)}`);
     const cobre = R.coringas(jogador);
     return `falta ${faltas.join(' e ')}${cobre ? ` (seu Ouro cobre ${cobre})` : ''}`;
   }
@@ -1041,8 +556,8 @@
     const atual = R.jogadorAtual(jogo);
     const fim = jogo.fase === 'fim';
     const titulo = fim ? `${jogo.jogadores[jogo.vencedor].nome} venceu`
-      : jogo.fase === 'preparacao' ? `Preparação · vez de ${atual.nome}`
-      : `Turno ${jogo.turno} · vez de ${atual.nome}`;
+      : jogo.fase === 'preparacao' ? `Preparação · ${voce(atual) ? 'sua vez' : 'vez de ' + atual.nome}`
+      : `Turno ${jogo.turno} · ${voce(atual) ? 'sua vez' : 'vez de ' + atual.nome}`;
     const cor = fim ? jogo.jogadores[jogo.vencedor].cor : atual.cor;
 
     // Em que passo do turno estamos.
@@ -1154,6 +669,9 @@
 
   // ---------- a sua mão ----------
 
+  function desenhoRecurso(r) {
+    return '<i class="arte" aria-hidden="true" style="background-image:url(assets/' + RV.obter(r).id + '.webp)"></i>';
+  }
   function desenharMao() {
     const j = jogadorEmFoco();
     const atual = R.jogadorAtual(jogo);
@@ -1161,8 +679,11 @@
 
     let botao;
     if (jogo.fase === 'fim') botao = '<button class="primario" data-acao="nova">Nova partida</button>';
-    else if (!minhaVez && atual.bot && velocidade === 'passo') botao = `<button class="primario" data-acao="passo">Próxima jogada de ${atual.nome} ▶</button>`;
-    else if (!minhaVez) botao = `<button class="primario" disabled>Vez de ${atual.nome}…</button>`;
+    else if ((jogo.fase === 'descartar' && humanoAgindo() !== null && maoVisivel()) ||
+      (jogo.fase === 'troca' && jogo.proposta?.respostas.some((res, i) => res === null && i !== jogo.proposta.de && !jogo.jogadores[i].bot))) {
+      botao = '<button class="primario" disabled>Escolha no painel</button>';
+    } else if (!minhaVez && atual.bot && velocidade === 'passo') botao = `<button class="primario" data-acao="passo">Próxima jogada de ${atual.nome} ▶</button>`;
+    else if (!minhaVez) botao = `<button class="primario" disabled>${vezDe(atual)}…</button>`;
     else if (jogo.fase === 'rolar') botao = '<button class="primario" data-acao="rolar">Rolar os dados</button>';
     else if (jogo.fase === 'acoes') botao = '<button class="primario" data-acao="encerrar">Encerrar turno</button>';
     else if (['preparacao', 'anomalia', 'pulso'].includes(jogo.fase)) botao = '<button class="primario" disabled>Escolha no mapa</button>';
@@ -1174,8 +695,8 @@
     }
 
     const recursos = R.TODOS.map(r => `
-      <div class="carta-recurso r-${r}${j.recursos[r] ? '' : ' zerado'}" title="${R.NOMES[r]}${r === 'ouro' ? ` — ${R.TAXA_OURO} Ouro cobrem 1 recurso que faltar numa compra` : ''}">
-        <i class="arte" style="background-image:url('${PINTURA[r]}')"></i><b>${j.recursos[r]}</b><span>${icone(r)}${R.NOMES[r]}</span>
+      <div role="img" aria-label="${j.recursos[r]} ${nomeRecurso(r)}" class="carta-recurso r-${r}${j.recursos[r] ? '' : ' zerado'}" title="${nomeRecurso(r)}${r === 'ouro' ? ` — ${R.TAXA_OURO} Ouro cobrem 1 recurso que faltar numa compra` : ''}">
+        ${desenhoRecurso(r)}<b>${j.recursos[r]}</b><i class="rv-sinal" aria-hidden="true">${icone(r)}</i><span>${nomeRecurso(r)}</span>
       </div>`).join('');
 
     const cartas = j.cartas.map((c, i) => {
@@ -1193,7 +714,7 @@
 
     $('#mao').innerHTML = `
       <div class="mao-dono" style="--cor:${j.cor}">
-        <span class="bolinha"></span><b>Mão de ${j.nome}</b>
+        <span class="bolinha"></span><b>${voce(j) ? 'Sua mão' : 'Mão de ' + j.nome}</b>
         <small>${plural(j.pontosTotais, 'ponto', 'pontos')} · ${plural(R.totalRecursos(j.recursos), 'recurso', 'recursos')}</small>
       </div>
       <div class="mao-recursos">${recursos}</div>
@@ -1262,7 +783,7 @@
       const convite = podePlanejar() ? ' Enquanto isso, clique numa ação abaixo para ver onde você poderia construir e marcar os seus planos.' : '';
       return `<p class="dica-agora espera">${atual.nome} está jogando${pausado ? ' (em pausa)' : ''}.${convite}</p>`;
     }
-    if (!maoVisivel()) return `<p class="dica-agora espera">Vez de ${atual.nome}.</p>`;
+    if (!maoVisivel()) return `<p class="dica-agora espera">${vezDe(atual)}.</p>`;
     switch (jogo.fase) {
       case 'preparacao': {
         if (jogo.etapa === 'posto') {
@@ -1279,8 +800,7 @@
       case 'rolar':
         return `<p class="dica-agora">Role os dados para começar o turno.${planejando() ? ` Você está planejando ${NOME_MODO[modo]}.` : ''}</p>`;
       case 'anomalia':
-        return `<p class="dica-agora">Clique no setor para onde o Ladrão vai${jogo.semRoubo ? ' (sem roubo)'
-          : '. Ele para de produzir e você rouba 1 recurso de quem tem construção lá'}.</p>`;
+        return `<p class="dica-agora">Escolha o setor que a cavalaria real vai ocupar. A produção local para enquanto a tropa permanecer lá.${jogo.semRoubo ? '' : ' Se houver um adversário com recursos e construção nesse setor, você rouba 1 recurso.'}</p>`;
       case 'pulso':
         return '<p class="dica-agora">Safra Extra: clique no setor que vai produzir agora.</p>';
       case 'roubar':
@@ -1302,7 +822,7 @@
           : modo === 'sentinela' ? 'Clique num ponto destacado da sua rede para postar a Sentinela. Ela entra inativa.'
           : modo === 'ativar' ? 'Clique numa Sentinela sua inativa (só o contorno) para ativá-la.'
           : modo === 'promover' ? 'Clique na Sentinela que vai subir de nível.'
-          : modo === 'expulsar' ? 'Clique na Sentinela que vai expulsar o Ladrão. Depois, escolha o novo setor.'
+          : modo === 'expulsar' ? 'Clique na Sentinela que vai expulsar a cavalaria real. Depois, escolha o novo setor.'
           : modo === 'mover' ? (sentinelaEscolhida
             ? 'Agora clique no destino: um ponto vazio da sua rede ou uma Sentinela rival mais fraca.'
             : 'Clique na Sentinela que vai se mover.')
@@ -1492,9 +1012,9 @@
       ${linhaAcao(eu, { nome: 'Mover', nota: 'desativa a Sentinela', acao: 'modo', valor: 'mover', custo: {}, gratis: true,
         temOnde: R.sentinelasParaMover(jogo, id).length > 0,
         semLugar: minhas.length ? 'só anda a Sentinela que já estava ativa antes deste turno, e para um ponto da sua rede' : semSentinela })}
-      ${linhaAcao(eu, { nome: 'Expulsar o Ladrão', nota: 'desativa a Sentinela', acao: 'modo', valor: 'expulsar', custo: {}, gratis: true,
+      ${linhaAcao(eu, { nome: 'Expulsar a cavalaria real', nota: 'desativa a Sentinela', acao: 'modo', valor: 'expulsar', custo: {}, gratis: true,
         temOnde: R.sentinelasParaExpulsar(jogo, id).length > 0,
-        semLugar: minhas.length ? 'precisa de uma Sentinela já ativa encostada no setor do Ladrão' : semSentinela })}
+        semLugar: minhas.length ? 'precisa de uma Sentinela já ativa encostada no setor da cavalaria real' : semSentinela })}
       ${linhaAcao(eu, { nome: 'Bastião', nota: '3 pontos · o Bando não derruba', acao: 'modo', valor: 'bastiao', custo: R.CUSTOS.bastiao,
         temOnde: R.cidadelasParaFortificar(jogo, id).length > 0,
         semLugar: pecas.bastioes >= R.LIMITES.bastioes ? 'você já usou todos os Bastiões' : 'você precisa de um Cabeçote para fortificar' })}
@@ -1544,7 +1064,7 @@
           : !minhaVez ? 'dá para entregar · aguarde a sua vez' : 'disponível';
         return `
           <li class="contrato r-${destino.recurso}">
-            <div class="destino" title="Entreposto ${letra} (${R.NOMES[destino.recurso]})">${icone(destino.recurso)}<b>${letra}</b></div>
+            <div class="destino" title="Entreposto ${letra} (${nomeRecurso(destino.recurso)})">${icone(destino.recurso)}<b>${letra}</b></div>
             <div class="carga"><span>${custoHtml(c.pedido, visivel ? eu : null)}</span>
               <small>${motivo ? motivo + ' · ' : ''}vence em ${plural(c.prazo, 'rodada', 'rodadas')}</small></div>
             <div class="premio">${c.premio.pontos ? `<b>+${c.premio.pontos} pt</b> ` : ''}${ficha('ouro', c.premio.ouro)}</div>
@@ -1561,7 +1081,7 @@
         <div><span>Receber</span>${botoesRecurso(R.RECURSOS, 'receber', troca.receber, r => mexe && r !== troca.dar)}</div>
         <button data-acao="trocar" ${minhaVez && escolhida ? '' : 'disabled'}>${
           troca.dar && troca.receber
-            ? `Trocar ${taxa(troca.dar)} ${R.NOMES[troca.dar]} por 1 ${R.NOMES[troca.receber]}${minhaVez ? '' : ' · na sua vez'}`
+            ? `Trocar ${taxa(troca.dar)} ${nomeRecurso(troca.dar)} por 1 ${nomeRecurso(troca.receber)}${minhaVez ? '' : ' · na sua vez'}`
             : 'Escolha o que dar e o que receber'}</button>
       </div>
       <h3>Jogadores <small>clique para somar</small></h3>
@@ -1627,9 +1147,9 @@
     el.innerHTML = `
       <div class="cartao-fim" role="dialog" aria-label="Passar a vez" style="--cor:${j.cor}">
         <p class="sobretitulo">Mão escondida</p>
-        <h2>Vez de ${j.nome}</h2>
-        <p class="explica">Passe o dispositivo para ${j.nome}. A mão só aparece depois do clique.</p>
-        <button class="primario" data-acao="revelar">Sou ${j.nome}, mostrar minha mão</button>
+        <h2>${vezDe(j)}</h2>
+        <p class="explica">${voce(j) ? 'Pegue o dispositivo para jogar.' : 'Passe o dispositivo para ' + j.nome + '.'} A mão só aparece depois da confirmação.</p>
+        <button class="primario" data-acao="revelar">${voce(j) ? 'Mostrar minha mão' : 'Sou ' + j.nome + ', mostrar minha mão'}</button>
       </div>`;
     el.classList.remove('oculto');
   }
@@ -1791,6 +1311,8 @@
     desenharFim();
     narrar();
     anunciarVez();
+    salvarPartida();
+    document.dispatchEvent(new CustomEvent('partida:atualizada', {detail: {jogo, modo, foco, maoVisivel: maoVisivel()}}));
     clearTimeout(temporizadorBot);
     // Se um bot propôs uma troca e falta um humano responder, o jogo espera o clique.
     const p = jogo.proposta;
@@ -1805,7 +1327,102 @@
     }
   }
 
-  prepararTexturas();
+  // Os dados do mapa são reproduzíveis pela semente. Guardamos só as peças
+  // e o estado da partida, incluindo a posição exata do gerador aleatório.
+  const CHAVE_PARTIDA = 'vivelas.expedicao.partida.v1';
+  const CHAVE_MENU = 'vivelas.expedicao.menu.v1';
+  const FASES = ['preparacao', 'rolar', 'descartar', 'anomalia', 'roubar', 'escolher', 'acoes', 'pulso', 'troca', 'fim'];
+  const uint32 = n => Number.isInteger(n) && n >= 0 && n <= 0xffffffff;
+  function assinatura(texto) {
+    let soma = 2166136261;
+    for (let i = 0; i < texto.length; i++) soma = Math.imul(soma ^ texto.charCodeAt(i), 16777619);
+    return soma >>> 0;
+  }
+  function definirInicio(aberto) {
+    try { localStorage.setItem(CHAVE_MENU, aberto ? '1' : '0'); } catch {}
+  }
+  function menuSalvo() {
+    try { return localStorage.getItem(CHAVE_MENU) === '1'; } catch { return false; }
+  }
+  function salvarPartida() {
+    if (!jogo) return;
+    const {setores, mares, entrepostos, vertices, arestas, rng, ...estado} = jogo;
+    const construcoes = Object.values(vertices).filter(v => v.dono !== null || v.sentinela)
+      .map(({id, dono, nivel, sentinela}) => ({id, dono, nivel, sentinela}));
+    const ligacoes = Object.values(arestas).filter(a => a.dono !== null || a.turno != null)
+      .map(({id, dono, peca, turno}) => ({id, dono, peca, turno}));
+    const ui = {pecaInicial, modo, sentinelaEscolhida, naveEscolhida, aba, troca, oferta, descarte,
+      planos, velocidade, pausado, foco, marcos, fimDispensado};
+    const payload = JSON.stringify({estado, construcoes, ligacoes, ui, rng: rng.estado()});
+    try {
+      localStorage.setItem(CHAVE_PARTIDA, JSON.stringify({versao: 1, assinatura: assinatura(payload), payload}));
+    } catch {
+      document.dispatchEvent(new CustomEvent('partida:gravacao-indisponivel'));
+    }
+  }
+  function lerPartida() {
+    try {
+      const raw = localStorage.getItem(CHAVE_PARTIDA);
+      if (!raw) return null;
+      const envelope = JSON.parse(raw);
+      if (envelope.versao !== 1 || typeof envelope.payload !== 'string' || assinatura(envelope.payload) !== envelope.assinatura) return null;
+      const s = JSON.parse(envelope.payload);
+      const {estado: e, ui} = s;
+      if (!uint32(s.rng) || !uint32(e.semente) || !Object.hasOwn(R.FORMATOS, e.formato) ||
+          !FASES.includes(e.fase) || !Number.isInteger(e.turno) || e.turno < 0 ||
+          !Array.isArray(e.jogadores) || e.jogadores.length < 2 || e.jogadores.length > 4 ||
+          !e.jogadores[e.atual] || !e.jogadores[ui.foco] || !Object.hasOwn(VELOCIDADES, ui.velocidade)) return null;
+      const jogadores = e.jogadores;
+      const valido = jogadores.every((j, i) => j.id === i && typeof j.bot === 'boolean' &&
+        typeof j.nome === 'string' && j.nome.length > 0 && j.nome.length <= 14 && !/[<>&"']/.test(j.nome) &&
+        R.TODOS.every(r => Number.isInteger(j.recursos[r]) && j.recursos[r] >= 0) &&
+        j.cartas.every(c => Object.hasOwn(R.CARTAS, c.tipo)) && j.tecnologias.every(t => Object.hasOwn(R.TECNOLOGIAS, t)));
+      if (!valido || !Array.isArray(e.diario) || !Array.isArray(e.registro) || !Array.isArray(ui.planos)) return null;
+      const base = R.novoJogo({jogadores, semente: e.semente, mapa: e.formato, enxame: !!e.enxame, contratos: !!e.contratos});
+      if (!base.setores[e.anomalia] || Object.keys(base).some(k => !['rng', 'setores', 'mares', 'entrepostos', 'vertices', 'arestas'].includes(k) && !Object.hasOwn(e, k))) return null;
+      for (const v of s.construcoes) {
+        if (!Object.hasOwn(base.vertices, v.id) || (v.dono !== null && !jogadores[v.dono]) ||
+            ![0, 1, 2, 3].includes(v.nivel) || (v.sentinela && !jogadores[v.sentinela.dono])) return null;
+        Object.assign(base.vertices[v.id], {dono: v.dono, nivel: v.nivel, sentinela: v.sentinela});
+      }
+      for (const a of s.ligacoes) {
+        if (!Object.hasOwn(base.arestas, a.id) || (a.dono === null ? a.peca !== null : !jogadores[a.dono] || !['rota', 'nave'].includes(a.peca))) return null;
+        Object.assign(base.arestas[a.id], {dono: a.dono, peca: a.peca});
+        if (a.turno != null) base.arestas[a.id].turno = a.turno;
+      }
+      for (const k of Object.keys(e)) if (Object.hasOwn(base, k) && !['rng', 'setores', 'mares', 'entrepostos', 'vertices', 'arestas'].includes(k)) base[k] = e[k];
+      base.rng = Tabuleiro.criarRng(s.rng);
+      return {jogo: base, ui};
+    } catch { return null; }
+  }
+  function exibirContinuar() {
+    const botao = $('#continuar');
+    if (botao) botao.hidden = !lerPartida();
+  }
+  function continuar() {
+    if (jogo) return false;
+    const salvo = lerPartida();
+    if (!salvo) return false;
+    const ui = salvo.ui;
+    jogo = salvo.jogo;
+    ({pecaInicial, modo, sentinelaEscolhida, naveEscolhida, aba, troca, oferta, descarte,
+      planos, velocidade, pausado, foco, marcos, fimDispensado} = ui);
+    reveladoPara = null; // a passagem entre pessoas precisa de nova confirmação após abrir
+    dadosMostrados = '';
+    diarioVisto = jogo.eventos;
+    turnoAnunciado = -1;
+    retrato = null;
+    novidades = new Map();
+    contadorNovidades = 0;
+    $('#narrador').replaceChildren();
+    $('#faixa').replaceChildren();
+    $('#inicio').classList.add('oculto');
+    $('#partida').classList.remove('oculto');
+    definirInicio(false);
+    atualizar();
+    return true;
+  }
+
   montarConfiguracao();
   $('#comecar').addEventListener('click', comecar);
   $('#tabuleiro').addEventListener('click', cliqueTabuleiro);
@@ -1814,5 +1431,15 @@
   for (const id of ['#status', '#painel', '#mao', '#fim', '#passar']) $(id).addEventListener('click', cliqueAcao);
 
   // Para experimentar pelo console do navegador (F12): VilasEVelas.jogo
-  window.VilasEVelas = { get jogo() { return jogo; }, atualizar: () => jogo && atualizar() };
+  window.VilasEVelas = {
+    get jogo() { return jogo; },
+    get modo() { return modo; },
+    get pecaInicial() { return pecaInicial; },
+    alvos: () => jogo ? alvosValidos() : {vertices: new Set(), arestas: new Set(), setores: new Set(), plano: false},
+    executarAlvo,
+    atualizar: () => jogo && atualizar(), voltarAoInicio, continuar, temPartida: () => !!lerPartida(),
+  };
+  $('#continuar')?.addEventListener('click', continuar);
+  exibirContinuar();
+  if (!menuSalvo()) continuar();
 })();

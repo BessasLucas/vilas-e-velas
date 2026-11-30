@@ -4,6 +4,8 @@ Jogo de tabuleiro em ilhas hexagonais, para navegador. Cada partida sorteia um a
 
 Feito só com HTML, CSS e JavaScript: não precisa instalar nem compilar nada.
 
+Na vista **Geral**, o contorno de cada hexágono acompanha as fronteiras onde se constroem estradas e barcos. Use **Território** para se aproximar. Os pontos embaixo dos números indicam quantas das 36 combinações de dois dados produzem naquele terreno. Os ícones de recursos do mapa também aparecem nas cartas e durante a coleta.
+
 ## Como jogar no seu computador
 
 No Windows, abra o PowerShell na pasta do projeto e rode:
@@ -19,12 +21,14 @@ Depois abra `http://localhost:8123` no navegador. Qualquer outro servidor de arq
 | Arquivo | O que tem |
 |---|---|
 | `index.html` | Página, regras resumidas e desenhos vetoriais |
-| `css/estilo.css` | Toda a aparência |
+| `css/estilo.css` | Estilos de base da interface |
 | `js/tabuleiro.js` | Gerador do mapa (ilhas, mar, portos) |
 | `js/regras.js` | Regras, custos, cartas, módulos Bando e Contratos |
 | `js/bot.js` | Jogadores automáticos |
 | `js/interface.js` | Tela: mapa, painéis, cliques, animações |
-| `img/cenario/` | Terrenos e o Ladrão, recortados da arte do jogo |
+| `expedicao/` | Renderização do tabuleiro, navegação, probabilidade, símbolos e colheita |
+| `assets/` | Paisagens, fronteiras, construções e formações da cavalaria |
+| `atlas.html` | Atlas de São Telmo, com os cenários para explorar |
 
 ## Como contribuir sem sobrepor o trabalho de ninguém
 

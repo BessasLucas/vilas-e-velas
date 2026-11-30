@@ -1,0 +1,25 @@
+// Pontos de contato das peças com o chão, em porcentagem de cada fotografia.
+// O ângulo acompanha o trecho da estrada sob a peça, no sentido horário.
+window.PontosFronteira = {
+  "barro-deserto": { building: [49, 68], route: [74, 75], angle: -69, army: [32, 75] },
+  "barro-feno": { building: [51, 68], route: [81, 82], angle: -38, army: [30, 78] },
+  "barro-madeira": { building: [49, 66], route: [78, 78], angle: -62, army: [30, 76] },
+  "barro-mar": { building: [25, 52], route: [33, 39], angle: -19, boat: [62, 66], army: [13, 53] },
+  "barro-ovelha": { building: [51, 67], route: [80, 81], angle: -48, army: [32, 76] },
+  "barro-pedra": { building: [49, 69], route: [89, 84], angle: -63, army: [30, 81] },
+  "deserto-feno": { building: [48, 67], route: [84, 77], angle: -45, army: [29, 76] },
+  "deserto-madeira": { building: [48, 66], route: [80, 77], angle: -54, army: [30, 74] },
+  "deserto-mar": { building: [31, 59], route: [13, 43], angle: -54, boat: [65, 63], army: [15, 55] },
+  "deserto-ovelha": { building: [47, 68], route: [80, 80], angle: -53, army: [29, 77] },
+  "deserto-pedra": { building: [51, 66], route: [78, 82], angle: -47, army: [34, 75] },
+  "feno-madeira": { building: [50, 64], route: [86, 80], angle: -64, army: [32, 75] },
+  "feno-mar": { building: [47, 68], route: [78, 82], angle: -46, boat: [92, 46], army: [30, 76] },
+  "feno-ovelha": { building: [49, 67], route: [85, 79], angle: -68, army: [31, 77] },
+  "feno-pedra": { building: [49, 67], route: [87, 75], angle: 75, army: [31, 77] },
+  "madeira-mar": { building: [32, 71], route: [23, 78], angle: -28, boat: [68, 67], army: [18, 61] },
+  "madeira-ovelha": { building: [53, 65], route: [83, 76], angle: -68, army: [35, 77] },
+  "madeira-pedra": { building: [48, 69], route: [85, 78], angle: -55, army: [30, 77] },
+  "mar-ovelha": { building: [32, 59], route: [18, 15], angle: 35, boat: [66, 63], army: [16, 52] },
+  "mar-pedra": { building: [34, 61], route: [28, 70], angle: -48, boat: [70, 64], army: [25, 48] },
+  "ovelha-pedra": { building: [51, 68], route: [86, 77], angle: -58, army: [34, 78] },
+};

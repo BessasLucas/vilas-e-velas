@@ -12,12 +12,6 @@
   --destaque: #7df9d0;
   --plano: #ffb84d;
   --perigo: #ff6b7a;
-  --concreto: #b9c1c9;
-  --minerio: #ee5b4b;
-  --cereal: #ece08f;
-  --flora: #7ddc7d;
-  --comida: #ff9a42;
-  --ouro: #ffcc24;
   --titulo: "Bahnschrift", "Segoe UI Variable Display", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
   --corpo: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
@@ -903,3 +897,23 @@ g.praia { fill: #ecd9a2; stroke: #f8eecb; stroke-width: 1.2; stroke-linejoin: ro
 .entreposto .ancora { fill: none; stroke: #fff; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
 .entreposto.com-contrato .pilula rect { stroke: var(--ouro); stroke-width: 1.8; }
 @media (prefers-reduced-motion: reduce) { .anomalia.novidade .ladrao { animation: none; } }
+/* Small resource marks stay legible over the paintings and in the compact hand. */
+.rv-icone {width:1.15em;height:1.15em;display:inline-block;vertical-align:-.2em;flex:none}
+#mao .carta-recurso {border-bottom:2px solid var(--r)}
+#mao .carta-recurso.zerado {opacity:1;filter:none}
+#mao .carta-recurso.zerado .arte {opacity:.24}
+#mao .carta-recurso.zerado b {color:#d3d6cb}
+#mao .carta-recurso .rv-sinal {
+  position:absolute;top:2px;right:2px;display:grid;place-items:center;
+  width:17px;height:17px;background:#15251ff0;border-radius:50%;
+}
+#mao .carta-recurso .rv-sinal .rv-icone {width:15px;height:15px}
+#mao .carta-recurso > span {background:linear-gradient(transparent,#101b16a8);font-weight:600}
+#dica-mapa .rv-icone {width:16px;height:16px}
+.rv-legenda ul {margin:9px 0 5px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:7px 14px;list-style:none}
+.rv-legenda li {display:flex;align-items:center;gap:5px;color:inherit}
+.rv-legenda .rv-icone {width:19px;height:19px}
+@media(max-width:740px) {
+  #mao .carta-recurso .rv-sinal {top:auto;right:50%;bottom:2px;transform:translateX(50%)}
+  #mao .carta-recurso > span {display:none}
+}

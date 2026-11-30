@@ -13,11 +13,11 @@ const Bot = (() => {
   // Quantas combinações de dados (em 36) dão esse número: 6 e 8 valem 5; 2 e 12 valem 1.
   const forca = numero => (numero ? 6 - Math.abs(7 - numero) : 0);
 
-  function melhor(lista, valor) {
+  function melhor(jogo, lista, valor) {
     let escolhido = null;
     let maior = -Infinity;
     for (const item of lista) {
-      const v = valor(item) + Math.random() * 0.01; // desempate aleatório
+      const v = valor(item) + jogo.rng() * 0.01; // desempate aleatório
       if (v > maior) { maior = v; escolhido = item; }
     }
     return escolhido;
@@ -186,7 +186,7 @@ const Bot = (() => {
   }
 
   // Onde pôr uma Sentinela: longe dos bons lugares de Casa (ela ocupa o ponto)
-  // e perto dos setores onde o bot produz (de lá ela expulsa o Ladrão).
+  // e perto dos setores onde o bot produz (de lá ela expulsa a cavalaria real).
   function valorPontoSentinela(jogo, v, jogador, sit) {
     let valor = R.verticeLivre(jogo, v) ? -valorVertice(jogo, v, sit, false) : 0;
     for (const sid of v.setores) {
@@ -201,23 +201,23 @@ const Bot = (() => {
     const id = jogador.id;
     const d = defesa(jogo, jogador);
 
-    // Uma Sentinela pronta expulsa o Ladrão que trava um setor do bot,
+    // Uma Sentinela pronta expulsa a cavalaria real que trava um setor do bot,
     // a não ser que o ataque esteja às portas e ela faça falta na defesa.
     const expulsoras = R.sentinelasParaExpulsar(jogo, id);
     if (expulsoras.length && anomaliaMeTrava(jogo, jogador) && !(d.exposto && d.restam <= 2)) {
-      return R.expulsarTempestade(jogo, melhor(expulsoras, v => -v.sentinela.nivel).id);
+      return R.expulsarTempestade(jogo, melhor(jogo, expulsoras, v => -v.sentinela.nivel).id);
     }
     if (!d.meta) return false;
     if (d.paradas.length && R.podePagar(jogador, R.custoDeAtivar(jogador))) {
-      return R.ativar(jogo, melhor(d.paradas, v => v.sentinela.nivel).id);
+      return R.ativar(jogo, melhor(jogo, d.paradas, v => v.sentinela.nivel).id);
     }
     if (d.potencial >= d.meta) return false;
     if (d.promoviveis.length && R.podePagar(jogador, R.CUSTOS.promover)) {
-      return R.promover(jogo, melhor(d.promoviveis, v => -v.sentinela.nivel).id);
+      return R.promover(jogo, melhor(jogo, d.promoviveis, v => -v.sentinela.nivel).id);
     }
     const locais = R.verticesParaSentinela(jogo, id);
     if (locais.length && R.podePagar(jogador, R.CUSTOS.sentinela)) {
-      return R.recrutar(jogo, melhor(locais, v => valorPontoSentinela(jogo, v, jogador, sit)).id);
+      return R.recrutar(jogo, melhor(jogo, locais, v => valorPontoSentinela(jogo, v, jogador, sit)).id);
     }
     return false;
   }
@@ -327,7 +327,7 @@ const Bot = (() => {
     for (const custo of listaObjetivos) {
       if (R.faltaPara(jogador, custo) - R.coringas(jogador) !== 1) continue;
       const quero = R.RECURSOS.find(r => jogador.recursos[r] < (custo[r] || 0));
-      const dou = melhor(R.RECURSOS.filter(r => r !== quero && jogador.recursos[r] - (custo[r] || 0) >= 1),
+      const dou = melhor(jogo, R.RECURSOS.filter(r => r !== quero && jogador.recursos[r] - (custo[r] || 0) >= 1),
         r => jogador.recursos[r] - (custo[r] || 0));
       const alguemTem = jogo.jogadores.some(p => p.id !== jogador.id && p.recursos[quero] > 0);
       if (quero && dou && alguemTem) return { oferta: { [dou]: 1 }, pedido: { [quero]: 1 } };
@@ -343,7 +343,7 @@ const Bot = (() => {
     if (pendente) return 'aguardando'; // falta um humano responder
     const aceitaram = jogo.jogadores.filter(j => p.respostas[j.id] === true);
     if (!aceitaram.length) return R.cancelarTroca(jogo);
-    return R.fecharTroca(jogo, melhor(aceitaram, j => -j.pontos).id);
+    return R.fecharTroca(jogo, melhor(jogo, aceitaram, j => -j.pontos).id);
   }
 
   function recursoMaisUtil(jogo, jogador) {
@@ -354,10 +354,10 @@ const Bot = (() => {
       const falta = R.faltaPara(jogador, custo);
       if (falta > 0 && falta < menorFalta) { menorFalta = falta; escolhido = faltando[0]; }
     }
-    return escolhido || melhor(R.RECURSOS, r => -jogador.recursos[r]);
+    return escolhido || melhor(jogo, R.RECURSOS, r => -jogador.recursos[r]);
   }
 
-  // Quanto vale travar um setor com o Ladrão (positivo = atrapalha os rivais).
+  // Quanto vale travar um setor com a cavalaria real (positivo = atrapalha os rivais).
   function valorBloqueio(jogo, setor, jogador) {
     if (setor.id === jogo.anomalia || setor.tipo === 'vazio') return -1;
     let valor = 0;
@@ -388,11 +388,11 @@ const Bot = (() => {
   }
 
   // Saiu 7 e o bot tem recursos demais: abre mão do que mais tem, e do Ouro só por último.
-  function escolherDescarte(jogador, quantos) {
+  function escolherDescarte(jogo, jogador, quantos) {
     const resto = Object.assign({}, jogador.recursos);
     const fora = {};
     for (let i = 0; i < quantos; i++) {
-      const r = melhor(R.TODOS.filter(x => resto[x] > 0), x => (x === 'ouro' ? -1 : resto[x]));
+      const r = melhor(jogo, R.TODOS.filter(x => resto[x] > 0), x => (x === 'ouro' ? -1 : resto[x]));
       resto[r]--;
       fora[r] = (fora[r] || 0) + 1;
     }
@@ -402,7 +402,7 @@ const Bot = (() => {
   // Todos os bots que devem descartar descartam agora (vale fora da vez deles).
   function descartar(jogo) {
     for (const j of jogo.jogadores) {
-      if (j.bot && jogo.descartes[j.id]) R.descartar(jogo, j.id, escolherDescarte(j, jogo.descartes[j.id]));
+      if (j.bot && jogo.descartes[j.id]) R.descartar(jogo, j.id, escolherDescarte(jogo, j, jogo.descartes[j.id]));
     }
   }
 
@@ -448,7 +448,7 @@ const Bot = (() => {
     if (!possivel(expedicao)) expedicao = null;
 
     // Ligação grátis da carta Rota Fantasma: usa antes que o turno acabe.
-    if (jogo.rotasGratis > 0 && ligacoes.length) return construir(expedicao || melhor(ligacoes, valorDe));
+    if (jogo.rotasGratis > 0 && ligacoes.length) return construir(expedicao || melhor(jogo, ligacoes, valorDe));
 
     const carta = escolherCarta(jogo, jogador);
     if (carta >= 0) return R.jogarCarta(jogo, carta);
@@ -456,7 +456,7 @@ const Bot = (() => {
     // Módulo Contratos: entrega o que puder, preferindo o contrato que vale ponto.
     const entregaveis = R.contratosEntregaveis(jogo, id);
     if (entregaveis.length) {
-      return R.entregarContrato(jogo, melhor(entregaveis, c => c.premio.pontos * 10 + c.premio.ouro).id);
+      return R.entregarContrato(jogo, melhor(jogo, entregaveis, c => c.premio.pontos * 10 + c.premio.ouro).id);
     }
 
     // Módulo Bando: com o ataque perto e um Cabeçote em risco, a defesa vem antes de tudo.
@@ -467,14 +467,14 @@ const Bot = (() => {
     }
     const fortificaveis = R.cidadelasParaFortificar(jogo, id);
     if (fortificaveis.length && R.podePagar(jogador, R.CUSTOS.bastiao)) {
-      return R.fortificar(jogo, melhor(fortificaveis, v => producao(jogo, v)).id);
+      return R.fortificar(jogo, melhor(jogo, fortificaveis, v => producao(jogo, v)).id);
     }
 
     if (evoluiveis.length && R.podePagar(jogador, R.CUSTOS.cidadela)) {
-      return R.evoluir(jogo, melhor(evoluiveis, v => producao(jogo, v)).id);
+      return R.evoluir(jogo, melhor(jogo, evoluiveis, v => producao(jogo, v)).id);
     }
     if (locaisPosto.length && R.podePagar(jogador, R.CUSTOS.posto)) {
-      return R.construirPosto(jogo, melhor(locaisPosto, v => valorVertice(jogo, v, sit, false)).id);
+      return R.construirPosto(jogo, melhor(jogo, locaisPosto, v => valorVertice(jogo, v, sit, false)).id);
     }
 
     // Avança a expedição: uma Casa numa ilha nova vale 2 pontos (a Casa e o de Pioneiro).
@@ -496,7 +496,7 @@ const Bot = (() => {
       && R.contarPecas(jogo, id).postos < R.LIMITES.postos;
     const sobrando = R.totalRecursos(jogador.recursos) >= 7;
     if (precisaExpandir || sobrando) {
-      const escolhida = melhor(ligacoes.filter(l => pagavel(l.peca)), valorDe);
+      const escolhida = melhor(jogo, ligacoes.filter(l => pagavel(l.peca)), valorDe);
       if (escolhida && (sobrando || valorDe(escolhida) > 0)) return construir(escolhida);
     }
 
@@ -519,7 +519,7 @@ const Bot = (() => {
   // Na preparação: Rota ou Barco saindo da Casa recém-fundada. Em caso de empate, prefere a Rota.
   function ligacaoInicial(jogo, jogador, sit) {
     const opcoes = PECAS.flatMap(peca => R.arestasIniciais(jogo, peca).map(aresta => ({ aresta, peca })));
-    return melhor(opcoes, l => valorLigacao(jogo, l.aresta, l.peca, jogador, sit, true) + (l.peca === 'rota' ? 0.5 : 0));
+    return melhor(jogo, opcoes, l => valorLigacao(jogo, l.aresta, l.peca, jogador, sit, true) + (l.peca === 'rota' ? 0.5 : 0));
   }
 
   function jogar(jogo) {
@@ -528,7 +528,7 @@ const Bot = (() => {
       case 'preparacao': {
         const sit = situacao(jogo, jogador);
         if (jogo.etapa === 'posto') {
-          const v = melhor(R.verticesIniciais(jogo), x => valorVertice(jogo, x, sit, true));
+          const v = melhor(jogo, R.verticesIniciais(jogo), x => valorVertice(jogo, x, sit, true));
           return R.colocarPostoInicial(jogo, v.id);
         }
         const l = ligacaoInicial(jogo, jogador, sit);
@@ -540,17 +540,17 @@ const Bot = (() => {
         descartar(jogo);
         return jogo.fase === 'descartar' ? 'aguardando' : true; // falta um humano descartar
       case 'anomalia':
-        return R.moverTempestade(jogo, melhor(jogo.setores.filter(s => s.id !== jogo.anomalia),
+        return R.moverTempestade(jogo, melhor(jogo, jogo.setores.filter(s => s.id !== jogo.anomalia),
           s => valorBloqueio(jogo, s, jogador)).id);
       case 'roubar': {
-        const vitima = melhor(jogo.alvosRoubo, vid => jogo.jogadores[vid].pontos * 10
+        const vitima = melhor(jogo, jogo.alvosRoubo, vid => jogo.jogadores[vid].pontos * 10
           + R.totalRecursos(jogo.jogadores[vid].recursos));
         return R.roubar(jogo, vitima);
       }
       case 'escolher':
         return R.escolherRecurso(jogo, recursoMaisUtil(jogo, jogador));
       case 'pulso':
-        return R.ativarSetor(jogo, melhor(jogo.setores, s => valorPulso(jogo, s, jogador)).id);
+        return R.ativarSetor(jogo, melhor(jogo, jogo.setores, s => valorPulso(jogo, s, jogador)).id);
       case 'troca':
         return conduzirTroca(jogo);
       case 'acoes':

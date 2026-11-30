@@ -1,0 +1,147 @@
+#tabuleiro {
+  background: #103944;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+#tabuleiro.mv-drag, #tabuleiro.mv-drag * { cursor:grabbing!important; }
+#tabuleiro [data-tipo], #tabuleiro [data-inspecao] { cursor:pointer; }
+#tabuleiro .mv-area, #tabuleiro .mv-hit { fill:transparent; stroke:none; pointer-events:all; }
+#tabuleiro .mv-hit-line { stroke:transparent; stroke-width:10; pointer-events:stroke; fill:none; }
+#tabuleiro .mv-icon { stroke:currentColor; stroke-width:1.25; stroke-linejoin:round; stroke-linecap:round; fill:none; }
+#tabuleiro .mv-label { color:#e5d9af; pointer-events:all; }
+#tabuleiro .mv-label rect { fill:#192821; fill-opacity:.72; stroke:#d7c99b; stroke-opacity:.46; stroke-width:.5; }
+#tabuleiro .mv-value { fill:#fff3ce; font:600 9px Georgia,serif; text-anchor:middle; }
+#tabuleiro .mv-yield rect { fill:#f2cb71; fill-opacity:1; stroke:#fff1c4; }
+#tabuleiro .mv-yield .mv-value {fill:#2b260e}
+#tabuleiro .mv-yield .mv-icon { color:#3b310f; }
+#tabuleiro .mv-label.mv-ready rect { stroke:#fff1ac; stroke-width:1.6; fill-opacity:.95; }
+#tabuleiro .mv-edge-line { stroke:#ffe09a; stroke-width:2.4; stroke-linecap:round; pointer-events:none; fill:none; stroke-dasharray:3 4; filter:drop-shadow(0 1px 1px #201b0e); }
+#tabuleiro .mv-dot { fill:#ffe2a0; stroke:#4b3823; stroke-width:1.35; pointer-events:none; }
+#tabuleiro.mv-planning .mv-dot { fill:#a3dbd7; }
+#tabuleiro.mv-planning .mv-edge-line { stroke:#a3dbd7; }
+#tabuleiro .mv-legal:hover .mv-dot, #tabuleiro .mv-legal:focus .mv-dot {fill:white; stroke-width:2.3}
+#tabuleiro .mv-legal:hover .mv-edge-line, #tabuleiro .mv-legal:focus .mv-edge-line {stroke:white;stroke-width:4.5}
+#tabuleiro .mv-area[data-tipo]:focus { stroke:none; fill:transparent; }
+#tabuleiro .mv-label:hover rect, #tabuleiro .mv-label:focus rect {stroke:#fff3bb;stroke-width:1.6}
+#tabuleiro .mv-harbor { color:#f2d08c; }
+#tabuleiro .mv-mooring { stroke:#dcc38b; opacity:.6; stroke-dasharray:2 2; fill:none;stroke-width:.65;pointer-events:none; }
+#tabuleiro .mv-port-label { fill:#29423f; stroke:#ccbc91; stroke-width:.8; }
+#tabuleiro .mv-harbor text { font:600 8px Georgia,serif;fill:#f2e6c7; }
+#tabuleiro .mv-owner { pointer-events:none; }
+#tabuleiro .mv-owner path:first-child { stroke:#473922; stroke-width:1.4; }
+#tabuleiro .mv-owner path:last-child { stroke:#302514; stroke-width:.65; }
+#tabuleiro .mv-rank, #tabuleiro .mv-gain { font:bold 10px Georgia,serif;fill:#ffe8a5;stroke:#243329;stroke-width:2.5; paint-order:stroke; text-anchor:middle; pointer-events:none; }
+#tabuleiro .mv-plan { color:#e5f2e9; }
+#tabuleiro .mv-plan path {stroke:#b2e1d7;stroke-dasharray:2 2}
+#tabuleiro .mv-plan rect {fill:#183a34;stroke:#b2e1d7;stroke-width:1}
+#tabuleiro .mv-plan text {fill:currentColor;font:8px sans-serif;text-anchor:middle}
+#tabuleiro .mv-sprite {pointer-events:visiblePainted}
+#tabuleiro [role="button"]:focus-visible {outline:1px solid #fff2ac;outline-offset:1px;}
+#tabuleiro .mv-selected {fill:#edd19744;stroke:#ffe2a0;stroke-width:1.75;stroke-dasharray:4 2;pointer-events:none}
+
+
+.mv-loading-terrain #tabuleiro .mv-world {visibility:hidden}
+.mv-loading {
+  position:absolute;inset:0;z-index:4;display:grid;align-content:center;justify-items:center;
+  gap:14px;color:#f7eedb;text-align:center;
+  background:linear-gradient(180deg,#0c201b69,#152b20b8),url("../assets/vale.jpg") center / cover;
+}
+.mv-loading[hidden],.mv-loading button[hidden] {display:none}
+.mv-loading p {margin:0;padding:6px 12px;text-shadow:0 2px 8px #0d1d15;font:normal clamp(20px,3vw,32px) Georgia,serif}
+.mv-loading::before {content:"";width:26px;height:26px;border-radius:50%;border:1px solid #dec79366;border-top-color:#ffe6aa;animation:mv-trace 1s linear infinite;}
+.mv-loading.mv-error::before {display:none}
+.mv-loading button {padding:9px 13px;border:1px solid #e3d1a2;border-radius:2px;background:#1e342e;color:#f5e8cd;font:600 13px sans-serif}
+@keyframes mv-trace {to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce) {.mv-loading::before{animation:none}}
+
+@media (max-width:680px) {
+  #tabuleiro .mv-value {font-size:11px}
+  #tabuleiro .mv-vertex.mv-legal .mv-hit {r:15px}
+
+}
+
+/* Keep the marks usable at distance and quiet when the camera is close. */
+#tabuleiro .mv-tag {transform:scale(var(--mv-caption,1));transform-origin:0 0}
+#tabuleiro .mv-label .mv-value {font-size:10.5px}
+#tabuleiro .mv-pin {transform:scale(var(--mv-point,1));transform-origin:0 0;pointer-events:none}
+#tabuleiro .mv-pin-rim {fill:#2c3026;fill-opacity:.8;stroke:#30291d;stroke-width:1.5}
+#tabuleiro .mv-pin-light {fill:transparent;stroke:#f0deba;stroke-width:.95}
+#tabuleiro .mv-legal:hover .mv-pin-light,#tabuleiro .mv-legal:focus-visible .mv-pin-light {stroke:#fff9db;stroke-width:2}
+#tabuleiro .mv-owner {transform:scale(var(--mv-flag,.72));transform-origin:0 0}
+#tabuleiro .mv-cart-track {pointer-events:visiblePainted;isolation:isolate}
+#tabuleiro .mv-landmarks {pointer-events:none}
+#tabuleiro.mv-drag, #tabuleiro.mv-drag .mv-world * {cursor:grabbing}
+
+
+#tabuleiro .mv-estate {transform:scale(var(--mv-estate-scale,1));transform-origin:0 0}
+#tabuleiro .mv-footing {display:none;fill:var(--mv-house-color);stroke:#182127;stroke-width:.85;vector-effect:non-scaling-stroke;pointer-events:none}
+#tabuleiro.mv-wide .mv-footing {display:inline}
+#tabuleiro.mv-wide .mv-estate .mv-sprite {filter:drop-shadow(0 .7px 1px #111f1e)}
+#tabuleiro.mv-wide .mv-owner {opacity:.72}
+#tabuleiro .mv-verge,#tabuleiro .mv-verge-outline {fill:none;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke;pointer-events:none}
+/* On the ground the faction pigment is in the gravel and curb joints. The
+   chart adds a continuous contrasting stroke once those stones are subpixel. */
+#tabuleiro .mv-earth-pigment {fill:var(--mv-road-color);mix-blend-mode:color;opacity:.28;pointer-events:none}
+#tabuleiro .mv-curbstones {pointer-events:none}
+#tabuleiro .mv-curb-face {fill:var(--mv-road-color);opacity:.76}
+#tabuleiro .mv-curb-grain {mix-blend-mode:multiply;opacity:.64}
+#tabuleiro .mv-curb-joints {fill:none;stroke:#544632;stroke-opacity:.68;stroke-width:.24}
+#tabuleiro .mv-verge-outline,#tabuleiro .mv-verge {display:none}
+#tabuleiro.mv-wide .mv-verge-outline {display:inline;stroke:#191e19;stroke-width:4.8px;opacity:.86}
+#tabuleiro.mv-wide .mv-verge {display:inline;stroke:var(--mv-road-color);stroke-width:3px}
+
+/* Only the king's present sector has an outline and a woven ground mark. */
+#tabuleiro .mv-occupation, #tabuleiro .mv-occupation * {pointer-events:none}
+#tabuleiro .mv-royal-ground {fill:#342236;fill-opacity:.30}
+#tabuleiro .mv-royal-weave {fill:url(#mv-royal-weave);opacity:.26}
+#tabuleiro .mv-royal-edge,#tabuleiro .mv-royal-stitch {fill:none;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#tabuleiro .mv-royal-edge {stroke:#28212c;stroke-width:3.6px}
+#tabuleiro .mv-royal-stitch {stroke:#e9d9aa;stroke-width:1.45px;stroke-dasharray:6 3}
+#tabuleiro .mv-numbers {pointer-events:none}
+#tabuleiro .mv-numbers .mv-label, #tabuleiro .mv-numbers .mv-label * {pointer-events:none}
+#tabuleiro .mv-numbers .mv-operable,#tabuleiro .mv-numbers .mv-operable .mv-number-plate,#tabuleiro .mv-numbers .mv-operable .mv-value {pointer-events:all;cursor:pointer}
+#tabuleiro .mv-medal {transform:scale(var(--mv-medal-scale,1));transform-origin:0 0}
+#tabuleiro .mv-label .mv-number-plate {fill:#19241e;fill-opacity:.95;stroke:#e4d4a7;stroke-opacity:.85;stroke-width:.9}
+#tabuleiro .mv-label .mv-value {font:700 23px/1 "Avenir Next",system-ui,sans-serif;font-variant-numeric:tabular-nums;fill:#fff9e9;letter-spacing:-.8px}
+#tabuleiro .mv-label .mv-number-icon {color:#cfbd93}
+#tabuleiro .mv-label .mv-choice {fill:none;stroke:#fff4b8;stroke-width:2.7;stroke-opacity:1;display:none}
+#tabuleiro .mv-label.mv-cifra-escolhida .mv-choice {display:inline;filter:drop-shadow(0 0 1.4px #302618)}
+#tabuleiro .mv-label.mv-frequent .mv-value {fill:#ffdd8a}
+#tabuleiro .mv-label[data-chances="1"] .mv-value {font-weight:600}
+#tabuleiro .mv-label[data-chances="4"] .mv-value {font-weight:750}
+#tabuleiro .mv-label[data-chances="5"] .mv-value {font-weight:800}
+#tabuleiro .mv-probability {fill:#e5d9bd}
+#tabuleiro .mv-frequent .mv-probability {fill:#ffcf68}
+#tabuleiro .mv-yield .mv-probability {fill:#48351c}
+#tabuleiro .mv-symbol-well {fill:#17251f}
+#tabuleiro .mv-own-number {stroke-width:2.4;stroke-linecap:round}
+#tabuleiro .mv-label.mv-ready .mv-number-plate {stroke-width:1.8;stroke:#fff0b3}
+#tabuleiro .mv-label.mv-yield .mv-number-plate {fill:#edce87;stroke:#fff3c6;fill-opacity:1}
+#tabuleiro .mv-yield .mv-value,#tabuleiro .mv-yield.mv-frequent .mv-value {fill:#292513}
+#tabuleiro .mv-yield .mv-number-icon {color:#443e22}
+#tabuleiro .mv-label.mv-blocked .mv-number-plate {fill:#302434;stroke:#f6e1b1;stroke-width:1.6;stroke-dasharray:3 1.6}
+#tabuleiro .mv-label.mv-blocked .mv-value {fill:#fff2cd}
+#tabuleiro .mv-number-crown {fill:#ead39a;stroke:#372431;stroke-width:1.35;stroke-linejoin:round;paint-order:stroke}
+#tabuleiro.mv-wide .mv-royal-ground {fill:#622047;fill-opacity:.46}
+#tabuleiro.mv-wide .mv-royal-edge {stroke:#43203c;stroke-width:4.6px}
+#tabuleiro.mv-wide .mv-royal-stitch {stroke:#ffda83;stroke-width:2px;stroke-dasharray:7 2}
+#tabuleiro.mv-wide .mv-label.mv-blocked .mv-number-plate {fill:#672746;fill-opacity:1;stroke:#ffdc85;stroke-width:2;stroke-dasharray:none}
+#tabuleiro.mv-wide .mv-label.mv-blocked .mv-number-crown {fill:#ffdc85}
+#tabuleiro.mv-compact-numbers .mv-label .mv-value {font-size:16px;letter-spacing:-.55px}
+#tabuleiro.mv-micro-numbers .mv-label .mv-value {font-size:14.5px}
+#tabuleiro .mv-sector-target:focus-visible .mv-area {stroke:#fff0bc;stroke-width:2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
+#vivelas-malha {pointer-events:none}
+#vivelas-malha .mv-offboard {fill:#132d31}
+#vivelas-malha :is(.mv-grid-bed,.mv-grid-line,.mv-frame-shadow,.mv-frame-gilt) {fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.mv-grid-land .mv-grid-bed {stroke:#292c20;stroke-opacity:.76;stroke-width:3.3px}
+.mv-grid-land .mv-grid-line {stroke:#eed8a1;stroke-opacity:.87;stroke-width:1.25px}
+.mv-grid-coast .mv-grid-bed {stroke:#273c34;stroke-opacity:.83;stroke-width:3px}
+.mv-grid-coast .mv-grid-line {stroke:#e9d9ac;stroke-opacity:.89;stroke-width:1.35px}
+.mv-grid-sea .mv-grid-bed {stroke:#163b42;stroke-opacity:.64;stroke-width:1.8px}
+.mv-grid-sea .mv-grid-line {stroke:#99c4be;stroke-opacity:.56;stroke-width:1px}
+.mv-frame-shadow {stroke:#132522;stroke-width:5.5px}
+.mv-frame-gilt {stroke:#c6a870;stroke-width:2px}
+.mv-loading-terrain #vivelas-malha {visibility:hidden}
+#miniatura .mini-tabuleiro {fill:none;stroke:#e0c798;stroke-width:.8px;vector-effect:non-scaling-stroke;pointer-events:none}
