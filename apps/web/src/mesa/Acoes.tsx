@@ -1,21 +1,30 @@
+import { useState } from 'react';
+import { resolverRegras } from '@vivelas/conteudo';
 import type { AcaoLegal, Json } from '@vivelas/motor';
-import type { VisaoDinamica } from '@vivelas/protocolo';
+import type { SalaPublica, VisaoDinamica } from '@vivelas/protocolo';
 import { nomeAcao, nomeElemento, nomeRecurso, descreverRecursos } from '../textos';
 import {
   mesaTextos as t,
   confirmarAcao,
   nomesCartas,
+  nomesPecas,
   nomesTecnologias,
   progressoDescarte,
   rotuloLugar,
   descreverLugar,
-  rotuloParametro,
   tituloAcao,
 } from '../textos/mesa';
 import { lista, numero, objeto, parametroMapa } from './dados';
-import { IconeRecurso } from './Icones';
+import { Brasao, IconeRecurso } from './Icones';
 import { formularioValido } from './escolhas';
 export { formularioValido } from './escolhas';
+import {
+  acoesTextos as a,
+  conviteEscolha,
+  motivoIndisponivel,
+  rotuloEscolha,
+} from '../textos/acoes';
+import './acoes.css';
 
 export function Custo({ custo }: { custo: Record<string, number> | undefined }) {
   return (
@@ -35,40 +44,276 @@ export function Custo({ custo }: { custo: Record<string, number> | undefined }) 
     </span>
   );
 }
-export function ListaAcoes({
-  acoes,
+interface EntradaAcao {
+  chave: string;
+  nome: string;
+  acao?: AcaoLegal;
+  detalhe?: string;
+  motivo?: string | null;
+  abrir?: () => void;
+}
+
+function BotaoAcao({
+  entrada,
   aoEscolher,
 }: {
-  acoes: AcaoLegal[];
+  entrada: EntradaAcao;
   aoEscolher: (acao: AcaoLegal) => void;
 }) {
   return (
-    <div className="lista-acoes">
-      {acoes.map((acao, i) => {
-        const nome = tituloAcao(acao, nomeAcao(acao.tipo));
-        return (
-          <button
-            key={`${acao.tipo}-${i}`}
-            className="acao"
-            data-acao={acao.tipo}
-            data-detalhe={JSON.stringify(acao.alvos ?? {})}
-            onClick={() => aoEscolher(acao)}
-            disabled={acao.pagavel === false || !!acao.motivo}
-          >
-            <span>
-              <strong>{nome}</strong>
-              {acao.alvos?.dar && <small>{nomeRecurso(String(acao.alvos.dar[0]))}</small>}
-              {acao.alvos?.tecnologia && (
-                <small>{nomeElemento(String(acao.alvos.tecnologia[0]))}</small>
+    <button
+      className="acao"
+      data-acao={entrada.acao?.tipo}
+      data-detalhe={entrada.acao ? JSON.stringify(entrada.acao.alvos ?? {}) : undefined}
+      disabled={!!entrada.motivo || (!entrada.acao && !entrada.abrir)}
+      onClick={() => (entrada.abrir ? entrada.abrir() : entrada.acao && aoEscolher(entrada.acao))}
+    >
+      <span>
+        <strong>{entrada.nome}</strong>
+        {entrada.detalhe && <small>{entrada.detalhe}</small>}
+        {entrada.motivo && <small>{entrada.motivo}</small>}
+      </span>
+      {entrada.acao?.custo && <Custo custo={entrada.acao.custo} />}
+      <span aria-hidden="true">›</span>
+    </button>
+  );
+}
+
+/** O catálogo é apenas apresentação; só as entradas recebidas podem criar uma escolha. */
+export function ListaAcoes({
+  acoes: recebidas,
+  aoEscolher,
+  visao,
+  assento,
+  completa = true,
+}: {
+  acoes: AcaoLegal[];
+  aoEscolher: (acao: AcaoLegal, parametros?: Record<string, Json>) => void;
+  visao?: VisaoDinamica;
+  assento?: number | null;
+  completa?: boolean;
+}) {
+  const acoes = recebidas.filter(
+    (acao) => !['padrao', 'rolar', 'encerrarTurno'].includes(acao.tipo),
+  );
+  const [sublista, setSublista] = useState<'banco' | 'contratos' | null>(null);
+  const mao = objeto(visao?.jogadores.find((j) => j.id === assento)?.recursos);
+  const bancos = acoes.filter((acao) => acao.tipo === 'trocarBanco');
+  const entrada = (acao: AcaoLegal, i: number): EntradaAcao => ({
+    chave: `${acao.tipo}-${i}`,
+    nome: tituloAcao(acao, nomeAcao(acao.tipo)),
+    acao,
+    motivo: motivoIndisponivel(acao, mao),
+    ...(acao.alvos?.tecnologia ? { detalhe: nomeElemento(String(acao.alvos.tecnologia[0])) } : {}),
+    ...(acao.alvos?.contrato ? { detalhe: a.contrato(acao.alvos.contrato[0]!) } : {}),
+  });
+  const voltar = () => setSublista(null);
+  if (sublista === 'banco')
+    return (
+      <SeletorBanco
+        acoes={bancos}
+        mao={mao}
+        recebidos={visao ? resolverRegras(visao.regras).definicoes.base.recebidosBanco : null}
+        aoEscolher={aoEscolher}
+        voltar={voltar}
+      />
+    );
+  if (sublista === 'contratos')
+    return (
+      <div className="contratos-acoes">
+        <button onClick={voltar}>{a.voltar}</button>
+        <h3>{a.contratos}</h3>
+        {lista(objeto(visao?.modulos.contratos).abertos).map((valor) => {
+          const contrato = objeto(valor);
+          const acao = acoes.find(
+            (acao) =>
+              acao.tipo === 'entregarContrato' && acao.alvos?.contrato?.includes(contrato.id!),
+          );
+          return (
+            <article className="contrato" key={String(contrato.id)}>
+              <strong>{a.contrato(contrato.id!)}</strong>
+              <p>
+                {t.entreposto} {String(contrato.entreposto)}
+              </p>
+              <RecursosDaOferta recursos={contrato.pedido} />
+              {acao ? (
+                <BotaoAcao entrada={entrada(acao, 0)} aoEscolher={aoEscolher} />
+              ) : (
+                <p>{a.semContrato}</p>
               )}
-              {acao.pagavel === false && <small>{t.faltaRecursos}</small>}
-            </span>
-            <Custo custo={acao.custo} />
-            <span aria-hidden="true">›</span>
-          </button>
-        );
-      })}
+            </article>
+          );
+        })}
+      </div>
+    );
+  if (!completa)
+    return (
+      <div className="lista-acoes">
+        {acoes.map((acao, i) => (
+          <BotaoAcao key={i} entrada={entrada(acao, i)} aoEscolher={aoEscolher} />
+        ))}
+      </div>
+    );
+
+  const construir = ['construirLigacao', 'construirCasa', 'evoluir', 'fortificar', 'moverBarco'];
+  const defesa = ['recrutar', 'ativar', 'promover', 'moverSentinela', 'expulsarCavalaria'];
+  const comercio = ['trocarBanco', 'proporTroca', 'entregarContrato'];
+  const cartas = ['comprarCarta', 'jogarCarta'];
+  const pesquisa = ['pesquisar', 'pesquisarTecnologia'];
+  const agrupadas = new Set([...construir, ...defesa, ...comercio, ...cartas, ...pesquisa]);
+  const porTipos = (tipos: string[]) =>
+    acoes.filter((acao) => tipos.includes(acao.tipo)).map(entrada);
+  const construcao = porTipos(construir);
+  const catalogo = [
+    { chave: 'rota', nome: nomesPecas.rota!, tipo: 'construirLigacao', peca: 'rota' },
+    { chave: 'barco', nome: nomesPecas.barco!, tipo: 'construirLigacao', peca: 'barco' },
+    { chave: 'casa', nome: nomesPecas.casa!, tipo: 'construirCasa' },
+    { chave: 'cabecote', nome: nomesPecas.cabecote!, tipo: 'evoluir' },
+    ...(visao?.modulos.bando
+      ? [{ chave: 'bastiao', nome: nomesPecas.bastiao!, tipo: 'fortificar' }]
+      : []),
+  ];
+  for (const item of catalogo) {
+    if (
+      !acoes.some(
+        (acao) => acao.tipo === item.tipo && (!item.peca || acao.alvos?.peca?.includes(item.peca)),
+      )
+    )
+      construcao.push({ chave: item.chave, nome: item.nome, motivo: a.semOpcao });
+  }
+  const grupoCartas = porTipos(cartas);
+  if (!acoes.some((acao) => acao.tipo === 'jogarCarta'))
+    grupoCartas.push({ chave: 'jogarCarta', nome: nomeAcao('jogarCarta'), motivo: a.semCarta });
+  if (!acoes.some((acao) => acao.tipo === 'comprarCarta'))
+    grupoCartas.push({ chave: 'comprarCarta', nome: nomeAcao('comprarCarta'), motivo: a.semOpcao });
+  const grupoPesquisa = porTipos(pesquisa);
+  if (!grupoPesquisa.length)
+    grupoPesquisa.push({ chave: 'pesquisar', nome: nomeAcao('pesquisar'), motivo: a.semPesquisa });
+  const grupos = [
+    { nome: a.construir, entradas: construcao },
+    ...(visao?.modulos.bando ? [{ nome: a.defesa, entradas: porTipos(defesa) }] : []),
+    {
+      nome: a.comercio,
+      entradas: [
+        {
+          chave: 'banco',
+          nome: a.banco,
+          abrir: () => setSublista('banco'),
+          motivo: bancos.length ? null : a.semOpcao,
+        },
+        ...porTipos(['proporTroca']),
+        ...(visao?.modulos.contratos
+          ? [{ chave: 'contratos', nome: a.contratos, abrir: () => setSublista('contratos') }]
+          : []),
+      ],
+    },
+    { nome: a.cartas, entradas: grupoCartas },
+    { nome: a.pesquisa, entradas: grupoPesquisa },
+    { nome: a.decisao, entradas: acoes.filter((acao) => !agrupadas.has(acao.tipo)).map(entrada) },
+  ];
+  return (
+    <div className="grupos-acoes">
+      {grupos
+        .filter((grupo) => grupo.entradas.length || grupo.nome === a.defesa)
+        .map((grupo) => (
+          <section className="grupo-acoes" key={grupo.nome} aria-label={grupo.nome}>
+            <h3>{grupo.nome}</h3>
+            <div className="lista-acoes">
+              {grupo.entradas
+                .sort((x, y) => Number(!!x.motivo) - Number(!!y.motivo))
+                .map((item) => (
+                  <BotaoAcao key={item.chave} entrada={item} aoEscolher={aoEscolher} />
+                ))}
+              {!grupo.entradas.length && <p>{a.semOpcao}</p>}
+            </div>
+          </section>
+        ))}
     </div>
+  );
+}
+
+function SeletorBanco({
+  acoes,
+  mao,
+  recebidos,
+  aoEscolher,
+  voltar,
+}: {
+  acoes: AcaoLegal[];
+  mao: Record<string, Json>;
+  recebidos: number | null;
+  aoEscolher: (acao: AcaoLegal, parametros?: Record<string, Json>) => void;
+  voltar: () => void;
+}) {
+  const [dar, setDar] = useState<string | null>(null);
+  const acao = acoes.find((opcao) => opcao.alvos?.dar?.includes(dar));
+  return (
+    <div className="seletor-banco">
+      <button onClick={voltar}>{a.voltar}</button>
+      <h3>{a.banco}</h3>
+      <fieldset>
+        <legend>{a.escolherEntrega}</legend>
+        <div className="recursos-banco">
+          {acoes.map((opcao) => {
+            const recurso = String(opcao.alvos?.dar?.[0]);
+            const motivo = motivoIndisponivel(opcao, mao);
+            return (
+              <button
+                key={recurso}
+                type="button"
+                disabled={!!motivo}
+                aria-pressed={dar === recurso}
+                onClick={() => {
+                  setDar(recurso);
+                }}
+              >
+                <IconeRecurso recurso={recurso} />
+                <strong>{nomeRecurso(recurso)}</strong>
+                <small>
+                  {a.taxa(
+                    numero(opcao.limites?.taxa ?? Object.values(opcao.custo ?? {})[0]),
+                    recebidos,
+                  )}
+                </small>
+                {motivo && <small>{motivo}</small>}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+      {acao && (
+        <fieldset>
+          <legend>{a.escolherRecebimento}</legend>
+          <div className="recursos-banco">
+            {acao.alvos?.receber?.map((recurso) => (
+              <button
+                key={String(recurso)}
+                type="button"
+                onClick={() => aoEscolher(acao, { dar: dar!, receber: recurso })}
+              >
+                <IconeRecurso recurso={String(recurso)} />
+                {nomeRecurso(String(recurso))}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+    </div>
+  );
+}
+
+function RecursosDaOferta({ recursos }: { recursos: Json | undefined }) {
+  return (
+    <strong className="recursos-da-oferta">
+      {Object.entries(objeto(recursos))
+        .filter(([, n]) => numero(n) > 0)
+        .map(([recurso, quantidade]) => (
+          <span key={recurso}>
+            <IconeRecurso recurso={recurso} />
+            {numero(quantidade)} {nomeRecurso(recurso)}
+          </span>
+        ))}
+    </strong>
   );
 }
 
@@ -126,6 +371,9 @@ interface Props {
   alterar: (params: Record<string, Json>) => void;
   enviar: () => void;
   mostrarLugares: boolean;
+  assentos?: SalaPublica['assentos'];
+  responderTroca?: (aceita: boolean) => void;
+  bloqueado?: boolean;
 }
 export function FormularioAcao({
   geografia,
@@ -137,10 +385,15 @@ export function FormularioAcao({
   alterar,
   enviar,
   mostrarLugares,
+  assentos,
+  responderTroca,
+  bloqueado = false,
 }: Props) {
   const eu = visao.jogadores.find((j) => j.id === assento),
     mapa = parametroMapa(acao),
     proposta = objeto(objeto(visao.modulos.comercio).proposta);
+  const proponente = assentos?.find((p) => p.assento === proposta.de);
+  const podeAceitar = acao.alvos?.aceita?.includes(true) ?? false;
   function rotulo(k: string, v: Json) {
     if (k === 'vitima' || k === 'parceiro') return nomes[Number(v)] ?? t.jogador;
     if (k === 'carta') {
@@ -198,37 +451,97 @@ export function FormularioAcao({
         </>
       )}
       {acao.tipo === 'responderTroca' && (
-        <div className="oferta-troca">
-          <p className="sobrelinha">{nomes[Number(proposta.de)]}</p>
-          <div>
-            <small>{t.oferta}</small>
-            <strong>{descreverRecursos(proposta.oferta)}</strong>
+        <>
+          <div className="oferta-troca">
+            <div className="oferta-proponente">
+              <Brasao
+                indice={numero(proposta.de)}
+                cor={proponente?.cor ?? '#e8d4a8'}
+                {...(proponente?.brasao ? { nome: proponente.brasao } : {})}
+              />
+              <p className="sobrelinha">{a.propostaDe(nomes[numero(proposta.de)] ?? t.jogador)}</p>
+            </div>
+            <div>
+              <small>{t.oferta}</small>
+              <RecursosDaOferta recursos={proposta.oferta} />
+            </div>
+            <div>
+              <small>{t.pedido}</small>
+              <RecursosDaOferta recursos={proposta.pedido} />
+            </div>
+            <p>
+              {t.recursos}: {descreverRecursos(eu?.recursos)}
+            </p>
           </div>
-          <div>
-            <small>{t.pedido}</small>
-            <strong>{descreverRecursos(proposta.pedido)}</strong>
+          <div className="respostas-troca">
+            <button
+              type="button"
+              data-parametro="aceita"
+              data-valor="false"
+              disabled={bloqueado}
+              onClick={() => responderTroca?.(false)}
+            >
+              {a.recusar}
+            </button>
+            <button
+              type="button"
+              className="primario"
+              data-parametro="aceita"
+              data-valor="true"
+              disabled={bloqueado || !podeAceitar}
+              aria-describedby={!podeAceitar ? 'motivo-aceitar-troca' : undefined}
+              onClick={() => responderTroca?.(true)}
+            >
+              {a.aceitar}
+            </button>
           </div>
-          <p>
-            {t.recursos}: {descreverRecursos(eu?.recursos)}
-          </p>
-          {!acao.alvos?.aceita?.includes(true) && <p>{t.trocaSemRecursos}</p>}
+          {!podeAceitar && (
+            <p className="motivo-troca" id="motivo-aceitar-troca">
+              {a.semRecursosTroca}
+            </p>
+          )}
+        </>
+      )}
+      {acao.tipo === 'trocarBanco' && (
+        <div className="resumo-banco">
+          <span>
+            {a.entrego} <Custo custo={acao.custo} />
+          </span>
+          <span aria-hidden="true">→</span>
+          <span>
+            {a.recebo} {resolverRegras(visao.regras).definicoes.base.recebidosBanco}{' '}
+            {params.receber ? (
+              <>
+                <IconeRecurso recurso={String(params.receber)} />
+                {nomeRecurso(String(params.receber))}
+              </>
+            ) : (
+              a.escolherRecebimento
+            )}
+          </span>
         </div>
       )}
       {Object.entries(acao.alvos ?? {})
-        .filter(([k, valores]) => (k !== mapa || mostrarLugares) && valores.length > 0)
+        .filter(
+          ([k, valores]) =>
+            k !== 'aceita' &&
+            (k !== mapa || mostrarLugares) &&
+            valores.length > 0 &&
+            !(valores.length === 1 && ['peca', 'origem', 'dar'].includes(k)),
+        )
         .map(([k, valores]) => (
           <fieldset key={k} className="opcoes-parametro">
-            <legend>{rotuloParametro(k)}</legend>
+            <legend>{rotuloEscolha(k, acao.tipo)}</legend>
             {valores.length > 8 ? (
               <select
-                aria-label={rotuloParametro(k)}
+                aria-label={rotuloEscolha(k, acao.tipo)}
                 value={params[k] === undefined ? '' : JSON.stringify(params[k])}
                 onChange={(e) => {
                   if (e.target.value)
                     alterar({ ...params, [k]: JSON.parse(e.target.value) as Json });
                 }}
               >
-                <option value="">{t.selecionar}</option>
+                <option value="">{conviteEscolha(k, acao.tipo)}</option>
                 {valores.map((v, i) => (
                   <option key={i} value={JSON.stringify(v)}>
                     {rotulo(k, v)}
@@ -257,7 +570,7 @@ export function FormularioAcao({
             )}
           </fieldset>
         ))}
-      {acao.custo && (
+      {acao.custo && acao.tipo !== 'trocarBanco' && (
         <div className="custo-confirmacao">
           <span>{t.custo}</span>
           <Custo custo={acao.custo} />

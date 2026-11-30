@@ -12,6 +12,8 @@ import {
   tempoRestante,
   tituloAcao,
   vezDe,
+  esperandoJogador,
+  instrucaoPendente,
 } from '../textos/mesa';
 import { Mapa } from './Mapa';
 import type { InformacaoMapa, LugarMapa } from './Mapa';
@@ -28,6 +30,9 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
     v = estado.visao,
     g = estado.geografia;
   const [opcoesLugar, setOpcoesLugar] = useState<LugarMapa | null>(null);
+  const [folhaAmpliada, setFolhaAmpliada] = useState(false);
+  const inicioArraste = useRef<number | null>(null);
+  const arrastouFolha = useRef(false);
   const [painel, setPainel] = useState<Painel>(''),
     [info, setInfo] = useState<InformacaoMapa | null>(null),
     [agora, setAgora] = useState(Date.now());
@@ -121,6 +126,7 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
   }, [v?.fase, estado.n, estado.acoes, estado.enviando, escolha, armazem]);
   useEffect(() => {
     if (aberta && !selecionando) titulo.current?.focus();
+    if (!aberta) setFolhaAmpliada(false);
   }, [aberta, obrigatoria?.tipo]);
   useEffect(() => {
     function tecla(e: KeyboardEvent) {
@@ -141,9 +147,16 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
         <button onClick={aoSair}>{t.sair}</button>
       </main>
     );
-  const prazo = estado.prazos.find((p) => p.jogador === estado.assento) ?? estado.prazos[0];
+  const prazo =
+    estado.prazos.find((p) => p.jogador === estado.assento) ??
+    estado.prazos.find((p) => p.jogador === v.atual) ??
+    estado.prazos[0];
   const esperaId = prazo?.jogador ?? v.atual;
-  const minhaVez = estado.acoes.length > 0;
+  const minhaVez =
+    !!obrigatoria || estado.acoes.some((a) => a.tipo !== 'responderTroca' && a.tipo !== 'padrao');
+  const jogadorDaVez = estado.sala?.assentos.find(
+    (a) => a.assento === (minhaVez ? estado.assento : esperaId),
+  );
   const rolar = estado.acoes.find((a) => a.tipo === 'rolar'),
     encerrar = estado.acoes.find((a) => a.tipo === 'encerrarTurno');
   const ultimo = animacao ?? estado.eventos.at(-1);
@@ -155,8 +168,9 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
   function alterar(parametros: Record<string, Json>) {
     if (acao) armazem.escolher({ tipo: acao.tipo, acao, parametros });
   }
-  function escolher(a: AcaoLegal) {
+  function escolher(a: AcaoLegal, parametros?: Record<string, Json>) {
     const iniciada = iniciarEscolha(a, { aguardarLugar: true });
+    if (parametros) iniciada.parametros = { ...iniciada.parametros, ...parametros };
     armazem.escolher(opcoesLugar ? selecionarLugar(iniciada, opcoesLugar) : iniciada);
     setOpcoesLugar(null);
     setPainel('');
@@ -172,6 +186,14 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
     if (!comando || bloqueado) return;
     if (!armazem.enviar(comando)) return;
     setPainel('');
+  }
+  function responderTroca(aceita: boolean) {
+    if (!acao || acao.tipo !== 'responderTroca' || bloqueado) return;
+    const comando = comandoDaEscolha(
+      { tipo: acao.tipo, acao, parametros: { aceita } },
+      estado.assento,
+    );
+    if (comando) armazem.enviar(comando);
   }
   function selecionar(lugar: LugarMapa) {
     if (!acao && (lugar.opcoes?.length ?? 0) > 1) {
@@ -191,13 +213,11 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
     if (!obrigatoria) armazem.escolher(null);
   }
   const principal = acao
-    ? acao.tipo === 'descartar'
-      ? t.confirmarDescarte
-      : completa
-        ? confirmarAcao(tituloAcao(acao, nomeAcao(acao.tipo)))
-        : selecionando
-          ? t.escolher
-          : t.confirmar
+    ? completa
+      ? acao.tipo === 'descartar'
+        ? t.confirmarDescarte
+        : confirmarAcao(tituloAcao(acao, nomeAcao(acao.tipo)))
+      : instrucaoPendente(acao, params)
     : rolar
       ? t.rolar
       : encerrar
@@ -222,7 +242,8 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
       : minhaVez
         ? t.instrucaoAcoes
         : vezDe(nomes[esperaId] ?? t.jogador, fase);
-  const cor = estado.sala?.assentos.find((a) => a.assento === estado.assento)?.cor ?? '#e8d4a8';
+  const espera = !minhaVez && !acao;
+  const respostaDireta = obrigatoria?.tipo === 'responderTroca';
   return (
     <main
       className="mesa"
@@ -262,11 +283,9 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
           onClick={() => setPainel(painel === 'placar' ? '' : 'placar')}
         >
           <Brasao
-            indice={estado.assento ?? 0}
-            cor={cor}
-            nome={
-              estado.sala?.assentos.find((a) => a.assento === estado.assento)?.brasao ?? 'ancora'
-            }
+            indice={jogadorDaVez?.assento ?? esperaId}
+            cor={jogadorDaVez?.cor ?? '#e8d4a8'}
+            nome={jogadorDaVez?.brasao ?? 'ancora'}
           />
         </button>
       </header>
@@ -313,11 +332,40 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
       </section>
       <aside
         ref={folha}
-        className={`folha-mesa ${aberta ? 'aberta' : ''} ${selecionando && !aberta ? 'recolhida' : ''}`}
+        className={`folha-mesa ${aberta ? 'aberta' : ''} ${!acao && !obrigatoria && (painel === 'acoes' || painel === '') ? 'folha-acoes' : ''} ${respostaDireta ? 'folha-troca' : ''} ${folhaAmpliada ? 'ampliada' : ''} ${selecionando && !aberta ? 'recolhida' : ''}`}
         aria-label={titre}
         inert={v.fase === 'fim'}
       >
-        <div className="puxador" aria-hidden="true" />
+        <button
+          className="puxador"
+          aria-label={folhaAmpliada ? t.recolherFolha : t.ampliarFolha}
+          aria-expanded={folhaAmpliada}
+          onClick={(e) => {
+            if (!arrastouFolha.current || e.detail === 0) setFolhaAmpliada((atual) => !atual);
+            arrastouFolha.current = false;
+          }}
+          onPointerDown={(e) => {
+            arrastouFolha.current = false;
+            inicioArraste.current = e.clientY;
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+          }}
+          onPointerUp={(e) => {
+            if (
+              inicioArraste.current !== null &&
+              Math.abs(e.clientY - inicioArraste.current) > 24
+            ) {
+              arrastouFolha.current = true;
+              setFolhaAmpliada(e.clientY < inicioArraste.current);
+              e.preventDefault();
+            }
+            inicioArraste.current = null;
+          }}
+          onPointerCancel={() => {
+            inicioArraste.current = null;
+          }}
+        >
+          <span aria-hidden="true" />
+        </button>
         <header className="folha-cabecalho">
           <div>
             <p className="sobrelinha">{faseTitulo}</p>
@@ -347,6 +395,8 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
               <p>{info.descricao}</p>
               <button onClick={() => setPainel('')}>{t.manterMapa}</button>
             </div>
+          ) : estado.enviando ? (
+            <p role="status">{t.aguardandoServidor}</p>
           ) : acao ? (
             <>
               {selecionando && (
@@ -369,6 +419,9 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
                 nomes={nomes}
                 alterar={alterar}
                 enviar={enviar}
+                responderTroca={responderTroca}
+                assentos={estado.sala?.assentos ?? []}
+                bloqueado={bloqueado}
                 mostrarLugares={painel === 'lugares'}
               />
               {confirmando && (
@@ -394,6 +447,9 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
                   estado.acoes.filter((a) => a.tipo !== 'rolar' && a.tipo !== 'encerrarTurno')
                 }
                 aoEscolher={escolher}
+                visao={v}
+                assento={estado.assento}
+                completa={!opcoesLugar}
               />
               {!estado.acoes.length && <p>{t.avisoPlanejamento}</p>}
               <nav className="atalhos-paineis">
@@ -448,22 +504,32 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
           </button>
         </div>
         <div className="acoes-fixas">
-          <button
-            className="primario acao-principal"
-            data-testid="acao-principal"
-            disabled={bloqueado || (!!acao && !completa)}
-            onClick={() => {
-              if (acao) enviar();
-              else if (rolar) enviarDireto(rolar);
-              else if (encerrar) enviarDireto(encerrar);
-              else {
-                armazem.escolher({ tipo: 'planejar' });
-                setPainel('acoes');
-              }
-            }}
-          >
-            {estado.enviando ? t.aguardandoServidor : principal}
-          </button>
+          {espera || respostaDireta ? (
+            <div className="acao-principal estado-acao" data-testid="acao-principal" role="status">
+              {estado.enviando
+                ? t.aguardandoServidor
+                : respostaDireta
+                  ? t.responderAcima
+                  : esperandoJogador(nomes[esperaId] ?? t.jogador)}
+            </div>
+          ) : (
+            <button
+              className="primario acao-principal"
+              data-testid="acao-principal"
+              disabled={bloqueado || (!!acao && !completa)}
+              onClick={() => {
+                if (acao) enviar();
+                else if (rolar) enviarDireto(rolar);
+                else if (encerrar) enviarDireto(encerrar);
+                else {
+                  armazem.escolher({ tipo: 'planejar' });
+                  setPainel('acoes');
+                }
+              }}
+            >
+              {estado.enviando ? t.aguardandoServidor : principal}
+            </button>
+          )}
           <button
             className="mais-acoes"
             aria-label={t.mais}

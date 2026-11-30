@@ -110,7 +110,50 @@ export const mesaTextos = {
   instrucoesMapa: 'Arraste · pince para aproximar',
   aproxime: 'Lugares próximos. Aproximamos para você escolher.',
   aguardandoServidor: 'Aguardando confirmação da jogada…',
+  responderAcima: 'Escolha Aceitar ou Recusar',
+  ampliarFolha: 'Ampliar painel de ações',
+  recolherFolha: 'Recolher painel de ações',
 };
+export const esperandoJogador = (nome: string): string => `Vez de ${nome}`;
+export function instrucaoPendente(acao: AcaoLegal, parametros: Record<string, Json>): string {
+  if (acao.tipo === 'descartar') {
+    const selecionados = Object.values(
+      (parametros.recursos ?? {}) as Record<string, number>,
+    ).reduce((soma, n) => soma + n, 0);
+    const quantidade = Number(acao.limites?.quantidade ?? 0);
+    const total = Object.values((acao.limites?.maximos ?? {}) as Record<string, number>).reduce(
+      (soma, n) => soma + n,
+      0,
+    );
+    return selecionados > quantidade
+      ? `Retire ${selecionados - quantidade} do descarte`
+      : `Escolha ${quantidade - selecionados} de ${total - selecionados} para descartar`;
+  }
+  if (acao.tipo === 'moverCavalaria') return 'Toque num terreno para a cavalaria';
+  if (acao.tipo === 'ativarTerreno') return 'Toque num terreno para a Safra Extra';
+  if (acao.tipo === 'proporTroca') return 'Escolha o que oferecer e o que pedir';
+  const parametro = Object.entries(acao.alvos ?? {}).find(
+    ([chave, valores]) =>
+      !valores.some((valor) => JSON.stringify(valor) === JSON.stringify(parametros[chave])),
+  )?.[0];
+  const instrucoes: Record<string, string> = {
+    aresta: 'Toque numa aresta iluminada',
+    vertice: 'Toque onde deseja construir',
+    terreno: 'Toque num terreno iluminado',
+    origem: 'Escolha a peça que deseja mover',
+    destino: 'Toque no destino da peça',
+    vitima: 'Escolha de quem pegar um recurso',
+    recurso: 'Escolha o recurso que deseja receber',
+    receber: 'Escolha o recurso que deseja receber',
+    dar: 'Escolha o recurso que deseja entregar',
+    parceiro: 'Escolha com quem concluir a troca',
+    carta: 'Escolha a carta que deseja jogar',
+    tecnologia: 'Escolha a tecnologia para pesquisar',
+    contrato: 'Escolha o contrato para entregar',
+    peca: 'Escolha Rota ou Barco',
+  };
+  return instrucoes[parametro ?? ''] ?? 'Complete sua escolha para continuar';
+}
 export const nomesTerrenos: Record<string, string> = {
   pedreira: 'Pedreira',
   barreiro: 'Barreiro',

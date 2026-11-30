@@ -46,6 +46,7 @@ export interface AlvoTela {
   id: string;
   x: number;
   y: number;
+  segmento?: { a: { x: number; y: number }; b: { x: number; y: number } };
 }
 /** Desempate em pixels de tela, independente da escala do mundo. */
 export function escolherAlvo(
@@ -54,8 +55,20 @@ export function escolherAlvo(
   y: number,
 ): { tipo: 'alvo'; alvo: AlvoTela } | { tipo: 'aproximar' } | null {
   const proximos = alvos
-    .map((alvo) => ({ alvo, d: Math.hypot(alvo.x - x, alvo.y - y) }))
-    .filter(({ alvo }) => Math.abs(alvo.x - x) <= 22 && Math.abs(alvo.y - y) <= 22)
+    .map((alvo) => {
+      if (!alvo.segmento) return { alvo, d: Math.hypot(alvo.x - x, alvo.y - y) };
+      const { a, b } = alvo.segmento;
+      const dx = b.x - a.x,
+        dy = b.y - a.y;
+      const comprimento = dx * dx + dy * dy;
+      const fracao = comprimento
+        ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / comprimento))
+        : 0;
+      return { alvo, d: Math.hypot(x - a.x - fracao * dx, y - a.y - fracao * dy) };
+    })
+    .filter(({ alvo, d }) =>
+      alvo.segmento ? d <= 22 : Math.abs(alvo.x - x) <= 22 && Math.abs(alvo.y - y) <= 22,
+    )
     .sort((a, b) => a.d - b.d);
   if (!proximos[0]) return null;
   if (proximos[1] && proximos[1].d - proximos[0].d < 6) return { tipo: 'aproximar' };

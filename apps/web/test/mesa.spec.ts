@@ -20,8 +20,56 @@ async function cenario(page: Page, nome: string, ferramentas = false) {
 }
 async function abrirAcoes(page: Page) {
   await page.getByRole('button', { name: 'Abrir ações', exact: true }).tap();
-  await expect(page.locator('.lista-acoes')).toBeVisible();
+  await expect(page.locator('.grupos-acoes')).toBeVisible();
 }
+
+test('a troca responde em um toque e mantém os dois botões ao alcance', async ({ page }) => {
+  await cenario(page, 'troca');
+  await expect(page.getByText('Lugar', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Confirmar/ })).toHaveCount(0);
+  for (const nome of ['Recusar', 'Aceitar']) {
+    const botao = page.getByRole('button', { name: nome, exact: true });
+    await expect(botao).toBeInViewport();
+    const caixa = await botao.boundingBox();
+    expect(caixa!.height).toBeGreaterThanOrEqual(56);
+  }
+  await expect(page.locator('.oferta-proponente .brasao')).toBeVisible();
+  expect(await jogarUmaAcao(page)).toBe(true);
+  await expect(page.locator('.oferta-troca')).toHaveCount(0);
+  await expect(page.locator('.erro-mesa')).toHaveCount(0);
+});
+
+test('ações abrem até 60% da tela, ampliam por arraste e agrupam o banco', async ({ page }) => {
+  await cenario(page, 'acoes');
+  await abrirAcoes(page);
+  const folha = page.locator('.folha-mesa');
+  expect((await folha.boundingBox())!.height).toBeLessThanOrEqual(812 * 0.6 + 1);
+  const puxador = page.getByRole('button', { name: 'Ampliar painel de ações' });
+  const caixa = (await puxador.boundingBox())!;
+  await page.mouse.move(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(caixa.x + caixa.width / 2, caixa.y - 100, { steps: 5 });
+  await page.mouse.up();
+  await expect(folha).toHaveClass(/ampliada/);
+  expect((await folha.boundingBox())!.height).toBeGreaterThan(812 * 0.6);
+  await page.getByRole('button', { name: 'Banco e entrepostos', exact: false }).tap();
+  await expect(page.locator('.seletor-banco')).toBeVisible();
+  await page
+    .locator('.recursos-banco')
+    .first()
+    .getByRole('button', { name: /^Madeira/ })
+    .tap();
+  await page
+    .locator('.recursos-banco')
+    .nth(1)
+    .getByRole('button', { name: 'Barro', exact: true })
+    .tap();
+  await expect(page.locator('.resumo-banco')).toContainText('Entrego');
+  await expect(page.locator('.resumo-banco')).toContainText('Recebo');
+  await page.getByTestId('acao-principal').tap();
+  await expect(page.locator('.erro-mesa')).toHaveCount(0);
+  await semRolagem(page);
+});
 
 test('partida local completa em 375×812 com toque e controles da mesa', async ({ page }) => {
   const erros: string[] = [];

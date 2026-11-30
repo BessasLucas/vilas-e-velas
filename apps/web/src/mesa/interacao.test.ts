@@ -17,7 +17,7 @@ class TransporteComRespostaAdiada extends TransporteCenario {
   comandos: Comando[] = [];
   override enviar(comando: Comando): string {
     this.comandos.push(comando);
-    return `adiado-${this.comandos.length}`;
+    return `cenario-${this.comandos.length}`;
   }
   responder() {
     super.enviar(this.comandos.at(-1)!);
@@ -107,14 +107,18 @@ describe('interações da mesa com o DOM e resposta assíncrona', () => {
         }
       } else if (tipo === 'moverCavalaria' || tipo === 'ativarTerreno') {
         primeiroAlvo(container);
+      } else if (tipo === 'responderTroca') {
+        fireEvent.click(screen.getByRole('button', { name: 'Recusar' }));
       } else {
         for (const parametro of Object.keys(acao.alvos ?? {})) {
           const opcao = container.querySelector(`[data-parametro="${parametro}"]`);
           if (opcao) fireEvent.click(opcao);
         }
       }
-      expect(screen.getByTestId('acao-principal').hasAttribute('disabled')).toBe(false);
-      fireEvent.click(screen.getByTestId('acao-principal'));
+      if (tipo !== 'responderTroca') {
+        expect(screen.getByTestId('acao-principal').hasAttribute('disabled')).toBe(false);
+        fireEvent.click(screen.getByTestId('acao-principal'));
+      }
       expect(transporte.comandos.at(-1)?.tipo).toBe(tipo);
       await act(async () => transporte.responder());
       expect(armazem.getSnapshot().erro).toBeNull();
@@ -129,10 +133,11 @@ describe('interações da mesa com o DOM e resposta assíncrona', () => {
       expect(container.querySelector('.oferta-troca')?.textContent).toContain('Bento');
       fireEvent.click(
         screen.getByRole('button', {
-          name: aceita ? 'Aceitar troca' : 'Recusar troca',
+          name: aceita ? 'Aceitar' : 'Recusar',
         }),
       );
-      fireEvent.click(screen.getByTestId('acao-principal'));
+      expect(screen.queryByRole('button', { name: /^Confirmar/ })).toBeNull();
+      expect(transporte.comandos).toHaveLength(1);
       expect(transporte.comandos.at(-1)).toMatchObject({ tipo: 'responderTroca', aceita });
       await act(async () => transporte.responder());
       expect(armazem.getSnapshot().erro).toBeNull();
@@ -144,6 +149,7 @@ describe('interações da mesa com o DOM e resposta assíncrona', () => {
     const { armazem } = montar('descarte');
     const principal = screen.getByTestId('acao-principal');
     expect(principal.hasAttribute('disabled')).toBe(true);
+    expect(principal.textContent).toMatch(/^Escolha \d+ de \d+ para descartar$/);
     const maximo = numero(objeto(armazem.getSnapshot().obrigatoria?.limites?.maximos).pedra);
     const mais = screen.getByRole('button', {
       name: 'Aumentar Pedra Escolha o que devolver',
@@ -151,6 +157,47 @@ describe('interações da mesa com o DOM e resposta assíncrona', () => {
     for (let i = 0; i < maximo; i++) fireEvent.click(mais);
     expect(mais.hasAttribute('disabled')).toBe(true);
     expect(objeto(armazem.getSnapshot().escolha?.parametros?.recursos).pedra).toBe(maximo);
+    armazem.fechar();
+  });
+
+  it('explica a escolha no mapa e permite ampliar e recolher a folha', () => {
+    const { armazem } = montar('cavalaria');
+    expect(screen.getByTestId('acao-principal').textContent).toBe(
+      'Toque num terreno para a cavalaria',
+    );
+    armazem.fechar();
+    cleanup();
+    const acoes = montar();
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir ações' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ampliar painel de ações' }));
+    expect(acoes.container.querySelector('.folha-mesa')?.classList.contains('ampliada')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Recolher painel de ações' }));
+    expect(acoes.container.querySelector('.folha-mesa')?.classList.contains('ampliada')).toBe(
+      false,
+    );
+    const puxador = screen.getByRole('button', { name: 'Ampliar painel de ações' });
+    fireEvent.pointerDown(puxador, { clientY: 400, pointerId: 1 });
+    fireEvent.pointerUp(puxador, { clientY: 300, pointerId: 1 });
+    expect(acoes.container.querySelector('.folha-mesa')?.classList.contains('ampliada')).toBe(true);
+    // Sem clique de compatibilidade após arraste, Enter ainda deve recolher.
+    fireEvent.click(puxador, { detail: 0 });
+    expect(acoes.container.querySelector('.folha-mesa')?.classList.contains('ampliada')).toBe(
+      false,
+    );
+    acoes.armazem.fechar();
+  });
+
+  it('mostra nome, brasão e decisão do rival e um estado de espera na barra', async () => {
+    const { armazem, transporte, container } = montar('troca');
+    fireEvent.click(screen.getByRole('button', { name: 'Recusar' }));
+    await act(async () => transporte.responder());
+    expect(container.querySelector('.vez')?.textContent).toContain('Bento');
+    expect(container.querySelector('.vez')?.textContent).toContain('negociando uma troca');
+    expect(container.querySelector('.barra-mesa .brasao')?.getAttribute('style')).toContain(
+      armazem.getSnapshot().sala!.assentos[1]!.cor,
+    );
+    expect(screen.getByTestId('acao-principal').textContent).toBe('Vez de Bento');
+    expect(screen.getByTestId('acao-principal').tagName).toBe('DIV');
     armazem.fechar();
   });
 });

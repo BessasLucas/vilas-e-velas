@@ -1,5 +1,32 @@
 # Notas do cliente — T3
 
+## Revisão T3.2 — 30/11/2026
+
+### Causa confirmada e correção
+
+Os testes de regressão reproduziram o encerramento da proposta no primeiro tick do bot enquanto o humano ainda não tinha respondido. `pendencias` lista o proponente antes dos respondedores; os dois agendadores escolhiam o primeiro bot sem proteger a resposta humana. No servidor, o prazo do proponente também podia vencer antes dos respondedores. O motor continua permitindo encerrar uma proposta: a espera é política dos agendadores.
+
+- `apps/servidor/src/relogio.ts` impede o proponente bot de agir enquanto houver resposta humana pendente. Respostas individuais e descartes dos outros bots continuam. No alarme, as recusas por prazo antecedem o encerramento; o prazo bloqueado do proponente não gera um ciclo de alarmes imediatos. Cinco testes novos no pool de Workers cobrem resposta humana, dois humanos, prazos e descartes.
+- A sessão local passa a publicar e aplicar os prazos humanos de troca e descarte, usando `trocaMs` e `descarteMs` já configurados. Avanços dos bots e retomadas conservam o vencimento original. Os demais relógios locais não foram ampliados nesta tarefa.
+- O armazém relaciona cada envio à decisão coletiva e ao seu identificador. Uma fotografia autoritativa que encerra essa decisão torna silenciosa a recusa tardia por `acaoIndisponivel`/`semPendencia`. Erros corrigíveis permanecem no banner. Confirmações/recusas de outros identificadores não liberam o envio atual. Uma nova proposta no mesmo turno mantém sua própria folha. Responder uma proposta encerra a escolha obrigatória mesmo que o motor ainda permita revisar a resposta.
+- A categoria A ganhou quatro casos de comando atrasado: troca/descarte × transporte local/online, com autoridade real, fila assíncrona, protocolo, armazém e comando produzido pelas funções da tela. O online em memória continua sem substituir o servidor real em dois navegadores.
+
+### Interface
+
+Troca responde em um toque, com ícones, quantidades, brasão/cor e motivo para aceitação indisponível. As folhas usam rótulos específicos. Ações têm grupos; banco/entrepostos abre um seletor de entrega, recebimento e taxas. Entradas disponíveis aparecem primeiro. Quando o motor omite uma ação e não informa o motivo, a interface mostra “Sem opção disponível agora”; não deduz se faltou lugar ou peça. Essa limitação permanece enquanto o contrato não fornecer esses motivos.
+
+A folha de ações abre até 60% da altura no celular e amplia/recolhe pelo puxador, também acionável por teclado. Rotas usam a arte de estrada ao longo da aresta, com filete colorido; barcos usam a arte colorida sobre a ligação. Brasões ficam nas construções. Arestas legais têm destaque contínuo e faixa de toque de 44 px. O título do mapa fica oculto no celular; a câmera considera a área livre, controles e narração. A barra explica o que falta escolher e mostra nome/brasão/decisão do rival durante a espera.
+
+### Verificação e limites
+
+`npm run verificar` passou na árvore final: formato, tipos, lint e **391 testes** (338 Vitest, 3 de imagens, 38 no pool de Workers e 12 herdados). `npm run build:web` passou e o catálogo Playwright contém 19 testes (os 17 anteriores mais resposta em um toque e folha/banco). A tentativa de executar o teste de controles em Chromium falhou **antes de abrir a página**, no lançamento de `chromium_headless_shell`, com `MachPortRendezvousServer: Permission denied (1100)`. Isso não é resultado funcional da mesa; nenhuma captura foi regenerada nesta rodada.
+
+Continuam exigindo navegador: os 19 roteiros (sobretudo a partida local completa e online/reconexão), resposta com oferta extensa sem ocultar botões, arraste por toque, enquadramento em 375×812 e 1280×800, legibilidade/cores das ligações, pulso e movimento reduzido, alvos reais de 44 px, áreas seguras, transferência inicial e fluidez. Testes DOM/geometria não comprovam esses aspectos visuais.
+
+Nenhum motor, conjunto de regras, código herdado, infraestrutura ou protocolo foi alterado. Sem dependências novas, commit, push ou troca de branch.
+
+---
+
 ## Revisão T3.1 — 30/11/2026
 
 A revisão usa as quatro capturas fornecidas pelo revisor em 375×812. Os registros de T3 abaixo são históricos; esta rodada acrescenta testes de integração sem navegador e testes de DOM. A aprovação visual e os roteiros reais de Playwright continuam pendentes de execução pelo revisor.

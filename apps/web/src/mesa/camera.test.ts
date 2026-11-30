@@ -11,6 +11,7 @@ import {
   larguraHexagono,
   projetarPonto,
   revelarAlvo,
+  descontarSobreposicoes,
 } from './camera';
 import { combinacoesNumero } from './medalhoes';
 
@@ -114,7 +115,7 @@ describe('câmera do mapa em 375 × 812', () => {
     const nova = revelarAlvo(camera, ponto, livre),
       tela = projetarPonto(ponto, nova);
     expect(tela.x).toBeGreaterThanOrEqual(44);
-    expect(tela.x).toBeLessThanOrEqual(295);
+    expect(tela.x).toBeLessThanOrEqual(livre.largura - 44);
     expect(tela.y).toBeGreaterThanOrEqual(100);
     expect(tela.y + 34).toBeLessThan(livre.altura);
     expect(nova.escala).toBe(camera.escala);
@@ -142,5 +143,46 @@ describe('pontos de probabilidade dos medalhões', () => {
     expect(combinacoesNumero(4, { quantidade: 1, faces: 4 })).toBe(1);
     expect(combinacoesNumero(5, { quantidade: 1, faces: 4 })).toBe(0);
     expect(combinacoesNumero(3, { quantidade: 3, faces: 2 })).toBe(1);
+  });
+});
+
+describe('área livre do mapa', () => {
+  it('desconta os controles e a narração medidos sem reservar título ausente no celular', () => {
+    expect(
+      descontarSobreposicoes(
+        { x: 0, y: 0, largura: 375, altura: 640 },
+        {
+          controles: { x: 319, y: 16, largura: 44, altura: 148 },
+          narracao: { x: 16, y: 580, largura: 270, altura: 44 },
+        },
+      ),
+    ).toEqual({ x: 0, y: 0, largura: 307, altura: 568 });
+  });
+  it('não desconta novamente a narração já coberta pela folha', () => {
+    expect(
+      descontarSobreposicoes(
+        { x: 0, y: 0, largura: 375, altura: 320 },
+        {
+          narracao: { x: 16, y: 580, largura: 270, altura: 44 },
+        },
+      ),
+    ).toEqual({ x: 0, y: 0, largura: 375, altura: 320 });
+  });
+  it('centraliza o território na área restante do computador, entre título e narração', () => {
+    const { geografia, visao } = fotografia('pequeno');
+    const livre = descontarSobreposicoes(
+      { x: 0, y: 0, largura: 897, altura: 744 },
+      {
+        titulo: { x: 26, y: 24, largura: 280, altura: 50 },
+        controles: { x: 829, y: 24, largura: 44, altura: 148 },
+        narracao: { x: 24, y: 678, largura: 350, altura: 44 },
+      },
+    );
+    const centro = projetarPonto(
+      centroRegiaoUtil(geografia, visao, 0),
+      cameraRegiaoUtil(geografia, visao, 0, livre),
+    );
+    expect(centro.x).toBeCloseTo(408.5);
+    expect(centro.y).toBeCloseTo(376);
   });
 });

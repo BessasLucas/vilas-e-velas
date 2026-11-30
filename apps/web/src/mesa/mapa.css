@@ -1,0 +1,38 @@
+/* Arestas são lidas e tocadas ao longo de toda a ligação. */
+.alvo-aresta-contorno,
+.alvo-aresta-luz {
+  pointer-events: none;
+  stroke-linecap: round;
+}
+.alvo-aresta-contorno {
+  stroke: #12392d;
+  stroke-width: 16px;
+  opacity: 0.8;
+}
+.alvo-aresta-luz {
+  stroke: #ffedbc;
+  stroke-width: 10px;
+  animation: destacar-aresta 1.8s ease-in-out infinite;
+}
+.alvo-aresta.selecionado .alvo-aresta-luz {
+  stroke: #fffaf0;
+  animation: none;
+}
+@keyframes destacar-aresta {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (width < 900px) {
+  .mapa .mapa-titulo {
+    display: none;
+  }
+  .mapa .mapa-controles {
+    top: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .alvo-aresta-luz {
+    animation: none;
+  }
+}

@@ -34,7 +34,7 @@ describe('projeção de todas as fases na mesa', () => {
         mostrarLugares: false,
       }),
     );
-    expect(html).toContain('Recusar troca');
+    expect(html).toContain('Recusar');
     expect(formularioValido(acao, { aceita: false })).toBe(true);
   });
   it('o formulário interpreta limites enviados de descarte e oferta', () => {

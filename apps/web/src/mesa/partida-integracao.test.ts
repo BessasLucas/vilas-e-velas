@@ -18,6 +18,7 @@ import {
   selecionarLugar,
 } from './escolhas';
 import { lista, numero, objeto, parametroMapa } from './dados';
+import { criarCenario } from '../../test/cenarios';
 
 /** As entregas atravessam uma fila e uma cópia JSON, como Worker e WebSocket reais. */
 class FilaMensagens {
@@ -209,6 +210,46 @@ afterEach(() => {
 });
 
 for (const caminho of ['local', 'online'] as const) {
+  describe(`recusa de decisão vencida pelo transporte ${caminho}`, () => {
+    it.each(['troca', 'descarte'] as const)(
+      '%s vencido entre envio e processamento segue a fotografia atual',
+      (cenario) => {
+        vi.useFakeTimers();
+        const fila = new FilaMensagens();
+        const config: ConfigLocal = { nome: 'Ana', bots: 2, sementes: { mapa: 17, jogo: 23 } };
+        const worker = new WorkerNaMemoria(fila);
+        const servidor = caminho === 'online' ? servidorNaMemoria(config, fila) : null;
+        const transporte =
+          caminho === 'local'
+            ? new TransporteLocal(config, () => worker)
+            : new TransporteOnline({ partidaId: 'coletiva', origem: 'http://localhost' });
+        const armazem = criarArmazem(transporte);
+        try {
+          armazem.conectar();
+          fila.entregar();
+          const sessao = servidor?.sessao ?? worker.sessao;
+          sessao['estado'] = criarCenario(cenario).estado;
+          sessao.iniciar();
+          fila.entregar();
+          const acao = armazem.getSnapshot().obrigatoria!;
+          const escolha = preencherEscolha(acao, () => 0, armazem.getSnapshot().geografia!);
+          armazem.escolher(escolha);
+          armazem.enviar(comandoDaEscolha(escolha, 0)!);
+          // O prazo vence na autoridade enquanto o comando ainda atravessa a fila.
+          sessao['executar']({ tipo: 'padrao', jogador: 0 });
+          if (cenario === 'troca') sessao['executar']({ tipo: 'cancelarTroca', jogador: 1 });
+          fila.entregar();
+          conferirFotografia(armazem, sessao);
+          expect(armazem.getSnapshot().escolha).toBeNull();
+          expect(armazem.getSnapshot().obrigatoria).toBeNull();
+          expect(armazem.getSnapshot().enviando).toBe(false);
+        } finally {
+          armazem.fechar();
+          servidor?.fechar();
+        }
+      },
+    );
+  });
   describe(`partida completa pelo transporte ${caminho}, armazém e escolhas da tela`, () => {
     it.each(casos)(
       '$mapa / $descricao chega ao fim e atualiza cada fotografia',

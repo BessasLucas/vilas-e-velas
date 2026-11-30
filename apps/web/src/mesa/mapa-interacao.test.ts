@@ -6,14 +6,14 @@ import { criarCenario } from '../../test/cenarios';
 import { Mapa } from './Mapa';
 import { escolherAlvo } from './dados';
 import { lugaresDisponiveis } from './escolhas';
-import { projetarPonto } from './camera';
+import { centroRegiaoUtil, projetarPonto } from './camera';
 
 const observadores = new Set<ObservadorTeste>();
 class ObservadorTeste {
-  alvo: Element | null = null;
+  alvos = new Set<Element>();
   constructor(private aoRedimensionar: ResizeObserverCallback) {}
   observe(alvo: Element) {
-    this.alvo = alvo;
+    this.alvos.add(alvo);
     observadores.add(this);
     this.redimensionar(375, 540);
   }
@@ -22,7 +22,9 @@ class ObservadorTeste {
   }
   redimensionar(width: number, height: number) {
     this.aoRedimensionar(
-      [{ target: this.alvo, contentRect: { width, height } } as ResizeObserverEntry],
+      [...this.alvos].map(
+        (target) => ({ target, contentRect: { width, height } }) as ResizeObserverEntry,
+      ),
       this as unknown as ResizeObserver,
     );
   }
@@ -66,6 +68,54 @@ function tocar(container: HTMLElement, x: number, y: number) {
 }
 
 describe('gestos e fotografia do mapa no DOM', () => {
+  it('centraliza a fundação na área livre desde a primeira medição e acompanha a folha', () => {
+    const props = propriedades();
+    const areaLivre = { x: 16, y: 20, largura: 290, altura: 380 };
+    const tela = render(createElement(Mapa, { ...props, areaLivre }));
+    const centro = centroRegiaoUtil(props.geografia, props.visao, props.assento);
+    expect(projetarPonto(centro, camera(tela.container)).x).toBeCloseTo(161);
+    expect(projetarPonto(centro, camera(tela.container)).y).toBeCloseTo(210);
+    tela.rerender(createElement(Mapa, { ...props, areaLivre: { ...areaLivre, altura: 280 } }));
+    expect(projetarPonto(centro, camera(tela.container)).x).toBeCloseTo(161);
+    expect(projetarPonto(centro, camera(tela.container)).y).toBeCloseTo(160);
+  });
+
+  it('desenha a estrada ao longo da aresta, barco no mar e brasões apenas nas construções', () => {
+    const props = propriedades();
+    const arestas = Object.values(props.geografia.arestas);
+    const rota = arestas.find((a) => !a.agua)!;
+    const barco = arestas.find((a) => a.agua)!;
+    props.visao.ligacoes = {
+      [rota.id]: { dono: 0, peca: 'rota' },
+      [barco.id]: { dono: 1, peca: 'barco' },
+    };
+    const tela = render(createElement(Mapa, props));
+    const estrada = tela.container.querySelector(`[data-ligacao="${rota.id}"]`)!;
+    const embarcacao = tela.container.querySelector(`[data-ligacao="${barco.id}"]`)!;
+    expect(estrada.querySelector('.arte-rota')?.getAttribute('href')).toContain('rota-0');
+    expect(estrada.querySelector('.arte-rota')?.getAttribute('preserveAspectRatio')).toBe('none');
+    expect(estrada.querySelector('.filete-jogador')).not.toBeNull();
+    expect(embarcacao.querySelector('.arte-barco')?.getAttribute('href')).toContain('barco-1');
+    expect(estrada.querySelector('.brasao-ligacao')).toBeNull();
+    expect(estrada.querySelector('circle')).toBeNull();
+    expect(embarcacao.querySelector('circle')).toBeNull();
+  });
+
+  it('destaca toda a aresta legal e mantém uma faixa de toque de 44 pixels', () => {
+    const props = propriedades();
+    const aresta = Object.values(props.geografia.arestas).find((a) => !a.agua)!;
+    const acao = { tipo: 'construirLigacao', alvos: { aresta: [aresta.id], peca: ['rota'] } };
+    const tela = render(createElement(Mapa, { ...props, acao, acoes: [acao] }));
+    const destaque = tela.container.querySelector('[data-aresta-alvo]')!;
+    expect(destaque).not.toBeNull();
+    const toque = tela.container.querySelector('[data-alvo]')!;
+    expect(toque.tagName.toLowerCase()).toBe('rect');
+    expect(Number(toque.getAttribute('width'))).toBeGreaterThanOrEqual(44);
+    expect(Number(toque.getAttribute('height'))).toBeGreaterThanOrEqual(44);
+    fireEvent.keyDown(toque, { key: 'Enter' });
+    expect(props.aoSelecionar).toHaveBeenCalledWith(expect.objectContaining({ valor: aresta.id }));
+  });
+
   it('Ver tudo recolhe os alvos, encolhe medalhões e tocar na região só aproxima', () => {
     const props = propriedades(),
       tela = render(createElement(Mapa, props));

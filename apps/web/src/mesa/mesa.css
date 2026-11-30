@@ -485,6 +485,16 @@ body:has(.mesa) {
   font-size: 15px;
   letter-spacing: 0.005em;
 }
+.estado-acao {
+  min-height: 56px;
+  display: grid;
+  place-items: center;
+  padding: 8px 12px;
+  text-align: center;
+  color: var(--suave);
+  border: 1px solid var(--linha);
+  border-radius: 4px;
+}
 .mais-acoes {
   font-size: 16px;
   letter-spacing: 2px;
@@ -508,13 +518,32 @@ body:has(.mesa) {
 .folha-mesa.aberta {
   display: flex;
 }
+.folha-mesa.folha-acoes {
+  max-height: min(
+    60dvh,
+    calc(100dvh - 200px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
+  );
+}
+.folha-mesa.ampliada {
+  max-height: calc(100dvh - 185px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
 .puxador {
+  height: 44px;
+  width: 88px;
+  border: 0;
+  background: transparent;
+  margin: 0 auto;
+  flex: none;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  cursor: ns-resize;
+}
+.puxador > span {
   height: 4px;
   width: 38px;
   border-radius: 4px;
   background: #b5af9288;
-  margin: 9px auto 0;
-  flex: none;
 }
 .folha-cabecalho {
   display: flex;
@@ -920,7 +949,9 @@ body:has(.mesa) {
     gap: 0;
     padding: 0;
   }
-  .folha-mesa {
+  .folha-mesa,
+  .folha-mesa.folha-acoes,
+  .folha-mesa.ampliada {
     display: flex;
     position: relative;
     grid-column: 2;
@@ -974,9 +1005,6 @@ body:has(.mesa) {
   }
   .folha-mesa.recolhida .instrucao-lugar button {
     display: block;
-  }
-  .barra-mesa > button:last-child {
-    display: none;
   }
 }
 

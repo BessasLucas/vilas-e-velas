@@ -1,0 +1,147 @@
+.grupos-acoes,
+.grupo-acoes,
+.seletor-banco,
+.contratos-acoes {
+  display: grid;
+  gap: 12px;
+}
+
+.grupos-acoes {
+  gap: 24px;
+}
+
+.grupo-acoes h3 {
+  margin: 0;
+  color: var(--dourado, #f0d9a5);
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.grupo-acoes .acao:disabled {
+  opacity: 0.58;
+}
+
+.grupo-acoes .acao small {
+  line-height: 1.4;
+}
+
+.seletor-banco fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.seletor-banco legend {
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.recursos-banco {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.recursos-banco button {
+  min-height: 64px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px;
+}
+
+.recursos-banco button small {
+  flex-basis: 100%;
+  font-size: 12px;
+}
+
+.resumo-banco {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px 8px;
+  border-block: 1px solid var(--linha, #53634b);
+  font-size: 14px;
+}
+
+.resumo-banco > span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.oferta-proponente {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.oferta-proponente .sobrelinha {
+  margin: 0;
+}
+
+.recursos-da-oferta,
+.oferta-troca .recursos-da-oferta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-top: 6px;
+}
+
+.recursos-da-oferta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.respostas-troca {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.respostas-troca button {
+  min-height: 56px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.motivo-troca {
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+
+.recursos-banco button[aria-pressed='true'] {
+  background: #ead3a3;
+  color: #17271f;
+  border-color: #fff2c8;
+}
+
+/* A decisão fica visível; só a descrição extensa da oferta rola. */
+@media (width < 900px) and (orientation: portrait) {
+  .folha-troca .folha-conteudo {
+    display: flex;
+    overflow: hidden;
+  }
+  .folha-troca #formulario-acao {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 0;
+  }
+  .folha-troca .oferta-troca {
+    min-height: 0;
+    overflow: auto;
+    margin-bottom: 0;
+  }
+  .folha-troca .respostas-troca,
+  .folha-troca .motivo-troca {
+    flex: none;
+  }
+}

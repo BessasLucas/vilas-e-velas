@@ -1,6 +1,7 @@
 import { criarBot } from '@vivelas/bots';
 import { BRASOES_ASSENTOS, CORES_ASSENTOS } from '@vivelas/conteudo';
 import {
+  acaoPadrao,
   acoesLegais,
   aplicar,
   criarPartida,
@@ -13,6 +14,7 @@ import { CONFIG_SALA_PADRAO, separarVisao } from '@vivelas/protocolo';
 import type {
   MensagemCliente,
   MensagemServidor,
+  Prazo,
   ResultadoPartida,
   SalaPublica,
 } from '@vivelas/protocolo';
@@ -26,6 +28,8 @@ export class SessaoLocal {
   private readonly comandos = new Map<string, MensagemServidor>();
   private eventos: EventoVisivel[] = [];
   private temporizador: ReturnType<typeof setTimeout> | null = null;
+  private temporizadorPrazo: ReturnType<typeof setTimeout> | null = null;
+  private prazos: Prazo[] = [];
   private encerrada = false;
   private sequenciaBot = 0x12345678;
 
@@ -73,6 +77,7 @@ export class SessaoLocal {
   }
 
   iniciar(desde = -1): void {
+    this.atualizarPrazos();
     const fotografia = separarVisao(visao(this.estado, 0));
     this.receber({
       v: 1,
@@ -81,7 +86,7 @@ export class SessaoLocal {
       sala: structuredClone(this.sala),
       ...fotografia,
       acoes: acoesLegais(this.estado, 0),
-      prazos: [],
+      prazos: structuredClone(this.prazos),
       n: this.estado.proximoEvento - 1,
       eventos: this.eventos.filter((evento) => evento.n > desde),
     });
@@ -129,6 +134,7 @@ export class SessaoLocal {
       return;
     }
     this.estado = resultado.estado;
+    this.atualizarPrazos();
     this.avancar(resultado.eventos, id);
   }
 
@@ -144,7 +150,7 @@ export class SessaoLocal {
       eventos: publicos,
       visao: fotografia.visao,
       acoes: acoesLegais(this.estado, 0),
-      prazos: [],
+      prazos: structuredClone(this.prazos),
     };
     if (id) this.comandos.set(id, mensagem);
     this.receber(mensagem);
@@ -165,12 +171,12 @@ export class SessaoLocal {
 
   private agendarBot(): void {
     if (this.encerrada || this.temporizador !== null || this.estado.fase === 'fim') return;
-    const pendencia = pendencias(this.estado).find((pendente) => pendente.jogador !== 0);
+    const pendencia = this.proximoBot();
     if (!pendencia) return;
     this.temporizador = setTimeout(() => {
       this.temporizador = null;
       // Uma decisão humana pode ter resolvido a pendência durante o intervalo.
-      const proxima = pendencias(this.estado).find((pendente) => pendente.jogador !== 0);
+      const proxima = this.proximoBot();
       if (!proxima || this.encerrada) return;
       const comando = this.bot.decidir(
         visao(this.estado, proxima.jogador),
@@ -185,9 +191,53 @@ export class SessaoLocal {
     }, this.config.intervaloBotMs ?? 400);
   }
 
+  private proximoBot() {
+    const atuais = pendencias(this.estado);
+    const humanoRespondendo = atuais.some(
+      (pendente) => pendente.jogador === 0 && pendente.tipo === 'responderTroca',
+    );
+    // Respostas e descartes dos bots continuam; só o encerramento aguarda o humano.
+    return atuais.find(
+      (pendente) => pendente.jogador !== 0 && !(pendente.tipo === 'troca' && humanoRespondendo),
+    );
+  }
+
+  private atualizarPrazos(): void {
+    const agora = Date.now();
+    this.prazos = pendencias(this.estado)
+      .filter(
+        (pendente) =>
+          pendente.jogador === 0 &&
+          (pendente.tipo === 'responderTroca' || pendente.tipo === 'descartar'),
+      )
+      .map((pendente) => {
+        const anterior = this.prazos.find((prazo) => prazo.tipo === pendente.tipo);
+        const duracao =
+          pendente.tipo === 'responderTroca'
+            ? this.sala.config.relogio.trocaMs
+            : this.sala.config.relogio.descarteMs;
+        return { ...pendente, venceEm: anterior?.venceEm ?? agora + duracao };
+      });
+    if (this.temporizadorPrazo !== null) clearTimeout(this.temporizadorPrazo);
+    this.temporizadorPrazo = null;
+    const prazo = this.prazos[0];
+    if (!prazo || this.encerrada) return;
+    this.temporizadorPrazo = setTimeout(
+      () => {
+        this.temporizadorPrazo = null;
+        const comando = acaoPadrao(this.estado, prazo.jogador);
+        if (comando && !this.encerrada) this.executar(comando);
+        this.agendarBot();
+      },
+      Math.max(0, prazo.venceEm - agora),
+    );
+  }
+
   fechar(): void {
     this.encerrada = true;
     if (this.temporizador !== null) clearTimeout(this.temporizador);
+    if (this.temporizadorPrazo !== null) clearTimeout(this.temporizadorPrazo);
     this.temporizador = null;
+    this.temporizadorPrazo = null;
   }
 }

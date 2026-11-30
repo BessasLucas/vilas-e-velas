@@ -126,3 +126,26 @@ describe('bancada de cenas da mesa', () => {
     expect(aplicar(cenario.estado, primeiroComando(cenario, tipo)).ok).toBe(true);
   });
 });
+
+describe('toque ao longo de arestas', () => {
+  const aresta = {
+    id: 'a',
+    x: 100,
+    y: 80,
+    segmento: { a: { x: 20, y: 80 }, b: { x: 180, y: 80 } },
+  };
+  it('aceita a ponta e uma faixa de 44 pixels mesmo longe do centro da aresta', () => {
+    expect(escolherAlvo([aresta], 25, 100)).toEqual({ tipo: 'alvo', alvo: aresta });
+    expect(escolherAlvo([aresta], 25, 103)).toBeNull();
+  });
+  it('amplia em vez de adivinhar quando duas arestas disputam o toque', () => {
+    const vizinha = {
+      id: 'b',
+      x: 180,
+      y: 150,
+      segmento: { a: { x: 180, y: 80 }, b: { x: 180, y: 220 } },
+    };
+    expect(escolherAlvo([aresta, vizinha], 180, 80)).toEqual({ tipo: 'aproximar' });
+    expect(escolherAlvo([aresta, vizinha], 150, 80)).toEqual({ tipo: 'alvo', alvo: aresta });
+  });
+});

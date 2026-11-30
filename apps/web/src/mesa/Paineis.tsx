@@ -1,6 +1,7 @@
 import type { EstadoMesa } from '../armazem';
 import { descreverRecursos, nomeElemento, narrarEvento } from '../textos';
 import { mesaTextos as t, nomesCartas, nomesTecnologias, prazoContrato } from '../textos/mesa';
+import { acoesTextos } from '../textos/acoes';
 import { lista, numero, objeto } from './dados';
 import { Brasao } from './Icones';
 
@@ -88,7 +89,10 @@ export function Modulos({ estado }: { estado: EstadoMesa }) {
         <section>
           <h3>{t.bando}</h3>
           <p>
-            {t.prazo}: {numero(bando.passo)} · {t.dado}: {nomeElemento(String(bando.dado ?? '—'))}
+            {t.prazo}: {numero(bando.passo)} ·{' '}
+            {bando.dado
+              ? `${t.dado}: ${nomeElemento(String(bando.dado))}`
+              : acoesTextos.aguardandoDado}
           </p>
           <p>
             {t.sentinelas}: {Object.keys(objeto(bando.sentinelas)).length}

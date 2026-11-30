@@ -11,6 +11,7 @@ import type {
 } from '@vivelas/protocolo';
 import type { EstadoConexao, Transporte } from '../transporte/tipos';
 import { iniciarEscolha } from '../mesa/escolhas';
+import { objeto } from '../mesa/dados';
 
 export interface Escolha {
   tipo: string;
@@ -53,10 +54,22 @@ const maximoAnimacoesPendentes = 24;
 const maximoAnimacoesRetomada = 6;
 
 /** Classificação de apresentação; a disponibilidade continua vindo exclusivamente de acoes. */
-export function escolhaObrigatoria(acoes: AcaoLegal[]): AcaoLegal | null {
+export function escolhaObrigatoria(
+  acoes: AcaoLegal[],
+  visao?: VisaoDinamica | null,
+  assento?: number | null,
+): AcaoLegal | null {
+  const proposta = objeto(objeto(visao?.modulos.comercio).proposta);
+  const resposta =
+    assento === null || assento === undefined ? undefined : objeto(proposta.respostas)[assento];
   return (
     acoes.find(
-      (acao) => escolhasObrigatorias.has(acao.tipo) && acao.pagavel !== false && !acao.motivo,
+      (acao) =>
+        escolhasObrigatorias.has(acao.tipo) &&
+        acao.pagavel !== false &&
+        !acao.motivo &&
+        // O motor permite revisar uma resposta; isso não a torna novamente obrigatória.
+        !(acao.tipo === 'responderTroca' && typeof resposta === 'boolean'),
     ) ?? null
   );
 }
@@ -86,26 +99,54 @@ export function criarArmazem(transporte: Transporte) {
   const ouvintes = new Set<() => void>();
   let cancelarMensagens: (() => void) | null = null;
   let cancelarConexao: (() => void) | null = null;
+  let envio: {
+    id: string | null;
+    tipo: string;
+    decisao: string | null;
+    encerrada: boolean;
+    escolha: Escolha | null;
+  } | null = null;
+
+  function decisaoColetiva(tipo: string): string | null {
+    if (tipo !== 'responderTroca' && tipo !== 'descartar') return null;
+    if (escolhaObrigatoria(estado.acoes, estado.visao, estado.assento)?.tipo !== tipo) return null;
+    const origem = tipo === 'responderTroca' ? 'trocaProposta' : 'descartesExigidos';
+    const evento = [...estado.eventos].reverse().find((evento) => evento.tipo === origem);
+    return `${estado.visao?.turno}:${evento?.n ?? -1}`;
+  }
 
   function atualizar(parcial: Partial<EstadoMesa>) {
     estado = { ...estado, ...parcial };
     for (const ouvinte of ouvintes) ouvinte();
   }
 
+  function envioCorrespondente(id: string | null | undefined) {
+    // Adaptadores síncronos podem responder antes de enviar() devolver o identificador.
+    return envio && typeof id === 'string' && (envio.id === null || envio.id === id) ? envio : null;
+  }
+
   function receber(mensagem: MensagemServidor) {
     if (mensagem.tipo === 'bemVindo' || mensagem.tipo === 'avanco') {
+      const confirmado = mensagem.tipo === 'avanco' ? envioCorrespondente(mensagem.id) : null;
       // Confirmações repetidas reconhecem a intenção sem retroceder a fotografia.
       if (mensagem.n < estado.n && mensagem.tipo === 'avanco') {
-        if (mensagem.id) atualizar({ enviando: false });
+        if (confirmado) {
+          envio = null;
+          atualizar({ enviando: false });
+        }
         return;
       }
       const vistos = new Set(estado.eventos.map((evento) => evento.n));
       const novos = mensagem.eventos.filter((evento) => !vistos.has(evento.n));
-      const obrigatoria = escolhaObrigatoria(mensagem.acoes);
+      const obrigatoria = escolhaObrigatoria(
+        mensagem.acoes,
+        mensagem.visao,
+        mensagem.tipo === 'bemVindo' ? mensagem.assento : estado.assento,
+      );
       const mudouMomento =
         mensagem.visao?.fase !== estado.visao?.fase ||
         mensagem.visao?.turno !== estado.visao?.turno;
-      const confirmouComando = mensagem.tipo === 'avanco' && !!mensagem.id;
+      const confirmouComando = confirmado !== null;
       const escolhaAindaOferecida =
         !estado.escolha?.acao ||
         mensagem.acoes.some(
@@ -139,8 +180,12 @@ export function criarArmazem(transporte: Transporte) {
             ? null
             : estado.escolha,
         erro: null,
-        ...(mensagem.tipo === 'avanco' && mensagem.id ? { enviando: false } : {}),
+        ...(confirmouComando ? { enviando: false } : {}),
       });
+      if (envio?.decisao !== null && envio) {
+        envio.encerrada ||= decisaoColetiva(envio.tipo) !== envio.decisao;
+      }
+      if (confirmado && envio === confirmado) envio = null;
     } else if (mensagem.tipo === 'sala') {
       // Uma sala de espera nunca conserva uma mesa carregada por outro transporte.
       atualizar({
@@ -150,8 +195,23 @@ export function criarArmazem(transporte: Transporte) {
           : {}),
       });
     } else if (mensagem.tipo === 'presenca') atualizar({ presenca: mensagem.assentos });
-    else if (mensagem.tipo === 'recusa') atualizar({ erro: mensagem.erro, enviando: false });
-    else if (mensagem.tipo === 'fim')
+    else if (mensagem.tipo === 'recusa') {
+      const correspondente = envioCorrespondente(mensagem.id);
+      if (mensagem.id !== null && !correspondente) return;
+      // Só uma fotografia autoritativa prova que a decisão enviada deixou de existir.
+      // Uma recusa de formato, recursos ou conexão continua sendo apresentada.
+      const vencida =
+        correspondente?.encerrada &&
+        (mensagem.erro.codigo === 'acaoIndisponivel' || mensagem.erro.codigo === 'semPendencia');
+      if (correspondente) envio = null;
+      atualizar({
+        erro: vencida ? null : mensagem.erro,
+        ...(correspondente ? { enviando: false } : {}),
+        ...(!vencida && correspondente && !estado.escolha && !correspondente.encerrada
+          ? { escolha: correspondente.escolha }
+          : {}),
+      });
+    } else if (mensagem.tipo === 'fim')
       atualizar({
         resultado: mensagem.resultado,
         escolha: null,
@@ -176,8 +236,17 @@ export function criarArmazem(transporte: Transporte) {
     },
     enviar(comando: Comando) {
       if (estado.enviando || estado.conexao !== 'conectado') return null;
+      const proximoEnvio = {
+        id: null as string | null,
+        tipo: comando.tipo,
+        decisao: decisaoColetiva(comando.tipo),
+        encerrada: false,
+        escolha: estado.escolha,
+      };
+      envio = proximoEnvio;
       atualizar({ enviando: true, erro: null, escolha: null, ultimoComando: comando });
-      return transporte.enviar(comando);
+      proximoEnvio.id = transporte.enviar(comando);
+      return proximoEnvio.id;
     },
     enviarSala(acao: AcaoSala) {
       transporte.enviarSala(acao);
@@ -210,6 +279,7 @@ export function criarArmazem(transporte: Transporte) {
       cancelarMensagens = null;
       cancelarConexao = null;
       transporte.fechar();
+      envio = null;
       estado = estadoInicial();
       for (const ouvinte of ouvintes) ouvinte();
     },

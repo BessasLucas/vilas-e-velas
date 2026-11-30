@@ -6,10 +6,11 @@ import { criarArmazem } from './index';
 
 function preparar() {
   let receber: Receber = () => {};
+  let sequencia = 0;
   const transporte: Transporte = {
     conectar() {},
     fechar() {},
-    enviar: () => 'comando-1',
+    enviar: () => `comando-${++sequencia}`,
     enviarSala() {},
     desistir() {},
     aoReceber(callback) {
@@ -50,6 +51,136 @@ function preparar() {
 }
 
 describe('armazém da mesa', () => {
+  it.each(['confirmacao', 'recusa'])(
+    'uma %s antiga não libera nem altera o envio atual',
+    (resposta) => {
+      const { armazem, receber, avanco } = preparar();
+      armazem.enviar({ jogador: 0, tipo: 'padrao' });
+      receber({ ...avanco, id: 'comando-1' });
+      receber({ ...avanco, n: 2 });
+      expect(armazem.enviar({ jogador: 0, tipo: 'padrao' })).toBe('comando-2');
+      if (resposta === 'confirmacao') receber({ ...avanco, id: 'comando-1' });
+      else receber({ v: 1, tipo: 'recusa', id: 'comando-1', erro: { codigo: 'acaoIndisponivel' } });
+      expect(armazem.getSnapshot().enviando).toBe(true);
+      expect(armazem.getSnapshot().erro).toBeNull();
+      expect(armazem.enviar({ jogador: 0, tipo: 'padrao' })).toBeNull();
+      receber({ ...avanco, n: 3, id: 'comando-2' });
+      expect(armazem.getSnapshot().enviando).toBe(false);
+    },
+  );
+
+  it('confirmação persistida anterior à retomada reconhece o envio sem retroceder a fotografia', () => {
+    const { armazem, receber, avanco, inicio } = preparar();
+    armazem.enviar({ jogador: 0, tipo: 'padrao' });
+    receber({ ...inicio, n: 5, visao: { ...inicio.visao!, turno: 3 } });
+    expect(armazem.getSnapshot().enviando).toBe(true);
+    receber({ ...avanco, id: 'comando-1' });
+    expect(armazem.getSnapshot().enviando).toBe(false);
+    expect(armazem.getSnapshot().visao?.turno).toBe(3);
+    armazem.enviar({ jogador: 0, tipo: 'padrao' });
+    receber({ ...avanco, id: 'comando-1' });
+    expect(armazem.getSnapshot().enviando).toBe(true);
+  });
+
+  it('erro sem identificador continua visível sem confirmar o comando em trânsito', () => {
+    const { armazem, receber } = preparar();
+    armazem.enviar({ jogador: 0, tipo: 'padrao' });
+    receber({ v: 1, tipo: 'recusa', id: null, erro: { codigo: 'mensagemInvalida' } });
+    expect(armazem.getSnapshot().erro?.codigo).toBe('mensagemInvalida');
+    expect(armazem.getSnapshot().enviando).toBe(true);
+  });
+
+  it('preserva uma nova proposta no mesmo turno ao recusar a resposta da anterior', () => {
+    const { armazem, receber, avanco } = preparar();
+    const acoes = [{ tipo: 'responderTroca', alvos: { aceita: [false, true] } }];
+    const visao = { ...avanco.visao, fase: 'troca' as const };
+    const proposta = {
+      tipo: 'trocaProposta' as const,
+      turno: visao.turno,
+      autor: 1,
+      dados: { jogador: 1, oferta: { madeira: 1 }, pedido: { pedra: 1 } },
+    };
+    receber({ ...avanco, n: 1, visao, acoes, eventos: [{ ...proposta, n: 1 }] });
+    armazem.enviar({ tipo: 'responderTroca', jogador: 0, aceita: false });
+    receber({ ...avanco, n: 3, visao, acoes, eventos: [{ ...proposta, n: 3 }] });
+    receber({ v: 1, tipo: 'recusa', id: 'comando-1', erro: { codigo: 'acaoIndisponivel' } });
+    expect(armazem.getSnapshot().erro).toBeNull();
+    expect(armazem.getSnapshot().obrigatoria?.tipo).toBe('responderTroca');
+    expect(armazem.getSnapshot().escolha?.tipo).toBe('responderTroca');
+  });
+
+  it('resposta por prazo fecha a folha mesmo com a proposta ainda aberta para os outros', () => {
+    const { armazem, receber, avanco } = preparar();
+    const acoes = [{ tipo: 'responderTroca', alvos: { aceita: [false, true] } }];
+    receber({ ...avanco, acoes });
+    armazem.enviar({ tipo: 'responderTroca', jogador: 0, aceita: false });
+    receber({
+      ...avanco,
+      n: 1,
+      acoes,
+      visao: {
+        ...avanco.visao,
+        modulos: {
+          ...avanco.visao.modulos,
+          comercio: {
+            proposta: {
+              de: 1,
+              oferta: { madeira: 1 },
+              pedido: { pedra: 1 },
+              respostas: { 0: false, 2: null },
+            },
+          },
+        },
+      },
+    });
+    receber({ v: 1, tipo: 'recusa', id: 'comando-1', erro: { codigo: 'acaoIndisponivel' } });
+    expect(armazem.getSnapshot().erro).toBeNull();
+    expect(armazem.getSnapshot().obrigatoria).toBeNull();
+    expect(armazem.getSnapshot().escolha).toBeNull();
+    expect(armazem.getSnapshot().acoes).toEqual(acoes);
+  });
+
+  it.each(['responderTroca', 'descartar'])('fecha %s vencido sem culpar o jogador', (tipo) => {
+    const { armazem, receber, avanco } = preparar();
+    const acao = { tipo };
+    receber({ ...avanco, acoes: [acao] });
+    armazem.enviar({ tipo, jogador: 0 });
+    receber({ ...avanco, n: 1, acoes: [{ tipo: 'rolar' }] });
+    receber({ v: 1, tipo: 'recusa', id: 'comando-1', erro: { codigo: 'acaoIndisponivel' } });
+    expect(armazem.getSnapshot().erro).toBeNull();
+    expect(armazem.getSnapshot().escolha).toBeNull();
+    expect(armazem.getSnapshot().enviando).toBe(false);
+    expect(armazem.getSnapshot().acoes).toEqual([{ tipo: 'rolar' }]);
+  });
+
+  it('mantém a recusa corrigível quando a mesma troca ainda espera resposta', () => {
+    const { armazem, receber, avanco } = preparar();
+    receber({ ...avanco, acoes: [{ tipo: 'responderTroca' }] });
+    armazem.enviar({ tipo: 'responderTroca', jogador: 0, aceita: true });
+    receber({ v: 1, tipo: 'recusa', id: 'comando-1', erro: { codigo: 'acaoIndisponivel' } });
+    expect(armazem.getSnapshot().erro?.codigo).toBe('acaoIndisponivel');
+  });
+
+  it('não oculta falhas de conexão ou formato mesmo após acabar a decisão', () => {
+    const { armazem, receber, avanco } = preparar();
+    receber({ ...avanco, acoes: [{ tipo: 'descartar' }] });
+    armazem.enviar({ tipo: 'descartar', jogador: 0 });
+    receber({ ...avanco, n: 1 });
+    receber({ v: 1, tipo: 'recusa', id: 'comando-1', erro: { codigo: 'comandoMalformado' } });
+    expect(armazem.getSnapshot().erro?.codigo).toBe('comandoMalformado');
+  });
+
+  it('uma recusa antiga não fecha a nova decisão obrigatória', () => {
+    const { armazem, receber, avanco } = preparar();
+    receber({ ...avanco, acoes: [{ tipo: 'responderTroca' }] });
+    armazem.enviar({ tipo: 'responderTroca', jogador: 0, aceita: false });
+    const descarte = { tipo: 'descartar', limites: { quantidade: 2 } };
+    receber({ ...avanco, n: 1, acoes: [descarte] });
+    receber({ v: 1, tipo: 'recusa', id: 'comando-1', erro: { codigo: 'acaoIndisponivel' } });
+    expect(armazem.getSnapshot().erro).toBeNull();
+    expect(armazem.getSnapshot().escolha?.tipo).toBe('descartar');
+  });
+
   it('a confirmação da Casa invalida a escolha antiga mesmo sem mudar fase e turno', () => {
     const { armazem, receber, avanco, inicio } = preparar();
     const casa = inicio.acoes[0]!;
@@ -130,7 +261,10 @@ describe('armazém da mesa', () => {
     armazem.escolher({ tipo: acao.tipo, acao, parametros: { recursos: { madeira: 1 } } });
     receber({ ...avanco, n: 1, acoes: [acao] });
     expect(armazem.getSnapshot().escolha?.parametros).toEqual({ recursos: { madeira: 1 } });
-    receber({ ...avanco, n: 2, id: 'descarte-confirmado', acoes: [acao] });
+    receber({ ...avanco, n: 2, id: 'descarte-de-outro-envio', acoes: [acao] });
+    expect(armazem.getSnapshot().escolha?.parametros).toEqual({ recursos: { madeira: 1 } });
+    armazem.enviar({ jogador: 0, tipo: 'descartar', recursos: { madeira: 2 } });
+    receber({ ...avanco, n: 3, id: 'comando-1', acoes: [acao] });
     expect(armazem.getSnapshot().escolha?.parametros).toBeUndefined();
   });
 

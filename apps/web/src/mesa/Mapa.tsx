@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as EventoPonteiro } from 'react';
 import type { AcaoLegal, EventoVisivel, Json } from '@vivelas/motor';
 import type { SalaPublica, VisaoDinamica } from '@vivelas/protocolo';
@@ -14,6 +14,7 @@ import {
   escalaUtil,
   projetarPonto,
   revelarAlvo,
+  descontarSobreposicoes,
 } from './camera';
 import type { AreaLivre, Camera } from './camera';
 import { combinacoesNumero } from './medalhoes';
@@ -26,6 +27,7 @@ import {
 } from '../textos/mesa';
 import { nomeRecurso, nomeElemento } from '../textos';
 import { SimboloBrasao, nomesBrasoes } from './Icones';
+import './mapa.css';
 
 export interface LugarMapa {
   parametro: string;
@@ -67,10 +69,15 @@ export function Mapa({
   aoCancelar,
 }: Propriedades) {
   const recipiente = useRef<HTMLDivElement>(null),
-    svg = useRef<SVGSVGElement>(null);
+    svg = useRef<SVGSVGElement>(null),
+    tituloMapa = useRef<HTMLDivElement>(null),
+    controles = useRef<HTMLDivElement>(null);
+  const [sobreposicoes, setSobreposicoes] = useState<
+    Partial<Record<'titulo' | 'controles' | 'narracao', AreaLivre>>
+  >({});
   const [tamanho, setTamanho] = useState({ w: 375, h: 540 });
   const [camera, setCamera] = useState<Camera>(() =>
-    cameraRegiaoUtil(g, visao, assento, { x: 0, y: 0, largura: 375, altura: 540 }),
+    cameraRegiaoUtil(g, visao, assento, areaLivre ?? { x: 0, y: 0, largura: 375, altura: 540 }),
   );
   const cameraAtual = useRef(camera);
   cameraAtual.current = camera;
@@ -82,36 +89,69 @@ export function Mapa({
   const velocidade = useRef({ x: 0, y: 0 });
   const quadro = useRef(0),
     longo = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const livre = areaLivre ?? { x: 0, y: 0, largura: tamanho.w, altura: tamanho.h };
+  const livre = descontarSobreposicoes(
+    areaLivre ?? { x: 0, y: 0, largura: tamanho.w, altura: tamanho.h },
+    sobreposicoes,
+  );
+  const areaAnterior = useRef(livre);
   const escalaDeTrabalho = escalaUtil(g);
   const visaoGeral = verTudo || camera.escala < escalaDeTrabalho * 0.6;
-  const contextoAtual = useRef({ g, visao, assento });
-  contextoAtual.current = { g, visao, assento };
+  const contextoAtual = useRef({ g, visao, assento, livre });
+  contextoAtual.current = { g, visao, assento, livre };
   // Fotografias repetidas da mesma geografia não desfazem um gesto de aproximação.
   const identidadeMapa = JSON.stringify(g.terrenos.map((t) => [t.id, t.x, t.y, t.tipo, t.numero]));
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = recipiente.current;
     if (!el) return;
-    let anterior: { w: number; h: number } | null = null;
-    const obs = new ResizeObserver(([entrada]) => {
-      if (!entrada) return;
-      const { width: w, height: h } = entrada.contentRect;
-      if (!w || !h || (anterior?.w === w && anterior.h === h)) return;
-      setTamanho({ w, h });
-      const { g, visao, assento } = contextoAtual.current;
-      if (!anterior) {
-        setCamera(cameraRegiaoUtil(g, visao, assento, { x: 0, y: 0, largura: w, altura: h }));
-        setVerTudo(false);
-      } else {
-        const dx = (w - anterior.w) / 2,
-          dy = (h - anterior.h) / 2;
-        setCamera((c) => ({ ...c, x: c.x + dx, y: c.y + dy }));
+    const elementos = {
+      titulo: tituloMapa.current,
+      controles: controles.current,
+      narracao: el.parentElement?.querySelector('.narracao'),
+    };
+    const medir = () => {
+      const retangulo = el.getBoundingClientRect();
+      const proximas: typeof sobreposicoes = {};
+      for (const [nome, elemento] of Object.entries(elementos)) {
+        const r = elemento?.getBoundingClientRect();
+        if (r?.width && r.height)
+          proximas[nome as keyof typeof sobreposicoes] = {
+            x: r.left - retangulo.left,
+            y: r.top - retangulo.top,
+            largura: r.width,
+            altura: r.height,
+          };
       }
-      anterior = { w, h };
+      setSobreposicoes((atual) =>
+        JSON.stringify(atual) === JSON.stringify(proximas) ? atual : proximas,
+      );
+    };
+    const obs = new ResizeObserver((entradas) => {
+      const entrada = entradas.find((e) => e.target === el);
+      if (entrada) {
+        const { width: w, height: h } = entrada.contentRect;
+        if (w && h) setTamanho((atual) => (atual.w === w && atual.h === h ? atual : { w, h }));
+      }
+      medir();
     });
     obs.observe(el);
+    for (const elemento of Object.values(elementos)) if (elemento) obs.observe(elemento);
+    medir();
     return () => obs.disconnect();
   }, [identidadeMapa]);
+  useEffect(() => {
+    const { g, visao, assento, livre } = contextoAtual.current;
+    areaAnterior.current = livre;
+    setCamera(cameraRegiaoUtil(g, visao, assento, livre));
+    setVerTudo(false);
+  }, [identidadeMapa]);
+  useEffect(() => {
+    const anterior = areaAnterior.current;
+    const dx = livre.x + livre.largura / 2 - anterior.x - anterior.largura / 2;
+    const dy = livre.y + livre.altura / 2 - anterior.y - anterior.altura / 2;
+    areaAnterior.current = livre;
+    // Redimensionar ou abrir a folha conserva o zoom e o deslocamento feitos pelo jogador.
+    if (dx || dy) setCamera((c) => ({ ...c, x: c.x + dx, y: c.y + dy }));
+  }, [livre.x, livre.y, livre.largura, livre.altura]);
   const emFundacao = visao.fase === 'preparacao';
   const fundacaoAnterior = useRef(emFundacao);
   useEffect(() => {
@@ -131,11 +171,26 @@ export function Mapa({
   );
   const parametro = acao ? parametroMapa(acao) : null;
   const alvos = useMemo(() => lugaresDisponiveis(g, acoes, acao), [g, acoes, acao]);
-  const alvosTela = alvos.map((a) => ({
-    ...a,
-    x: a.x * camera.escala + camera.x,
-    y: a.y * camera.escala + camera.y,
-  }));
+  const alvosTela = alvos.map((a) => {
+    const aresta = g.arestas[String(a.valor)];
+    const segmento = aresta
+      ? {
+          a: projetarPonto(
+            { x: g.vertices[aresta.a]!.x, y: g.vertices[aresta.a]!.y * 0.72 },
+            camera,
+          ),
+          b: projetarPonto(
+            { x: g.vertices[aresta.b]!.x, y: g.vertices[aresta.b]!.y * 0.72 },
+            camera,
+          ),
+        }
+      : undefined;
+    return {
+      ...a,
+      ...projetarPonto(a, camera),
+      ...(segmento ? { segmento } : {}),
+    };
+  });
   const brasao = (id: number) =>
     sala?.assentos.find((a) => a.assento === id)?.brasao ?? nomesBrasoes[id % 6]!;
   const cor = (id: number) =>
@@ -393,7 +448,7 @@ export function Mapa({
       data-camera-y={camera.y}
       data-visao-geral={visaoGeral}
     >
-      <div className="mapa-titulo">
+      <div className="mapa-titulo" ref={tituloMapa}>
         <span>✦</span>
         <div>
           <small>{t.arquipelago}</small>
@@ -569,9 +624,7 @@ export function Mapa({
             const a = g.arestas[id];
             if (!a || l.dono === null || !l.peca) return null;
             const va = g.vertices[a.a]!,
-              vb = g.vertices[a.b]!,
-              x = (va.x + vb.x) / 2,
-              y = (va.y + vb.y) * 0.36;
+              vb = g.vertices[a.b]!;
             return (
               <g
                 className={`peca-colocada ${novasPecas.has(id) ? 'peca-surgindo' : ''}`}
@@ -580,63 +633,14 @@ export function Mapa({
                 data-peca={l.peca}
                 data-dono={l.dono}
               >
-                <line
-                  x1={va.x}
-                  y1={va.y * 0.72}
-                  x2={vb.x}
-                  y2={vb.y * 0.72}
-                  stroke="#15231f"
-                  strokeWidth="8"
+                <DesenhoLigacao
+                  peca={l.peca}
+                  dono={l.dono}
+                  cor={cor(l.dono)}
+                  densidade={densidade}
+                  a={{ x: va.x, y: va.y * 0.72 }}
+                  b={{ x: vb.x, y: vb.y * 0.72 }}
                 />
-                <line
-                  x1={va.x}
-                  y1={va.y * 0.72}
-                  x2={vb.x}
-                  y2={vb.y * 0.72}
-                  stroke={cor(l.dono)}
-                  strokeWidth="5"
-                  strokeDasharray={
-                    [undefined, '9 3', '2 3', '10 3 2 3', '4 3', '12 3 4 3'][l.dono % 6]
-                  }
-                />
-                {l.peca === 'rota' && (
-                  <image
-                    href={pecaSrc('rota', l.dono, densidade)}
-                    x={-Math.hypot(vb.x - va.x, (vb.y - va.y) * 0.72) / 2}
-                    y={-9}
-                    width={Math.hypot(vb.x - va.x, (vb.y - va.y) * 0.72)}
-                    height={18}
-                    transform={`translate(${x} ${y}) rotate(${(Math.atan2((vb.y - va.y) * 0.72, vb.x - va.x) * 180) / Math.PI})`}
-                    preserveAspectRatio="none"
-                  />
-                )}
-                {l.peca === 'rota' && (
-                  <line
-                    x1={va.x}
-                    y1={va.y * 0.72}
-                    x2={vb.x}
-                    y2={vb.y * 0.72}
-                    stroke={cor(l.dono)}
-                    strokeWidth="2.5"
-                    pointerEvents="none"
-                  />
-                )}
-                {l.peca === 'barco' && (
-                  <image
-                    href={pecaSrc('barco', l.dono, densidade)}
-                    x={x - 20}
-                    y={y - 27}
-                    width="40"
-                    height="40"
-                  />
-                )}
-                <g
-                  transform={`translate(${x + (l.peca === 'barco' ? 12 : 0)} ${y}) scale(${(0.55 * Math.min(1, camera.escala / escalaDeTrabalho)) / camera.escala})`}
-                  color="#fff3ce"
-                >
-                  <circle r="14" fill={cor(l.dono)} stroke="#10251c" strokeWidth="2" />
-                  <SimboloBrasao nome={brasao(l.dono)} />
-                </g>
               </g>
             );
           })}
@@ -694,6 +698,41 @@ export function Mapa({
         {!visaoGeral &&
           alvosTela.map((a) => {
             const escolhido = parametro && selecionado[parametro] === a.valor;
+            const acessibilidade = {
+              tabIndex: 0,
+              role: 'button',
+              'aria-label': descreverLugar(g, a.parametro, a.valor),
+              'data-alvo': a.id,
+              onKeyDown: (e: React.KeyboardEvent<SVGElement>) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  aoSelecionar(a);
+                }
+              },
+            };
+            if (a.segmento) {
+              const linha = {
+                x1: a.segmento.a.x,
+                y1: a.segmento.a.y,
+                x2: a.segmento.b.x,
+                y2: a.segmento.b.y,
+              };
+              return (
+                <g key={a.id} className={`alvo-aresta ${escolhido ? 'selecionado' : ''}`}>
+                  <line {...linha} className="alvo-aresta-contorno" />
+                  <line {...linha} className="alvo-aresta-luz" data-aresta-alvo={a.valor} />
+                  <rect
+                    {...acessibilidade}
+                    x={Math.min(linha.x1, linha.x2) - 22}
+                    y={Math.min(linha.y1, linha.y2) - 22}
+                    width={Math.abs(linha.x2 - linha.x1) + 44}
+                    height={Math.abs(linha.y2 - linha.y1) + 44}
+                    fill="transparent"
+                    stroke="none"
+                  />
+                </g>
+              );
+            }
             return (
               <g
                 key={a.id}
@@ -708,16 +747,7 @@ export function Mapa({
                   height="44"
                   fill="transparent"
                   stroke="none"
-                  tabIndex={0}
-                  role="button"
-                  aria-label={descreverLugar(g, a.parametro, a.valor)}
-                  data-alvo={a.id}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      aoSelecionar(a);
-                    }
-                  }}
+                  {...acessibilidade}
                 />
               </g>
             );
@@ -733,7 +763,7 @@ export function Mapa({
           >
             <circle className="anel-fundo" r="27" />
             <circle className="anel-selecao" r="25" />
-            {tipoPrevia && (
+            {tipoPrevia && !['rota', 'barco'].includes(tipoPrevia) && (
               <image
                 href={pecaSrc(tipoPrevia, assento ?? visao.atual, densidade)}
                 x="-22"
@@ -747,10 +777,42 @@ export function Mapa({
                 ♜
               </text>
             )}
-            <g transform="translate(22 -22) scale(.6)" color="#fff3ce">
-              <circle r="15" fill={cor(assento ?? visao.atual)} stroke="#fff3ce" strokeWidth="2" />
-              <SimboloBrasao nome={brasao(assento ?? visao.atual)} />
-            </g>
+            {tipoPrevia &&
+              ['rota', 'barco'].includes(tipoPrevia) &&
+              (() => {
+                const aresta = g.arestas[String(parametro ? selecionado[parametro] : '')];
+                if (!aresta) return null;
+                const a = projetarPonto(
+                  { x: g.vertices[aresta.a]!.x, y: g.vertices[aresta.a]!.y * 0.72 },
+                  camera,
+                );
+                const b = projetarPonto(
+                  { x: g.vertices[aresta.b]!.x, y: g.vertices[aresta.b]!.y * 0.72 },
+                  camera,
+                );
+                const centro = projetarPonto(alvoSelecionado, camera);
+                return (
+                  <DesenhoLigacao
+                    peca={tipoPrevia}
+                    dono={assento ?? visao.atual}
+                    cor={cor(assento ?? visao.atual)}
+                    densidade={densidade}
+                    a={{ x: a.x - centro.x, y: a.y - centro.y }}
+                    b={{ x: b.x - centro.x, y: b.y - centro.y }}
+                  />
+                );
+              })()}
+            {tipoPrevia && ['casa', 'cabecote'].includes(tipoPrevia) && (
+              <g transform="translate(22 -22) scale(.6)" color="#fff3ce">
+                <circle
+                  r="15"
+                  fill={cor(assento ?? visao.atual)}
+                  stroke="#fff3ce"
+                  strokeWidth="2"
+                />
+                <SimboloBrasao nome={brasao(assento ?? visao.atual)} />
+              </g>
+            )}
           </g>
         )}
       </svg>
@@ -765,7 +827,7 @@ export function Mapa({
           ))}
         </div>
       )}
-      <div className="mapa-controles">
+      <div className="mapa-controles" ref={controles}>
         <button aria-label={t.afastar} onClick={() => zoom(1 / 1.4)}>
           −
         </button>
@@ -793,5 +855,83 @@ export function Mapa({
         </p>
       )}
     </div>
+  );
+}
+
+/** A estrada usa a arte derivada de estrada.webp; o brasão pertence somente às construções. */
+function DesenhoLigacao({
+  peca,
+  dono,
+  cor,
+  densidade,
+  a,
+  b,
+}: {
+  peca: string;
+  dono: number;
+  cor: string;
+  densidade: 1 | 2 | 3;
+  a: { x: number; y: number };
+  b: { x: number; y: number };
+}) {
+  const x = (a.x + b.x) / 2,
+    y = (a.y + b.y) / 2;
+  const comprimento = Math.hypot(b.x - a.x, b.y - a.y);
+  const angulo = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+  if (peca === 'barco')
+    return (
+      <g transform={`translate(${x} ${y})`}>
+        <ellipse
+          className="marca-barco"
+          cx="0"
+          cy="4"
+          rx="18"
+          ry="6"
+          fill={cor}
+          stroke="#fff3ce"
+          strokeWidth="1.5"
+        />
+        <image
+          className="arte-barco"
+          href={pecaSrc('barco', dono, densidade)}
+          x="-23"
+          y="-35"
+          width="46"
+          height="46"
+        />
+      </g>
+    );
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${angulo})`}>
+      <line
+        x1={-comprimento / 2}
+        x2={comprimento / 2}
+        y1="0"
+        y2="0"
+        stroke="#13251f"
+        strokeWidth="17"
+        strokeLinecap="round"
+      />
+      <image
+        className="arte-rota"
+        href={pecaSrc('rota', dono, densidade)}
+        x={-comprimento / 2}
+        y="-8"
+        width={comprimento}
+        height="16"
+        preserveAspectRatio="none"
+      />
+      <line
+        className="filete-jogador"
+        x1={-comprimento / 2}
+        x2={comprimento / 2}
+        y1="6"
+        y2="6"
+        stroke={cor}
+        strokeWidth="3"
+        strokeDasharray={[undefined, '9 3', '2 3', '10 3 2 3', '4 3', '12 3 4 3'][dono % 6]}
+        strokeLinecap="round"
+      />
+    </g>
   );
 }

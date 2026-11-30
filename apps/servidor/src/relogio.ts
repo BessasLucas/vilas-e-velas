@@ -1,7 +1,7 @@
 /** Guarda prazos, faltas, alarmes e decisões de bot; nunca autentica ou escreve no D1. */
 import { botMinimo, criarBot } from '@vivelas/bots';
 import { acaoPadrao, acoesLegais, pendencias, visao } from '@vivelas/motor';
-import type { Comando, Estado } from '@vivelas/motor';
+import type { Comando, Estado, Pendencia } from '@vivelas/motor';
 import { guardarMeta, proximoComando } from './armazenamento.js';
 import { transmitirFim, transmitirPresenca, transmitirSala } from './conexoes.js';
 import type { MetaPartida } from './partida-modelo.js';
@@ -18,6 +18,31 @@ type ExecutarComando = (
   id: string,
   remetente: WebSocket | null,
 ) => Estado;
+
+function ehBot(meta: MetaPartida, jogador: number): boolean {
+  return meta.sala.assentos.some((assento) => assento.assento === jogador && assento.bot);
+}
+
+/** A política de tempo protege respostas humanas; a legalidade continua no motor. */
+function aguardaHumano(
+  meta: MetaPartida,
+  pendencia: Pendencia,
+  atuais: Pendencia[] = meta.prazos,
+): boolean {
+  return (
+    pendencia.tipo === 'troca' &&
+    ehBot(meta, pendencia.jogador) &&
+    atuais.some((atual) => atual.tipo === 'responderTroca' && !ehBot(meta, atual.jogador))
+  );
+}
+
+function proximoBot(meta: MetaPartida, estado: Estado): Pendencia | undefined {
+  const atuais = pendencias(estado);
+  // Descartes e respostas individuais não encerram a pendência dos outros assentos.
+  return atuais.find(
+    (pendencia) => ehBot(meta, pendencia.jogador) && !aguardaHumano(meta, pendencia, atuais),
+  );
+}
 
 export function atualizarPrazos(
   relogioSistema: Relogio,
@@ -50,12 +75,7 @@ export function atualizarBot(
   estado: Estado | null,
   renovar = false,
 ): void {
-  const existe = Boolean(
-    estado &&
-    pendencias(estado).some((pendencia) =>
-      meta.sala.assentos.some((assento) => assento.assento === pendencia.jogador && assento.bot),
-    ),
-  );
+  const existe = Boolean(estado && proximoBot(meta, estado));
   meta.proximoBotEm = existe
     ? !renovar && meta.proximoBotEm !== null
       ? meta.proximoBotEm
@@ -73,7 +93,9 @@ export async function agendar(contexto: ContextoRelogio, meta: MetaPartida): Pro
       tempos.push(meta.semHumanosDesde + meta.sala.config.relogio.abandonoMs);
     }
     if (!meta.sala.pausada) {
-      tempos.push(...meta.prazos.map((prazo) => prazo.venceEm));
+      tempos.push(
+        ...meta.prazos.filter((prazo) => !aguardaHumano(meta, prazo)).map((prazo) => prazo.venceEm),
+      );
       if (meta.proximoBotEm !== null) tempos.push(meta.proximoBotEm);
     }
   }
@@ -110,8 +132,12 @@ export function processarAlarme(
   }
   if (estado && meta.sala.estado === 'em_jogo' && !meta.sala.pausada) {
     // Uma decisão expirada pode remover a pendência seguinte.
-    const vencidos = meta.prazos.filter((prazo) => prazo.venceEm <= agora);
+    // No mesmo instante, recusas por prazo antecedem o encerramento do proponente.
+    const vencidos = meta.prazos
+      .filter((prazo) => prazo.venceEm <= agora)
+      .sort((a, b) => Number(a.tipo === 'troca') - Number(b.tipo === 'troca'));
     for (const prazo of vencidos) {
+      if (aguardaHumano(meta, prazo, pendencias(estado))) continue;
       if (
         !meta.prazos.some(
           (atual) =>
@@ -139,9 +165,7 @@ export function processarAlarme(
       meta.proximoBotEm <= agora &&
       meta.sala.estado === 'em_jogo'
     ) {
-      const pendente = pendencias(estado).find((pendencia) =>
-        meta.sala.assentos.some((assento) => assento.assento === pendencia.jogador && assento.bot),
-      );
+      const pendente = proximoBot(meta, estado);
       if (pendente) {
         const visaoDoBot = visao(estado, pendente.jogador);
         const acoesDoBot = acoesLegais(estado, pendente.jogador);

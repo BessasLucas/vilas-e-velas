@@ -133,11 +133,32 @@ export function aproximarAlvos(
 /** Mantém peça e anel fora da folha, do título, da narração e dos controles. */
 export function revelarAlvo(camera: Camera, alvo: PontoMapa, area: AreaLivre): Camera {
   const p = projetarPonto(alvo, camera);
-  const minX = area.x + Math.min(44, area.largura / 3),
-    maxX = area.x + Math.max(area.largura / 2, area.largura - 80),
-    minY = area.y + Math.min(100, area.altura / 3),
-    maxY = area.y + Math.max(area.altura / 2, area.altura - 52);
+  const margemX = Math.min(44, area.largura / 2);
+  const minX = area.x + margemX,
+    maxX = area.x + area.largura - margemX,
+    minY = area.y + Math.min(48, area.altura / 2),
+    maxY = area.y + area.altura - Math.min(36, area.altura / 2);
   const x = Math.max(minX, Math.min(maxX, p.x)),
     y = Math.max(minY, Math.min(maxY, p.y));
   return { ...camera, x: camera.x + x - p.x, y: camera.y + y - p.y };
+}
+
+/** Reserva apenas as faixas ocupadas por controles visíveis dentro da área acima da folha. */
+export function descontarSobreposicoes(
+  area: AreaLivre,
+  elementos: Partial<Record<'titulo' | 'controles' | 'narracao', AreaLivre>>,
+): AreaLivre {
+  const esquerda = area.x;
+  let topo = area.y,
+    direita = area.x + area.largura,
+    baixo = area.y + area.altura;
+  const toca = (r: AreaLivre) =>
+    r.x < direita && r.x + r.largura > esquerda && r.y < baixo && r.y + r.altura > topo;
+  const titulo = elementos.titulo,
+    controles = elementos.controles,
+    narracao = elementos.narracao;
+  if (titulo && toca(titulo)) topo = Math.min(baixo, titulo.y + titulo.altura + 12);
+  if (controles && toca(controles)) direita = Math.max(esquerda, controles.x - 12);
+  if (narracao && toca(narracao)) baixo = Math.max(topo, narracao.y - 12);
+  return { x: esquerda, y: topo, largura: direita - esquerda, altura: baixo - topo };
 }

@@ -360,8 +360,8 @@ async function anexarDiagnostico(
   );
 }
 
-async function confirmar(pagina: Page): Promise<boolean> {
-  const principal = pagina.getByTestId('acao-principal');
+async function confirmar(pagina: Page, controle?: Locator): Promise<boolean> {
+  const principal = controle ?? pagina.getByTestId('acao-principal');
   if (!(await principal.isEnabled())) return false;
   const evento = await pagina.locator('.mesa').getAttribute('data-evento');
   await principal.tap();
@@ -378,7 +378,9 @@ async function confirmar(pagina: Page): Promise<boolean> {
       },
     )
     .not.toBe(evento);
-  await expect(principal).not.toHaveText('Aguardando confirmação da jogada…');
+  await expect(pagina.getByTestId('acao-principal')).not.toHaveText(
+    'Aguardando confirmação da jogada…',
+  );
   memoria(pagina).escolhas++;
   return true;
 }
@@ -400,7 +402,9 @@ async function executarUmaAcao(pagina: Page): Promise<boolean> {
   const rotulo = (await principal.innerText()).trim();
   if (rotulo === 'Aguardando confirmação da jogada…' || (await pagina.locator('.conexao').count()))
     return false;
-  if (rotulo === 'Explorar e planejar') return false;
+  if (rotulo === 'Explorar e planejar' || rotulo.startsWith('Vez de ')) return false;
+  if (rotulo === 'Escolha Aceitar ou Recusar')
+    return confirmar(pagina, pagina.getByRole('button', { name: 'Recusar', exact: true }));
   if (rotulo === 'Rolar os dados') {
     memoria(pagina).ligacoesNoTurno = 0;
     return confirmar(pagina);
