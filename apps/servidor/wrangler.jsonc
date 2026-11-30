@@ -38,8 +38,8 @@
         "AMBIENTE": "producao",
         "ACCESS_TEAM_DOMAIN": "vivelas.cloudflareaccess.com",
         // AUD da aplicação do Cloudflare Access que protege beta.vivelas.com.br (não é segredo).
-        // Enquanto estiver vazio, o servidor recusa todo pedido com 401.
-        "ACCESS_AUD": "",
+        // Sem ele o servidor recusa todo pedido com 401.
+        "ACCESS_AUD": "fa352aeceeaaee2893fe44728b19d30dbf0f03e3a50e7db238cba04701d47f9d",
       },
       "durable_objects": {
         "bindings": [{ "name": "PARTIDA", "class_name": "PartidaDO" }],
