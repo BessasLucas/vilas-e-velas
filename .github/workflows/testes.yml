@@ -1,0 +1,24 @@
+name: Testes
+
+# Roda a cada pedido de mudança e a cada entrada na main: os testes do servidor de salas
+# e uma bateria de mapas e de partidas inteiras jogadas por bots.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test

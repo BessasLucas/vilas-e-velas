@@ -4,7 +4,7 @@
   "private": true,
   "description": "Arquipélagos de São Telmo, com partidas locais e salas online.",
   "scripts": {
-    "test": "node --test online/*.test.*",
+    "test": "node --test online/*.test.* testes/*.test.cjs",
     "build": "node scripts/build.mjs",
     "dev": "npm run build && node scripts/servidor.mjs"
   },

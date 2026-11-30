@@ -203,3 +203,13 @@ button.desfazer:hover {background:#f6e3bb}
 .dados-stats small {opacity:.8}
 .mapa-codigo {margin:0 0 8px; font-size:12px; color:#b9b39e}
 .mapa-codigo b {color:#f1ecd9}
+/* ---------- fim de jogo: origem dos pontos e gráfico ---------- */
+.cartao-fim li {flex-wrap:wrap}
+.cartao-fim li > b {flex:1}
+.fim-origem {flex-basis:100%; display:flex; flex-wrap:wrap; gap:3px 10px; padding-left:17px; font-size:12px; color:#cfc9b4}
+.fim-origem b {color:#efd6a3}
+.fim-grafico {margin:12px 0 4px}
+.fim-grafico figcaption {font-size:12px; color:#b9b39e; margin-bottom:4px}
+.fim-grafico svg {display:block; width:100%; height:92px; background:#0f1a15; border:1px solid #4a5a4c; border-radius:3px}
+.fim-grafico polyline {fill:none; stroke-width:2.2; stroke-linejoin:round; vector-effect:non-scaling-stroke}
+.fim-grafico .meta {stroke:#efd6a3; stroke-width:1; stroke-dasharray:4 4; vector-effect:non-scaling-stroke; opacity:.6}

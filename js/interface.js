@@ -148,7 +148,7 @@
           <option value="humano"${p.tipo === 'humano' ? ' selected' : ''}>Humano</option>
           <option value="bot-facil">Bot fácil</option>
           <option value="bot"${p.tipo === 'bot' ? ' selected' : ''}>Bot normal</option>
-          <option value="bot-dificil" title="Joga como o normal, mira mais em quem está na frente e começa com 1 Madeira, 1 Barro, 1 Feno e 1 Ovelha a mais">Bot difícil</option>
+          <option value="bot-dificil" title="Simula as próximas rodadas antes de cada jogada e de cada troca. Pensa um pouco mais a cada vez.">Bot difícil</option>
           <option value="fora"${p.tipo === 'fora' ? ' selected' : ''}>Não joga</option>
         </select>
       </div>`).join('') + `
@@ -1363,17 +1363,43 @@
       return;
     }
     const vencedor = jogo.jogadores[jogo.vencedor];
-    const linhas = [...jogo.jogadores].sort((a, b) => pontosFinais(b) - pontosFinais(a)).map(j => {
-      const reliquias = pontosFinais(j) - j.pontos;
-      return `<li style="--cor:${j.cor}"><span class="bolinha"></span><b>${j.nome}</b>
-        <small>${reliquias ? `${plural(reliquias, 'Relíquia revelada', 'Relíquias reveladas')}` : ''}</small>
-        <span class="pontos">${pontosFinais(j)}</span></li>`;
-    }).join('');
+    // De onde vieram os pontos de cada um: tudo o que está à vista no mapa e no placar, mais as Relíquias.
+    const origem = j => {
+      const pecas = R.contarPecas(jogo, j.id);
+      return [
+        [pecas.postos, plural(pecas.postos, 'Casa', 'Casas')],
+        [2 * pecas.cidadelas, plural(pecas.cidadelas, 'Cabeçote', 'Cabeçotes')],
+        [3 * pecas.bastioes, plural(pecas.bastioes, 'Bastião', 'Bastiões')],
+        [j.tecnologias.length, plural(j.tecnologias.length, 'pesquisa', 'pesquisas')],
+        [(j.pioneiro || 0) * R.PONTOS_PIONEIRO, 'Pioneiro'],
+        [jogo.donoRede === j.id ? R.PONTOS_REDE : 0, 'Maior Rede'],
+        [(j.defesas || 0) * R.PONTOS_DEFENSOR, 'Defensor'],
+        [j.pontosContratos || 0, 'Contratos'],
+        [pontosFinais(j) - j.pontos, plural(pontosFinais(j) - j.pontos, 'Relíquia', 'Relíquias')],
+      ].filter(([pontos]) => pontos > 0).map(([pontos, nome]) => `<span><b>+${pontos}</b> ${nome}</span>`).join('');
+    };
+    const linhas = [...jogo.jogadores].sort((a, b) => pontosFinais(b) - pontosFinais(a)).map(j =>
+      `<li style="--cor:${j.cor}"><span class="bolinha"></span><b>${j.nome}</b>
+        <span class="pontos">${pontosFinais(j)}</span>
+        <div class="fim-origem">${origem(j)}</div></li>`).join('');
+    // Evolução dos pontos visíveis, turno a turno.
+    const historia = Array.isArray(jogo.historicoPontos) ? [...jogo.historicoPontos, jogo.jogadores.map(j => j.pontos)] : [];
+    let grafico = '';
+    if (historia.length > 2) {
+      const L = 300, A = 84, teto = Math.max(R.PONTOS_VITORIA, ...historia.flat());
+      const ponto = (valor, i) => `${(i / (historia.length - 1) * L).toFixed(1)},${(A - valor / teto * A).toFixed(1)}`;
+      grafico = `<figure class="fim-grafico"><figcaption>Pontos à vista, turno a turno</figcaption>
+        <svg viewBox="-2 -4 ${L + 4} ${A + 8}" preserveAspectRatio="none" role="img" aria-label="Evolução dos pontos de cada jogador">
+          <line x1="0" x2="${L}" y1="${A - R.PONTOS_VITORIA / teto * A}" y2="${A - R.PONTOS_VITORIA / teto * A}" class="meta"/>
+          ${jogo.jogadores.map(j => `<polyline points="${historia.map((h, i) => ponto(h[j.id] || 0, i)).join(' ')}" style="stroke:${j.cor}"/>`).join('')}
+        </svg></figure>`;
+    }
     el.innerHTML = `
       <div class="cartao-fim" role="dialog" aria-label="Fim de jogo" style="--cor:${vencedor.cor}">
         <p class="sobretitulo">Fim de jogo · turno ${jogo.turno}</p>
         <h2>${vencedor.nome} venceu</h2>
         <ol>${linhas}</ol>
+        ${grafico}
         <button class="primario" data-acao="nova">Nova partida</button>
         <button data-acao="fechar-fim">Ver o mapa</button>
       </div>`;
@@ -1597,7 +1623,7 @@
       // Partidas salvas antes dos estilos de arquipélago não têm "estilo": foram geradas pelo clássico.
       const estilo = Object.hasOwn(R.ESTILOS, e.estilo || '') ? e.estilo : 'classico';
       const base = R.novoJogo({jogadores, semente: e.semente, mapa: e.formato, estilo, enxame: !!e.enxame, contratos: !!e.contratos});
-      if (!base.setores[e.anomalia] || Object.keys(base).some(k => !['rng', 'setores', 'mares', 'entrepostos', 'vertices', 'arestas', 'estilo', 'rolagens'].includes(k) && !Object.hasOwn(e, k))) return null;
+      if (!base.setores[e.anomalia] || Object.keys(base).some(k => !['rng', 'setores', 'mares', 'entrepostos', 'vertices', 'arestas', 'estilo', 'rolagens', 'historicoPontos'].includes(k) && !Object.hasOwn(e, k))) return null;
       for (const v of s.construcoes) {
         if (!Object.hasOwn(base.vertices, v.id) || (v.dono !== null && !jogadores[v.dono]) ||
             ![0, 1, 2, 3].includes(v.nivel) || (v.sentinela && !jogadores[v.sentinela.dono])) return null;
