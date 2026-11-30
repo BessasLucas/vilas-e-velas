@@ -1,0 +1,13 @@
+{
+  "name": "vilas-e-velas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Arquipélagos de São Telmo, com partidas locais e salas online.",
+  "scripts": {
+    "test": "node --test online/*.test.*",
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && node scripts/servidor.mjs"
+  },
+  "engines": { "node": ">=22.13" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}

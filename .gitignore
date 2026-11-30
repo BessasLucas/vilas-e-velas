@@ -6,3 +6,6 @@ _backup-*/
 *.bak
 Thumbs.db
 .DS_Store
+node_modules/
+dist/
+.vivelas-local/

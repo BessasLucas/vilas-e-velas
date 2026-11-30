@@ -1,8 +1,14 @@
 # Vilas e Velas
 
-Jogo de tabuleiro em ilhas hexagonais, para navegador. Cada partida sorteia um arquipélago novo; você funda Casas, ergue Cabeçotes, lança Barcos e disputa 12 pontos contra bots ou outras pessoas no mesmo computador.
+Jogo de tabuleiro em ilhas hexagonais, para navegador. Cada partida sorteia um arquipélago novo. Você funda Casas, ergue Cabeçotes, lança Barcos e disputa 12 pontos.
 
-Feito só com HTML, CSS e JavaScript: não precisa instalar nem compilar nada.
+[Jogar Vilas e Velas](https://vilas-e-velas-sao-telmo.pink-moth-5473.chatgpt.site/)
+
+## Jogar com amigos
+
+Abra **Jogar com amigos**, escolha seu nome e crie uma sala. Envie o convite pelo botão **Copiar convite** ou compartilhe o código de sete caracteres. O anfitrião inicia quando houver de duas a quatro pessoas. Cada jogador controla seu próprio assento no celular ou no computador. Reabra o convite no mesmo navegador para retomar a partida. Salas expiram após 30 dias sem jogadas.
+
+Em **Jogar neste aparelho**, você também pode jogar contra os bots ou dividir o mesmo navegador. Esse modo funciona com arquivos estáticos.
 
 Na vista **Geral**, o contorno de cada hexágono acompanha as fronteiras onde se constroem estradas e barcos. Use **Território** para se aproximar. Os pontos embaixo dos números indicam quantas das 36 combinações de dois dados produzem naquele terreno. Os ícones de recursos do mapa também aparecem nas cartas e durante a coleta.
 
@@ -15,6 +21,8 @@ powershell -ExecutionPolicy Bypass -File .\servidor.ps1 -Raiz . -Porta 8123
 ```
 
 Depois abra `http://localhost:8123` no navegador. Qualquer outro servidor de arquivos estáticos também serve.
+
+Para desenvolver o modo de salas, use Node.js 22.13 ou superior. Rode `npm ci`, `npm test` e `npm run dev`. O servidor em `http://127.0.0.1:8123` usa SQLite em `.vivelas-local/`. A versão hospedada mantém os assentos e as jogadas em D1.
 
 ## Onde fica cada coisa
 
@@ -29,6 +37,7 @@ Depois abra `http://localhost:8123` no navegador. Qualquer outro servidor de arq
 | `expedicao/` | Renderização do tabuleiro, navegação, probabilidade, símbolos e colheita |
 | `assets/` | Paisagens, fronteiras, construções e formações da cavalaria |
 | `atlas.html` | Atlas de São Telmo, com os cenários para explorar |
+| `online/` | Servidor das salas, comandos de jogo, projeções privadas e esquema do banco |
 
 ## Como contribuir sem sobrepor o trabalho de ninguém
 
