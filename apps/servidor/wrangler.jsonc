@@ -1,6 +1,13 @@
+// Servidor de partidas do Vilas e Velas. Contrato em docs/servidor.md.
+//
+// O nível de cima é o que os testes e o `npm run dev:servidor` usam: banco local,
+// sem arquivos estáticos e sem domínio. A publicação usa o ambiente `beta`:
+//   npm run build:web && npx wrangler deploy --env beta   (dentro de apps/servidor)
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "vivelas-mesa",
+  // Conta Cloudflare exclusiva do vivelas: com o login de outra conta o deploy falha.
+  "account_id": "4148ce9b96bfcdd52f24080c1988e360",
   "main": "src/worker.ts",
   "compatibility_date": "2026-11-30",
   "vars": {
@@ -20,11 +27,39 @@
       "migrations_dir": "migrations",
     },
   ],
-  // Ative quando apps/web/dist existir; o Worker autentica também os assets:
-  // ,"assets": {
-  //   "directory": "../web/dist",
-  //   "binding": "ASSETS",
-  //   "not_found_handling": "single-page-application",
-  //   "run_worker_first": true
-  // }
+  "env": {
+    "beta": {
+      "name": "vivelas-mesa",
+      // Só existe em beta.vivelas.com.br; nenhuma URL *.workers.dev fica pública.
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [{ "pattern": "beta.vivelas.com.br", "custom_domain": true }],
+      "vars": {
+        "AMBIENTE": "producao",
+        "ACCESS_TEAM_DOMAIN": "vivelas.cloudflareaccess.com",
+        // AUD da aplicação do Cloudflare Access que protege beta.vivelas.com.br (não é segredo).
+        // Enquanto estiver vazio, o servidor recusa todo pedido com 401.
+        "ACCESS_AUD": "",
+      },
+      "durable_objects": {
+        "bindings": [{ "name": "PARTIDA", "class_name": "PartidaDO" }],
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "vivelas-mesa",
+          "database_id": "e44fb6ab-b54b-4e55-81ed-ec6a8f7f2c23",
+          "migrations_dir": "migrations",
+        },
+      ],
+      // A mesa (apps/web/dist) é servida pelo próprio Worker, que autentica antes de entregar.
+      "assets": {
+        "directory": "../web/dist",
+        "binding": "ASSETS",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": true,
+      },
+      "observability": { "enabled": true },
+    },
+  },
 }
