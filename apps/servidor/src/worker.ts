@@ -49,8 +49,18 @@ async function encontrarReserva(
     .bind(valor)
     .first<ReservaPersistida>();
 }
-async function identidade(env: Env): Promise<Identidade> {
-  if (env.AMBIENTE === 'dev') {
+function hostDeDesenvolvimento(host: string): boolean {
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '[::1]' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.test')
+  );
+}
+
+async function identidade(env: Env, host: string): Promise<Identidade> {
+  if (env.AMBIENTE === 'dev' && hostDeDesenvolvimento(host)) {
     const { IdentidadeLocal } = await import('./identidade-local.js');
     return new IdentidadeLocal();
   }
@@ -75,7 +85,7 @@ export async function atender(
     const websocket = pedido.headers.get('Upgrade')?.toLowerCase() === 'websocket';
     if ((altera || websocket) && origem !== null && origem !== url.origin)
       return erroHttp('origemInvalida', 403);
-    const credencial = await (await identidade(env)).identificar(pedido);
+    const credencial = await (await identidade(env, url.hostname)).identificar(pedido);
     if (!credencial) return erroHttp('naoAutenticado', 401);
     const usuario = await obterUsuario(env.DB, credencial, relogio.agora());
     const { pathname } = url;

@@ -16,7 +16,7 @@
 - Produção: o site fica atrás do Cloudflare Access. O Worker valida o cabeçalho `Cf-Access-Jwt-Assertion` contra as chaves públicas de `https://<ACCESS_TEAM_DOMAIN>/cdn-cgi/access/certs`, conferindo assinatura, `aud` (`ACCESS_AUD`), emissor e validade. Pedido sem JWT válido recebe 401, mesmo que tenha passado pelo Access.
 - O usuário é encontrado ou criado em `usuarios` pelo par (provedor, sujeito). O e-mail é guardado para suporte e nunca é enviado a outros jogadores.
 - O assento pertence ao usuário. Voltar à partida de outro aparelho funciona sem código extra.
-- Desenvolvimento: `IdentidadeLocal` aceita um cabeçalho `X-Dev-Usuario` somente quando a variável `AMBIENTE` é `dev`. Em produção essa implementação não é carregada.
+- Desenvolvimento: `IdentidadeLocal` aceita um cabeçalho `X-Dev-Usuario` somente quando a variável `AMBIENTE` é `dev` **e** o host do pedido é `localhost`, `127.0.0.1`, `[::1]`, termina em `.localhost` ou termina em `.test`. Fora desses hosts o Worker usa `AccessCloudflare` mesmo em ambiente `dev`.
 
 ## D1
 

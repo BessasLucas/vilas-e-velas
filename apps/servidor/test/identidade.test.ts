@@ -87,4 +87,21 @@ describe('8. identidade Access com assinatura e claims reais', () => {
     expect(resposta.status).toBe(401);
     expect(await resposta.json()).toEqual({ codigo: 'naoAutenticado' });
   });
+  it.each([
+    ['HTTP', 'https://mesa.example.com/api/eu', {}],
+    [
+      'upgrade de WebSocket',
+      'https://mesa.example.com/api/partidas/00000000000000000000000000/ws',
+      { Upgrade: 'websocket' },
+    ],
+  ])('host público em dev devolve 401 para %s', async (_nome, url, headers) => {
+    const resposta = await atender(
+      new Request(url, {
+        headers: { ...headers, 'X-Dev-Usuario': 'intruso' },
+      }),
+      { ...env, AMBIENTE: 'dev' },
+    );
+    expect(resposta.status).toBe(401);
+    expect(await resposta.json()).toEqual({ codigo: 'naoAutenticado' });
+  });
 });
