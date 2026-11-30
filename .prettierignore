@@ -1,0 +1,17 @@
+node_modules/**
+dist/**
+**/dist/**
+coverage/**
+index.html
+atlas.html
+js/**
+expedicao/**
+online/**
+css/**
+assets/**
+img/**
+scripts/**
+*.js
+*.css
+docs/**
+package-lock.json

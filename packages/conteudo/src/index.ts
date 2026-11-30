@@ -13,7 +13,9 @@ const registroRegras: Readonly<Record<string, Readonly<Record<number, ConjuntoRe
 
 /** Versões publicadas permanecem resolvíveis; a cópia isola o registro de alterações externas. */
 export function resolverRegras(referencia: { id: string; versao: number }): ConjuntoRegras {
-  const regras = Object.hasOwn(registroRegras, referencia.id) ? registroRegras[referencia.id]?.[referencia.versao] : null;
+  const regras = Object.hasOwn(registroRegras, referencia.id)
+    ? registroRegras[referencia.id]?.[referencia.versao]
+    : null;
   if (!regras) throw new Error('regrasDesconhecidas');
   return JSON.parse(JSON.stringify(regras)) as ConjuntoRegras;
 }

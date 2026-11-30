@@ -1,4 +1,12 @@
-import type { FaceEvento, PecaLigacao, Recurso, RecursoBasico, Recursos, Tecnologia, TipoCarta } from '@vivelas/conteudo';
+import type {
+  FaceEvento,
+  PecaLigacao,
+  Recurso,
+  RecursoBasico,
+  Recursos,
+  Tecnologia,
+  TipoCarta,
+} from '@vivelas/conteudo';
 import type { AtaqueBando, Contrato, IdJogador } from './tipos.js';
 
 /** Catálogo fechado de fatos da primeira versão. O discriminante preserva os dados. */
@@ -9,8 +17,7 @@ export interface DadosPorEvento {
     | { preparacao: false; ouro: number; pioneiro: boolean; ilha: number }
   );
   ligacaoConstruida: { jogador: IdJogador; aresta: string; peca: PecaLigacao } & (
-    | { preparacao: true }
-    | { preparacao: false; gratis: boolean; ouro: number }
+    { preparacao: true } | { preparacao: false; gratis: boolean; ouro: number }
   );
   partidaIniciada: { jogador: IdJogador };
   dadosRolados: { jogador: IdJogador; dados: number[]; soma: number };
@@ -24,7 +31,12 @@ export interface DadosPorEvento {
   recursoEscolhido: { jogador: IdJogador; recurso: RecursoBasico };
   barcoMovido: { jogador: IdJogador; origem: string; destino: string };
   cabecoteErguido: { jogador: IdJogador; vertice: string; ouro: number };
-  trocaBancoRealizada: { jogador: IdJogador; dar: RecursoBasico; receber: RecursoBasico; taxa: number };
+  trocaBancoRealizada: {
+    jogador: IdJogador;
+    dar: RecursoBasico;
+    receber: RecursoBasico;
+    taxa: number;
+  };
   trocaProposta: { jogador: IdJogador; oferta: Recursos; pedido: Recursos };
   trocaRespondida: { jogador: IdJogador; aceita: boolean };
   trocaConcluida: { jogador: IdJogador; parceiro: IdJogador; oferta: Recursos; pedido: Recursos };
@@ -44,11 +56,23 @@ export interface DadosPorEvento {
   bandoAvancou: { passo: number; limite: number };
   bandoRecuou: { resultado: AtaqueBando };
   bandoAtacou: { resultado: AtaqueBando; desativadas: string[] };
-  sinalResolvido: { face: Exclude<FaceEvento, 'bando'>; vermelho: number; premiados: IdJogador[]; sentinelasAtivadas: string[]; premio: number };
+  sinalResolvido: {
+    face: Exclude<FaceEvento, 'bando'>;
+    vermelho: number;
+    premiados: IdJogador[];
+    sentinelasAtivadas: string[];
+    premio: number;
+  };
   sentinelaRecrutada: { jogador: IdJogador; vertice: string; nivel: number; ouro: number };
   sentinelaAtivada: { jogador: IdJogador; vertice: string; ouro: number };
   sentinelaPromovida: { jogador: IdJogador; vertice: string; nivel: number; ouro: number };
-  sentinelaMovida: { jogador: IdJogador; origem: string; destino: string; deslocada: IdJogador | null; refugio: string | null };
+  sentinelaMovida: {
+    jogador: IdJogador;
+    origem: string;
+    destino: string;
+    deslocada: IdJogador | null;
+    refugio: string | null;
+  };
   cavalariaExpulsa: { jogador: IdJogador; vertice: string };
   bastiaoErguido: { jogador: IdJogador; vertice: string; ouro: number };
   contratoEntregue: { jogador: IdJogador; contrato: Contrato; ouro: number; substituto: Contrato };
@@ -65,13 +89,22 @@ export interface DadosPublicosPorEvento {
   cartaConcedida: { jogador: IdJogador; origem: 'bando' };
 }
 export type TipoEvento = keyof DadosPorEvento;
-export type DadosPublicos<K extends TipoEvento> = K extends keyof DadosPublicosPorEvento ? DadosPublicosPorEvento[K] : never;
-interface MetadadosEvento { n: number; turno: number; autor: IdJogador | null }
+export type DadosPublicos<K extends TipoEvento> = K extends keyof DadosPublicosPorEvento
+  ? DadosPublicosPorEvento[K]
+  : never;
+interface MetadadosEvento {
+  n: number;
+  turno: number;
+  autor: IdJogador | null;
+}
 export type EventoDe<K extends TipoEvento> = MetadadosEvento & {
-  tipo: K; dados: DadosPorEvento[K]; visivel: 'todos' | IdJogador[]; publico?: DadosPublicos<K>;
+  tipo: K;
+  dados: DadosPorEvento[K];
+  visivel: 'todos' | IdJogador[];
+  publico?: DadosPublicos<K>;
 };
 export type Evento = { [K in TipoEvento]: EventoDe<K> }[TipoEvento];
 /** Nas cinco variantes privadas, o observador pode receber somente os dados públicos. */
 export type EventoVisivel = {
-  [K in TipoEvento]: MetadadosEvento & { tipo: K; dados: DadosPorEvento[K] | DadosPublicos<K> }
+  [K in TipoEvento]: MetadadosEvento & { tipo: K; dados: DadosPorEvento[K] | DadosPublicos<K> };
 }[TipoEvento];

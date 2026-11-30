@@ -2,7 +2,8 @@
 export type RecursoBasico = 'pedra' | 'barro' | 'feno' | 'madeira' | 'ovelha';
 export type Recurso = RecursoBasico | 'ouro';
 export type Recursos = Partial<Record<Recurso, number>>;
-export type TipoTerreno = 'pedreira' | 'barreiro' | 'campina' | 'floresta' | 'pasto' | 'garimpo' | 'deserto';
+export type TipoTerreno =
+  'pedreira' | 'barreiro' | 'campina' | 'floresta' | 'pasto' | 'garimpo' | 'deserto';
 export type TipoCarta = 'safraExtra' | 'ventoForte' | 'pedagio' | 'pepita' | 'mutirao' | 'reliquia';
 export type Tecnologia = 'engenharia' | 'abrigos' | 'mercado' | 'batedores';
 export type PecaLigacao = 'rota' | 'barco';
@@ -38,7 +39,15 @@ export interface DefinicoesBase {
   tecnologias: Record<Tecnologia, { custo: Recursos }>;
   cartas: Record<TipoCarta, { quantidade: number; passiva: boolean }>;
   limites: { rotas: number; barcos: number; casas: number; cabecotes: number };
-  pontos: { vitoria: number; rede: number; pioneiro: number; casa: number; cabecote: number; tecnologia: number; reliquia: number };
+  pontos: {
+    vitoria: number;
+    rede: number;
+    pioneiro: number;
+    casa: number;
+    cabecote: number;
+    tecnologia: number;
+    reliquia: number;
+  };
   redeMinima: number;
   taxas: { ouro: number; banco: number; mercado: number; entreposto: number };
   limiteMao: number;

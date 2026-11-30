@@ -14,7 +14,15 @@ interface GeografiaHerdada {
   formato: string;
   setores: Array<Omit<Terreno, 'tipo'> & { tipo: string }>;
   mares: Geografia['mares'];
-  vertices: Record<string, Omit<Vertice, 'terrenos' | 'entreposto'> & { setores: number[]; entreposto: string | null; dono: null; nivel: number }>;
+  vertices: Record<
+    string,
+    Omit<Vertice, 'terrenos' | 'entreposto'> & {
+      setores: number[];
+      entreposto: string | null;
+      dono: null;
+      nivel: number;
+    }
+  >;
   arestas: Record<string, Aresta & { dono: null; peca: null }>;
   entrepostos: Array<Omit<Geografia['entrepostos'][number], 'recurso'> & { recurso: string }>;
 }
@@ -22,25 +30,52 @@ const tabuleiro = carregar('../../../../js/tabuleiro.js') as {
   criarRng(semente: number): (() => number) & { estado(): number };
   criarTabuleiro(rng: () => number, formato: string): GeografiaHerdada;
 };
-const tipos: Record<string, TipoTerreno> = { concreto: 'pedreira', minerio: 'barreiro', cereal: 'campina', flora: 'floresta', comida: 'pasto', ouro: 'garimpo', vazio: 'deserto' };
-const recursos: Record<string, RecursoBasico> = { concreto: 'pedra', minerio: 'barro', cereal: 'feno', flora: 'madeira', comida: 'ovelha' };
+const tipos: Record<string, TipoTerreno> = {
+  concreto: 'pedreira',
+  minerio: 'barreiro',
+  cereal: 'campina',
+  flora: 'floresta',
+  comida: 'pasto',
+  ouro: 'garimpo',
+  vazio: 'deserto',
+};
+const recursos: Record<string, RecursoBasico> = {
+  concreto: 'pedra',
+  minerio: 'barro',
+  cereal: 'feno',
+  flora: 'madeira',
+  comida: 'ovelha',
+};
 
 function traduzir(herdado: GeografiaHerdada): Geografia {
   return {
     formato: herdado.formato,
-    terrenos: herdado.setores.map(t => ({ ...t, tipo: tipos[t.tipo]! })),
+    terrenos: herdado.setores.map((t) => ({ ...t, tipo: tipos[t.tipo]! })),
     mares: herdado.mares,
-    vertices: Object.fromEntries(Object.entries(herdado.vertices).map(([id, v]) => {
-      const { setores, entreposto, dono: _dono, nivel: _nivel, ...geografia } = v;
-      void _dono; void _nivel;
-      return [id, { ...geografia, terrenos: setores, entreposto: entreposto === null ? null : recursos[entreposto]! }];
-    })),
-    arestas: Object.fromEntries(Object.entries(herdado.arestas).map(([id, a]) => {
-      const { dono: _dono, peca: _peca, ...geografia } = a;
-      void _dono; void _peca;
-      return [id, geografia];
-    })),
-    entrepostos: herdado.entrepostos.map(e => ({ ...e, recurso: recursos[e.recurso]! })),
+    vertices: Object.fromEntries(
+      Object.entries(herdado.vertices).map(([id, v]) => {
+        const { setores, entreposto, dono: _dono, nivel: _nivel, ...geografia } = v;
+        void _dono;
+        void _nivel;
+        return [
+          id,
+          {
+            ...geografia,
+            terrenos: setores,
+            entreposto: entreposto === null ? null : recursos[entreposto]!,
+          },
+        ];
+      }),
+    ),
+    arestas: Object.fromEntries(
+      Object.entries(herdado.arestas).map(([id, a]) => {
+        const { dono: _dono, peca: _peca, ...geografia } = a;
+        void _dono;
+        void _peca;
+        return [id, geografia];
+      }),
+    ),
+    entrepostos: herdado.entrepostos.map((e) => ({ ...e, recurso: recursos[e.recurso]! })),
   };
 }
 
@@ -59,12 +94,17 @@ describe('geografia em paridade', () => {
         const compacta = compactarGeografia(novo);
         tamanhoCompacto += JSON.stringify(compacta).length;
         const inicioRestauracao = performance.now();
-        const restaurada = restaurarGeografia(JSON.parse(JSON.stringify(compacta)) as typeof compacta, definicao);
+        const restaurada = restaurarGeografia(
+          JSON.parse(JSON.stringify(compacta)) as typeof compacta,
+          definicao,
+        );
         tempoRestauracao += performance.now() - inicioRestauracao;
         expect(restaurada, `restauração: formato=${formato}; semente=${semente}`).toEqual(novo);
         expect(novo, `formato=${formato}; semente=${semente}`).toEqual(anterior);
       }
-      console.info(`Geografia ${formato}: 300 sementes, geração média ${(tempo / 300).toFixed(3)} ms; restauração ${(tempoRestauracao / 300).toFixed(3)} ms; compacto ${(tamanhoCompacto / 300).toFixed(0)} bytes.`);
+      console.info(
+        `Geografia ${formato}: 300 sementes, geração média ${(tempo / 300).toFixed(3)} ms; restauração ${(tempoRestauracao / 300).toFixed(3)} ms; compacto ${(tamanhoCompacto / 300).toFixed(0)} bytes.`,
+      );
     }, 30_000);
   }
 

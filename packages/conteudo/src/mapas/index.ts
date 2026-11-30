@@ -19,13 +19,43 @@ const parametrosComuns = {
 };
 
 export const mapasV1: Record<'pequeno' | 'medio' | 'grande', DefinicaoMapa> = congelar({
-  pequeno: { ...parametrosComuns, id: 'pequeno', raio: 4, terra: 24, ilhas: 2, ilhotas: 1, desertos: 2, entrepostos: 4 },
-  medio: { ...parametrosComuns, id: 'medio', raio: 4, terra: 32, ilhas: 3, ilhotas: 2, desertos: 3, entrepostos: 5 },
-  grande: { ...parametrosComuns, id: 'grande', raio: 5, terra: 46, ilhas: 4, ilhotas: 2, desertos: 2, entrepostos: 7 },
+  pequeno: {
+    ...parametrosComuns,
+    id: 'pequeno',
+    raio: 4,
+    terra: 24,
+    ilhas: 2,
+    ilhotas: 1,
+    desertos: 2,
+    entrepostos: 4,
+  },
+  medio: {
+    ...parametrosComuns,
+    id: 'medio',
+    raio: 4,
+    terra: 32,
+    ilhas: 3,
+    ilhotas: 2,
+    desertos: 3,
+    entrepostos: 5,
+  },
+  grande: {
+    ...parametrosComuns,
+    id: 'grande',
+    raio: 5,
+    terra: 46,
+    ilhas: 4,
+    ilhotas: 2,
+    desertos: 2,
+    entrepostos: 7,
+  },
 });
 
 /** Retorna uma cópia: o consumidor não pode alterar a definição das partidas seguintes. */
 export function resolverMapa(referencia: { id: string; versao?: number }): DefinicaoMapa {
-  if ((referencia.versao ?? 1) !== 1 || !Object.hasOwn(mapasV1, referencia.id)) throw new Error('mapaDesconhecido');
-  return JSON.parse(JSON.stringify(mapasV1[referencia.id as keyof typeof mapasV1])) as DefinicaoMapa;
+  if ((referencia.versao ?? 1) !== 1 || !Object.hasOwn(mapasV1, referencia.id))
+    throw new Error('mapaDesconhecido');
+  return JSON.parse(
+    JSON.stringify(mapasV1[referencia.id as keyof typeof mapasV1]),
+  ) as DefinicaoMapa;
 }

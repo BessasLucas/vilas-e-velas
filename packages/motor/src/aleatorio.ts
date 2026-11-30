@@ -1,5 +1,7 @@
 /** Estado serializável do mulberry32; só a cópia de trabalho é avançada. */
-export interface EstadoRng { estado: number }
+export interface EstadoRng {
+  estado: number;
+}
 
 export function criarRng(semente: number): EstadoRng {
   return { estado: semente >>> 0 };
@@ -7,7 +9,7 @@ export function criarRng(semente: number): EstadoRng {
 
 /** Primitiva interna: avança o gerador da transação, nunca o estado recebido pela API. */
 export function sortear(rng: EstadoRng): number {
-  const a = (rng.estado + 0x6D2B79F5) | 0;
+  const a = (rng.estado + 0x6d2b79f5) | 0;
   rng.estado = a >>> 0;
   let t = Math.imul(a ^ (a >>> 15), 1 | a);
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;

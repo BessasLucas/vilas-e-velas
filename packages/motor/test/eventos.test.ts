@@ -23,8 +23,23 @@ function recursoVisivel(evento: EventoVisivel): Recurso | null {
 
 describe('catálogo discriminado de eventos', () => {
   it('estreita os parâmetros pelo tipo do fato e mantém a projeção privada distinta', () => {
-    const dados: Evento = { tipo: 'dadosRolados', n: 0, turno: 1, autor: 0, visivel: 'todos', dados: { jogador: 0, dados: [3, 4], soma: 7 } };
-    const roubo: Evento = { tipo: 'recursoRoubado', n: 1, turno: 1, autor: 0, visivel: [0, 1], dados: { de: 1, para: 0, recurso: 'ouro' }, publico: { de: 1, para: 0 } };
+    const dados: Evento = {
+      tipo: 'dadosRolados',
+      n: 0,
+      turno: 1,
+      autor: 0,
+      visivel: 'todos',
+      dados: { jogador: 0, dados: [3, 4], soma: 7 },
+    };
+    const roubo: Evento = {
+      tipo: 'recursoRoubado',
+      n: 1,
+      turno: 1,
+      autor: 0,
+      visivel: [0, 1],
+      dados: { de: 1, para: 0, recurso: 'ouro' },
+      publico: { de: 1, para: 0 },
+    };
     expect(dadosConhecidos(dados)).toBe(7);
     expect(dadosConhecidos(roubo)).toBe('ouro');
     expect(recursoVisivel(eventosVisiveis([roubo], null)[0]!)).toBeNull();
@@ -41,8 +56,12 @@ describe('catálogo discriminado de eventos', () => {
       ctx.emitir('dadosRolados', { carta: 'reliquia' });
       // @ts-expect-error Recursos roubados pertencem ao domínio de recursos.
       ctx.emitir('recursoRoubado', { de: 1, para: 0, recurso: 'agua' });
-      // @ts-expect-error A projeção pública da compra não pode incluir a carta.
-      ctx.emitir('cartaComprada', { jogador: 0, carta: 'reliquia', ouro: 0 }, [0], { jogador: 0, ouro: 0, carta: 'reliquia' });
+      ctx.emitir('cartaComprada', { jogador: 0, carta: 'reliquia', ouro: 0 }, [0], {
+        jogador: 0,
+        ouro: 0,
+        // @ts-expect-error A projeção pública da compra não pode incluir a carta.
+        carta: 'reliquia',
+      });
       // @ts-expect-error Um evento público não possui um segundo formato de dados.
       ctx.emitir('dadosRolados', { jogador: 0, dados: [1, 2], soma: 3 }, 'todos', { jogador: 0 });
     }
