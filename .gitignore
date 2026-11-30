@@ -15,3 +15,6 @@ coverage/
 apps/web/test/resultados/
 apps/web/test/relatorio/
 apps/web/public/arte/
+
+# Preferências locais de cada pessoa
+CLAUDE.local.md
