@@ -3,11 +3,31 @@
   "version": "1.0.0",
   "private": true,
   "description": "Arquipélagos de São Telmo, com partidas locais e salas online.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
-    "test": "node --test online/*.test.*",
+    "tipos": "tsc --build",
+    "lint": "eslint .",
+    "test:novo": "vitest run",
+    "test:legado": "node --test online/*.test.*",
+    "test": "npm run test:novo && npm run test:legado",
+    "verificar": "npm run tipos && npm run lint && npm test",
     "build": "node scripts/build.mjs",
     "dev": "npm run build && node scripts/servidor.mjs"
   },
-  "engines": { "node": ">=22.13" },
-  "devDependencies": { "esbuild": "0.28.2" }
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "esbuild": "0.28.2",
+    "eslint": "^10.16.0",
+    "globals": "^17.14.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
 }

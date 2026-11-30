@@ -9,3 +9,6 @@ Thumbs.db
 node_modules/
 dist/
 .vivelas-local/
+.wrangler/
+*.tsbuildinfo
+coverage/
