@@ -62,25 +62,26 @@ const Regras = (() => {
   const TAXA_MERCADO = 3;
   const TAXA_ENTREPOSTO = 2;
 
+
   const TECNOLOGIAS = {
     propulsao: {
       nome: 'Engenharia',
-      custo: { concreto: 2, minerio: 2 },
+      custo: { concreto: 2, minerio: 3 },
       descricao: 'Rotas custam só 1 Barro e Barcos só 1 Madeira.',
     },
     escudos: {
       nome: 'Abrigos',
-      custo: { minerio: 2, cereal: 1, comida: 1 },
+      custo: { minerio: 2, cereal: 2, comida: 1 },
       descricao: 'A cavalaria real não bloqueia sua produção e ninguém rouba de você.',
     },
     mercado: {
       nome: 'Mercado',
-      custo: { concreto: 2, flora: 2 },
+      custo: { concreto: 2, flora: 3 },
       descricao: 'Troca com o banco a 3:1 em vez de 4:1.',
     },
     sondas: {
       nome: 'Batedores',
-      custo: { cereal: 2, concreto: 2 },
+      custo: { cereal: 3, concreto: 2 },
       descricao: 'No seu turno, se os dados não renderem nada a você, pegue 1 recurso à escolha.',
     },
   };
@@ -191,7 +192,10 @@ const Regras = (() => {
 
   function novoJogo(config) {
     const rng = config.semente != null ? Tab.criarRng(config.semente) : Math.random;
-    const tab = Tab.criarTabuleiro(rng, config.mapa);
+    // Estilo do arquipélago: o pedido na configuração ou, em partida nova, um sorteado pela semente.
+    const estilo = Object.hasOwn(Tab.ESTILOS, config.estilo || '') ? config.estilo
+      : Tab.sortearEstilo(config.semente != null ? config.semente : Math.floor(Math.random() * 0x100000000));
+    const tab = Tab.criarTabuleiro(rng, config.mapa, estilo);
     const n = config.jogadores.length;
 
     // Ordem "cobra": 1, 2, 3 ... 3, 2, 1. Quem começa por último escolhe duas vezes seguidas.
@@ -208,6 +212,7 @@ const Regras = (() => {
     const jogo = {
       semente: config.semente,
       formato: tab.formato,
+      estilo: tab.estilo,
       setores: tab.setores,
       mares: tab.mares,
       vertices: tab.vertices,
@@ -219,6 +224,7 @@ const Regras = (() => {
         id: i,
         nome: j.nome,
         bot: !!j.bot,
+        nivel: j.bot ? (['facil', 'dificil'].includes(j.nivel) ? j.nivel : 'normal') : null, // força do bot
         cor: CORES[i],
         recursos: maoVazia(),
         // Contadores para medir o equilíbrio dos recursos (não afetam as regras):
@@ -271,6 +277,8 @@ const Regras = (() => {
       diario: [],            // { n, turno, autor, texto }
       eventos: 0,            // contador de entradas do diário
       ultimaProducao: null,  // { turno, ganhos } da última rolagem que produziu
+      rolagens: Array(11).fill(0), // quantas vezes saiu cada soma, do 2 (posição 0) ao 12 (posição 10)
+      historicoPontos: [],         // pontos visíveis de cada jogador ao fim de cada turno, para o gráfico do fim
     };
     // Sentinela parada no vértice: { dono, nivel, ativa, turno em que foi ativada } ou null.
     for (const v of Object.values(jogo.vertices)) v.sentinela = null;
@@ -808,6 +816,7 @@ const Regras = (() => {
     const soma = d1 + d2;
     const j = jogadorAtual(jogo);
     jogo.dados = [d1, d2];
+    if (Array.isArray(jogo.rolagens)) jogo.rolagens[soma - 2]++;
 
     // Módulo Bando: o dado de evento se resolve antes da produção (um ataque pode
     // derrubar um Cabeçote antes de ele produzir); os Sinais, depois.
@@ -1246,6 +1255,7 @@ const Regras = (() => {
 
   function encerrarTurno(jogo) {
     if (jogo.fase !== 'acoes') return false;
+    if (Array.isArray(jogo.historicoPontos)) jogo.historicoPontos.push(jogo.jogadores.map(j => j.pontos));
     jogo.atual = (jogo.atual + 1) % jogo.jogadores.length;
     jogo.turno++;
     jogo.dados = null;
@@ -1262,7 +1272,7 @@ const Regras = (() => {
 
   return {
     RECURSOS, TODOS, NOMES, NOMES_SETOR, CUSTOS, TECNOLOGIAS, CARTAS, LIMITES,
-    PONTOS_VITORIA, REDE_MINIMA, PONTOS_REDE, PONTOS_PIONEIRO, FORMATOS: Tab.FORMATOS,
+    PONTOS_VITORIA, REDE_MINIMA, PONTOS_REDE, PONTOS_PIONEIRO, FORMATOS: Tab.FORMATOS, ESTILOS: Tab.ESTILOS,
     TAXA_OURO, coringas,
     novoJogo, jogadorAtual, temTecnologia, temEntreposto, ilhasOcupadas, faltaPara, podePagar, custoLigacao, taxaBanco,
     totalRecursos, contarPecas, podeSerRoubado, cartaJogavel,

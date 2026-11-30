@@ -22,11 +22,50 @@ const Tabuleiro = (() => {
   //   vazio       — quantos setores não produzem nada; o resto é dividido entre os básicos
   //   entrepostos — quantos portos de troca 2:1
   const FORMATOS = {
-    pequeno: { nome: 'Pequeno · 2 ilhas e 1 ilhota', raio: 4, terra: 24, ilhas: 2, ilhotas: 1, vazio: 2, entrepostos: 4 },
-    medio: { nome: 'Médio · 3 ilhas e 2 ilhotas', raio: 4, terra: 32, ilhas: 3, ilhotas: 2, vazio: 3, entrepostos: 5 },
-    grande: { nome: 'Grande · 4 ilhas e 2 ilhotas', raio: 5, terra: 46, ilhas: 4, ilhotas: 2, vazio: 2, entrepostos: 7 },
+    pequeno: { nome: 'Pequeno', raio: 4, terra: 24, ilhas: 2, ilhotas: 1, vazio: 2, entrepostos: 4 },
+    medio: { nome: 'Médio', raio: 4, terra: 32, ilhas: 3, ilhotas: 2, vazio: 3, entrepostos: 5 },
+    grande: { nome: 'Grande', raio: 5, terra: 46, ilhas: 4, ilhotas: 2, vazio: 2, entrepostos: 7 },
   };
   const TAMANHO_ILHOTA = 2;
+
+  // Estilos de arquipélago: mudam a quantidade, o tamanho e o feitio das ilhas dentro do mesmo
+  // formato. Cada partida nova sorteia um (pela semente), então dois mapas seguidos raramente se parecem.
+  //   ilhas / ilhotas / vazio — ajuste somado ao que o formato pede
+  //   minIlhas / maxIlhas     — limites para o número de ilhas depois do ajuste
+  //   principal               — quantas vezes a maior ilha pesa mais que as outras
+  //   iguais                  — todas as ilhas do mesmo tamanho
+  //   feitio                  — 'compacto' (padrão), 'macico' (redondas) ou 'longo' (compridas e finas)
+  //   ilhotasNoMeio           — as ilhotas ficam no centro e as ilhas grandes nas bordas
+  //   desertoJunto            — os Desertos formam uma faixa só, dentro da maior ilha
+  // O estilo 'classico' é o gerador original: mesma semente, mesmo mapa de antes.
+  const ESTILOS = {
+    classico: { nome: 'Mar Aberto', descricao: 'Ilhas de tamanho parecido, espalhadas.' },
+    continente: { nome: 'Terra Firme', descricao: 'Uma ilha grande e ilhas pequenas ao redor.', principal: 3.4 },
+    irmas: { nome: 'Ilhas Irmãs', descricao: 'Mais ilhas, todas do mesmo tamanho.', ilhas: 1, ilhotas: -1, iguais: true, feitio: 'macico' },
+    cordilheira: { nome: 'Cordilheira', descricao: 'Ilhas compridas e estreitas.', feitio: 'longo' },
+    passagem: { nome: 'Passagem', descricao: 'Duas costas nas bordas e ilhotas de ouro no meio.', maxIlhas: 2, ilhotas: 1, ilhotasNoMeio: true, iguais: true },
+    sertao: { nome: 'Sertão', descricao: 'Uma ilha grande cortada por uma faixa de Deserto.', ilhas: -1, minIlhas: 2, vazio: 1, principal: 2.4, desertoJunto: true },
+  };
+
+  // O que o formato vira depois de aplicado o estilo.
+  function planoDoMapa(formato, estilo) {
+    let ilhas = formato.ilhas + (estilo.ilhas || 0);
+    ilhas = Math.max(estilo.minIlhas || 1, Math.min(estilo.maxIlhas || 9, ilhas));
+    return Object.assign({}, formato, {
+      ilhas,
+      ilhotas: Math.max(1, formato.ilhotas + (estilo.ilhotas || 0)),
+      vazio: formato.vazio + (estilo.vazio || 0),
+    });
+  }
+
+  // Sorteia o estilo de uma partida nova a partir da semente, sem gastar o gerador do mapa.
+  function sortearEstilo(semente) {
+    const chaves = Object.keys(ESTILOS);
+    let h = (semente >>> 0) ^ 0x9E3779B9;
+    h = Math.imul(h ^ (h >>> 16), 0x85EBCA6B);
+    h = Math.imul(h ^ (h >>> 13), 0xC2B2AE35);
+    return chaves[((h ^ (h >>> 16)) >>> 0) % chaves.length];
+  }
 
   // Peso de cada recurso na divisão dos terrenos. Rota e Casa pedem Madeira e Barro o tempo todo,
   // e a Pedra só entra em Cabeçote e Carta; por isso o mapa tem mais Floresta e Barreiro e menos
@@ -87,7 +126,7 @@ const Tabuleiro = (() => {
   // Faz as ilhas crescerem a partir das sementes, sem nunca encostarem uma na outra:
   // sempre sobra pelo menos um hexágono de mar entre duas ilhas.
   // Devolve um Map "q,r" → número da ilha.
-  function gerarIlhas(formato, rng) {
+  function gerarIlhas(formato, rng, estilo = ESTILOS.classico) {
     const celulas = celulasDaRegiao(formato.raio);
     const naRegiao = new Set(celulas.map(c => chave(c.q, c.r)));
     let melhor = null;
@@ -98,6 +137,8 @@ const Tabuleiro = (() => {
       // As sementes mais afastadas do centro viram ilhotas: ficam escondidas na borda do mapa.
       const centro = { q: 0, r: 0 };
       sementes.sort((a, b) => distancia(a, centro) - distancia(b, centro));
+      // No estilo Passagem é o contrário: as ilhas grandes nas bordas e as ilhotas no meio.
+      if (estilo.ilhotasNoMeio) sementes.reverse();
       const ehIlhota = i => i >= formato.ilhas;
       const dono = new Map();
       const ilhas = sementes.map((s, i) => { dono.set(chave(s.q, s.r), i); return [s]; });
@@ -105,6 +146,8 @@ const Tabuleiro = (() => {
       // Tamanho desejado de cada ilha, com alguma variação. Ilhota tem tamanho fixo.
       const terraDasIlhas = formato.terra - formato.ilhotas * TAMANHO_ILHOTA;
       const pesos = sementes.map(() => 0.75 + rng() * 0.5);
+      if (estilo.iguais) pesos.fill(1);
+      if (estilo.principal) pesos[0] *= estilo.principal;
       const somaPesos = pesos.slice(0, formato.ilhas).reduce((s, p) => s + p, 0);
       const cotas = pesos.map((p, i) => (ehIlhota(i) ? TAMANHO_ILHOTA
         : Math.max(3, Math.round(terraDasIlhas * p / somaPesos))));
@@ -135,11 +178,15 @@ const Tabuleiro = (() => {
         const opcoes = fronteira(i);
         if (!opcoes.length) return false;
         // Células com mais vizinhos da própria ilha têm mais chance: ilhas compactas.
-        const total = opcoes.reduce((s, o) => s + o.peso * o.peso, 0);
+        // No feitio 'longo' é o inverso (a ilha estica); no 'macico' a preferência é ainda mais forte.
+        const chance = estilo.feitio === 'longo' ? o => 1 / (o.peso * o.peso * o.peso)
+          : estilo.feitio === 'macico' ? o => o.peso * o.peso * o.peso * o.peso
+            : o => o.peso * o.peso;
+        const total = opcoes.reduce((s, o) => s + chance(o), 0);
         let sorteio = rng() * total;
         let escolhida = opcoes[opcoes.length - 1];
         for (const o of opcoes) {
-          sorteio -= o.peso * o.peso;
+          sorteio -= chance(o);
           if (sorteio <= 0) { escolhida = o; break; }
         }
         dono.set(chave(escolhida.q, escolhida.r), i);
@@ -167,9 +214,11 @@ const Tabuleiro = (() => {
 
   const numeroForte = n => n === 6 || n === 8;
 
-  function criarTabuleiro(rng = Math.random, nomeFormato = 'medio') {
-    const formato = FORMATOS[nomeFormato] || FORMATOS.medio;
-    const ilhaDe = gerarIlhas(formato, rng);
+  function criarTabuleiro(rng = Math.random, nomeFormato = 'medio', nomeEstilo = 'classico') {
+    if (!Object.hasOwn(ESTILOS, nomeEstilo)) nomeEstilo = 'classico';
+    const estilo = ESTILOS[nomeEstilo];
+    const formato = planoDoMapa(FORMATOS[nomeFormato] || FORMATOS.medio, estilo);
+    const ilhaDe = gerarIlhas(formato, rng, estilo);
 
     const setores = []; // hexágonos de ilha (produzem recursos)
     const mares = [];   // hexágonos de mar (só servem de passagem para Barcos)
@@ -215,7 +264,25 @@ const Tabuleiro = (() => {
     for (const s of setores.filter(x => x.ilhota)) {
       s.tipo = ouros.has(s.id) ? 'ouro' : tipos.splice(tipos.findIndex(t => t !== 'vazio'), 1)[0];
     }
-    for (const s of setores.filter(x => !x.ilhota)) s.tipo = tipos.pop();
+    // Estilo Sertão: os Desertos formam uma faixa contínua atravessando a maior ilha.
+    if (estilo.desertoJunto) {
+      const daMaior = new Map(setores.filter(s => s.ilha === 0).map(s => [chave(s.q, s.r), s]));
+      const faixa = [];
+      const [dq, dr] = DIRECOES[Math.floor(rng() * DIRECOES.length)];
+      let atual = [...daMaior.values()][Math.floor(rng() * daMaior.size)];
+      while (atual && faixa.length < formato.vazio) {
+        faixa.push(atual);
+        daMaior.delete(chave(atual.q, atual.r));
+        // Segue em linha reta enquanto houver ilha; senão, dobra para um vizinho qualquer da faixa.
+        atual = daMaior.get(chave(atual.q + dq, atual.r + dr))
+          || faixa.flatMap(f => DIRECOES.map(([aq, ar]) => daMaior.get(chave(f.q + aq, f.r + ar)))).find(Boolean);
+      }
+      for (const s of faixa) {
+        s.tipo = 'vazio';
+        tipos.splice(tipos.indexOf('vazio'), 1);
+      }
+    }
+    for (const s of setores.filter(x => !x.ilhota && !x.tipo)) s.tipo = tipos.pop();
 
     const porCoordenada = new Map(setores.map(s => [chave(s.q, s.r), s]));
     for (const s of setores) {
@@ -314,10 +381,10 @@ const Tabuleiro = (() => {
       }
     }
 
-    return { formato: nomeFormato, setores, mares, vertices, arestas, entrepostos };
+    return { formato: nomeFormato, estilo: nomeEstilo, setores, mares, vertices, arestas, entrepostos };
   }
 
-  return { TAMANHO, FORMATOS, PESOS_TERRENO, criarRng, embaralhar, criarTabuleiro };
+  return { TAMANHO, FORMATOS, ESTILOS, PESOS_TERRENO, criarRng, embaralhar, criarTabuleiro, sortearEstilo };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Tabuleiro;

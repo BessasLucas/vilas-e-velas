@@ -148,3 +148,68 @@ body:has(#palco.mapa-ampliado) {overflow: hidden}
   .map-controles button {min-width: 29px}
   .map-controles :is(#map-territorio,#map-geral,#map-inspect) {padding-inline: 5px}
 }
+
+/* ---------- resumo dos jogadores sempre à vista, em cima do mapa ---------- */
+#rivais {position:absolute; z-index:4; top:8px; left:50%; transform:translateX(-50%); display:flex; gap:6px; max-width:calc(100% - 420px); pointer-events:none}
+.rival {pointer-events:auto; cursor:pointer; display:grid; grid-template-columns:auto auto; align-items:center; gap:2px 12px; min-width:132px; padding:6px 10px 6px 9px;
+  color:#f1ecd9; background:#17271fec; border:1px solid #7c765e; border-left:5px solid var(--cor); border-radius:3px; box-shadow:0 3px 12px #08151180; font:inherit; text-align:left}
+.rival:hover {background:#22362cf2}
+.rival.ativo {border-color:#efd6a3; border-left-color:var(--cor); box-shadow:0 0 0 1px #efd6a3, 0 3px 12px #08151180}
+.rival.vencedor {background:#3a3319f2}
+.rival-nome {display:flex; align-items:center; gap:6px; min-width:0; font-size:13px}
+.rival-nome .bolinha {flex:none; width:9px; height:9px; border-radius:50%; background:var(--cor)}
+.rival-nome b {overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:86px}
+.rival-nome em {font-style:normal; font-size:10px; letter-spacing:.04em; text-transform:uppercase; color:#17271f; background:#efd6a3; border-radius:2px; padding:0 4px}
+.rival-pontos {justify-self:end; white-space:nowrap; color:#efd6a3}
+.rival-pontos strong {font-size:20px; line-height:1}
+.rival-pontos small {font-size:11px; opacity:.8}
+.rival-mao {grid-column:1 / -1; display:flex; gap:12px; font-size:12px; color:#d8d2bd; white-space:nowrap}
+.rival-mao span {display:inline-flex; align-items:center; gap:4px}
+.rival-mao b {color:#fff; font-size:14px}
+.rival-mao .cheia b {color:#ffb648}
+#palco.mapa-ampliado #rivais {top:max(8px, env(safe-area-inset-top))}
+@media (max-width: 1180px) { #rivais {max-width:calc(100% - 16px); left:8px; transform:none; top:44px; flex-wrap:wrap} .rival {min-width:0; padding:4px 8px 4px 7px} .rival-pontos strong {font-size:16px} }
+@media (max-width: 620px) { #rivais {flex-wrap:nowrap; gap:4px} .rival {flex:1 1 0; grid-template-columns:1fr auto; gap:1px 4px; padding:3px 5px 3px 4px; border-left-width:4px}
+  .rival-nome {font-size:11px} .rival-nome b {max-width:none} .rival-nome em, .rival-pontos small {display:none} .rival-mao {gap:7px; font-size:0} .rival-mao b {font-size:12px} }
+/* ---------- prévia do mapa na configuração ---------- */
+.previa-mapa {display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:12px; align-items:center; margin:10px 0 12px; padding:10px; background:#14221c; border:1px solid #4a5a4c; border-radius:3px}
+#previa-desenho {width:100%; height:auto; max-height:190px; display:block}
+#previa-desenho polygon {stroke:#10201a; stroke-width:3}
+#previa-desenho polygon.mar {fill:#2b6470; stroke:#245660; stroke-width:2}
+#previa-desenho text {font:700 34px/1 system-ui,sans-serif; text-anchor:middle; fill:#14201a; pointer-events:none}
+#previa-desenho text.forte {fill:#9c1f12}
+.previa-lado {display:flex; flex-direction:column; gap:5px; min-width:0; font-size:12px; color:#d8d2bd}
+.previa-lado > b {font-size:15px; color:#efd6a3}
+.previa-lado button {margin-top:3px; padding:6px 8px; cursor:pointer}
+.previa-codigo {display:flex; flex-direction:column; gap:3px; margin-top:3px}
+.previa-codigo input {width:100%; padding:5px 7px; font:600 14px/1.2 ui-monospace,Consolas,monospace; letter-spacing:.08em; text-transform:uppercase; color:#f1ecd9; background:#0f1a15; border:1px solid #7c765e; border-radius:3px}
+.previa-codigo input.invalido {border-color:#d2603f}
+#previa-ajuda {opacity:.75}
+@media (max-width:420px) { .previa-mapa {grid-template-columns:1fr} }
+
+/* ---------- desfazer, estatística dos dados e código do mapa ---------- */
+button.desfazer {display:block; width:100%; margin:6px 0; padding:7px 10px; cursor:pointer; color:#17271f; background:#efd6a3; border:1px solid #c9ac6f; border-radius:3px; font-weight:700}
+button.desfazer:hover {background:#f6e3bb}
+.dados-stats {margin:0 0 10px; padding:8px 8px 6px; background:#14221c; border:1px solid #4a5a4c; border-radius:3px}
+.dados-stats h4 {margin:0 0 6px; font-size:13px; color:#efd6a3}
+.dados-stats h4 small {font-weight:400; color:#b9b39e; margin-left:4px}
+.dados-stats ol {list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(11,1fr); gap:3px; text-align:center}
+.dados-stats li {display:flex; flex-direction:column; align-items:stretch; gap:2px; font-size:11px; color:#d8d2bd}
+.dados-stats .coluna {position:relative; height:56px; background:#0f1a15; border-radius:2px; overflow:hidden}
+.dados-stats .coluna i {position:absolute; left:0; right:0; bottom:0; background:#6fa3a0}
+.dados-stats .sete .coluna i {background:#d2603f}
+.dados-stats .coluna u {position:absolute; left:0; right:0; height:2px; margin-bottom:-1px; background:#efd6a3}
+.dados-stats b {font-size:12px; color:#f1ecd9}
+.dados-stats small {opacity:.8}
+.mapa-codigo {margin:0 0 8px; font-size:12px; color:#b9b39e}
+.mapa-codigo b {color:#f1ecd9}
+/* ---------- fim de jogo: origem dos pontos e gráfico ---------- */
+.cartao-fim li {flex-wrap:wrap}
+.cartao-fim li > b {flex:1}
+.fim-origem {flex-basis:100%; display:flex; flex-wrap:wrap; gap:3px 10px; padding-left:17px; font-size:12px; color:#cfc9b4}
+.fim-origem b {color:#efd6a3}
+.fim-grafico {margin:12px 0 4px}
+.fim-grafico figcaption {font-size:12px; color:#b9b39e; margin-bottom:4px}
+.fim-grafico svg {display:block; width:100%; height:92px; background:#0f1a15; border:1px solid #4a5a4c; border-radius:3px}
+.fim-grafico polyline {fill:none; stroke-width:2.2; stroke-linejoin:round; vector-effect:non-scaling-stroke}
+.fim-grafico .meta {stroke:#efd6a3; stroke-width:1; stroke-dasharray:4 4; vector-effect:non-scaling-stroke; opacity:.6}

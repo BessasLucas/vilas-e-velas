@@ -3,6 +3,7 @@
 // Cada chamada de Bot.jogar faz UMA jogada, para a interface poder animar passo a passo.
 const Bot = (() => {
   const R = (typeof module !== 'undefined' && module.exports) ? require('./regras.js') : Regras;
+  const Tab = (typeof module !== 'undefined' && module.exports) ? require('./tabuleiro.js') : Tabuleiro;
 
   const ORDEM_TECNOLOGIAS = ['mercado', 'sondas', 'propulsao', 'escudos'];
   const PECAS = ['rota', 'nave'];
@@ -13,7 +14,17 @@ const Bot = (() => {
   // Quantas combinações de dados (em 36) dão esse número: 6 e 8 valem 5; 2 e 12 valem 1.
   const forca = numero => (numero ? 6 - Math.abs(7 - numero) : 0);
 
+  // Força do bot que está decidindo agora: 'facil', 'normal' ou 'dificil'.
+  //   fácil   — erra de propósito: uma em cada três escolhas é feita ao acaso.
+  //   difícil — antes de cada jogada, de cada troca e de cada bloqueio, simula as próximas rodadas
+  //             para cada opção e fica com a que rende mais (ver "bot difícil", mais abaixo).
+  let nivel = 'normal';
+  const CHANCE_DE_ERRO = 0.33;
+
   function melhor(jogo, lista, valor) {
+    if (nivel === 'facil' && lista.length > 1 && jogo.rng() < CHANCE_DE_ERRO) {
+      return lista[Math.floor(jogo.rng() * lista.length)];
+    }
     let escolhido = null;
     let maior = -Infinity;
     for (const item of lista) {
@@ -298,6 +309,8 @@ const Bot = (() => {
     const autor = jogo.jogadores[proposta.de];
     if (!R.temRecursos(bot, proposta.pedido)) return false;
     if (autor.pontos >= R.PONTOS_VITORIA - 2) return false;
+    // O bot difícil não negocia com quem está na frente dele na reta final.
+    if (nivel === 'dificil' && autor.pontos > bot.pontos && autor.pontos >= R.PONTOS_VITORIA / 2) return false;
     const depois = Object.assign({}, bot.recursos);
     let recebe = 0;
     let entrega = 0;
@@ -317,7 +330,11 @@ const Bot = (() => {
     if (!p) return;
     for (const rival of jogo.jogadores) {
       if (rival.bot && rival.id !== p.de && p.respostas[rival.id] === null) {
-        R.responderTroca(jogo, rival.id, avaliarProposta(jogo, rival, p));
+        const anterior = nivel;
+        nivel = rival.nivel || 'normal';
+        const aceita = nivel === 'dificil' && !simulando ? aceitaSimulando(jogo, rival, p) : avaliarProposta(jogo, rival, p);
+        R.responderTroca(jogo, rival.id, aceita);
+        nivel = anterior;
       }
     }
   }
@@ -367,7 +384,8 @@ const Bot = (() => {
       const dono = jogo.jogadores[v.dono];
       if (R.temTecnologia(dono, 'escudos')) continue;
       const peso = Math.min(v.nivel, 2) * forca(setor.numero);
-      valor += dono.id === jogador.id ? -3 * peso : peso * (1 + dono.pontos / 5);
+      const lider = nivel === 'dificil' ? Math.pow(dono.pontos / 4, 2) : dono.pontos / 5; // quem está na frente apanha mais
+      valor += dono.id === jogador.id ? -3 * peso : peso * (1 + lider);
     }
     return valor;
   }
@@ -391,8 +409,17 @@ const Bot = (() => {
   function escolherDescarte(jogo, jogador, quantos) {
     const resto = Object.assign({}, jogador.recursos);
     const fora = {};
+    // O bot difícil guarda o que falta para a compra mais próxima e solta o que sobra dela.
+    let alvo = {};
+    if (nivel === 'dificil') {
+      let menor = Infinity;
+      for (const custo of listaDeObjetivos(jogo, jogador)) {
+        const falta = R.faltaPara(jogador, custo);
+        if (falta > 0 && falta < menor) { menor = falta; alvo = custo; }
+      }
+    }
     for (let i = 0; i < quantos; i++) {
-      const r = melhor(jogo, R.TODOS.filter(x => resto[x] > 0), x => (x === 'ouro' ? -1 : resto[x]));
+      const r = melhor(jogo, R.TODOS.filter(x => resto[x] > 0), x => (x === 'ouro' ? -1 : resto[x] - 2 * Math.min(resto[x], alvo[x] || 0)));
       resto[r]--;
       fora[r] = (fora[r] || 0) + 1;
     }
@@ -402,7 +429,12 @@ const Bot = (() => {
   // Todos os bots que devem descartar descartam agora (vale fora da vez deles).
   function descartar(jogo) {
     for (const j of jogo.jogadores) {
-      if (j.bot && jogo.descartes[j.id]) R.descartar(jogo, j.id, escolherDescarte(jogo, j, jogo.descartes[j.id]));
+      if (j.bot && jogo.descartes[j.id]) {
+        const anterior = nivel;
+        nivel = j.nivel || 'normal';
+        R.descartar(jogo, j.id, escolherDescarte(jogo, j, jogo.descartes[j.id]));
+        nivel = anterior;
+      }
     }
   }
 
@@ -522,8 +554,177 @@ const Bot = (() => {
     return melhor(jogo, opcoes, l => valorLigacao(jogo, l.aresta, l.peca, jogador, sit, true) + (l.peca === 'rota' ? 0.5 : 0));
   }
 
+  // ---------- bot difícil: simula jogadas à frente ----------
+  // Para cada opção, copia a partida, faz a jogada na cópia e deixa todos jogarem como bots normais
+  // por algumas rodadas, várias vezes, com dados sorteados de novo. Fica com a opção de melhor média.
+  // A cópia não revela o futuro: os dados e a ordem do baralho são sorteados outra vez em cada simulação.
+  let simulando = false;
+  // margem: quanto uma alternativa precisa render a mais que a jogada do bot normal para ser escolhida.
+  // Sem ela, com poucas amostras, o acaso faz o bot trocar jogadas boas por piores.
+  const SIM = { amostras: 6, rodadas: 2, amostrasInicio: 6, rodadasInicio: 3, opcoes: 10, margem: 0.25 };
+
+  function copiar(jogo, semente) {
+    const { rng, diario, registro, historicoPontos, ...estado } = jogo;
+    const c = structuredClone(estado);
+    c.diario = [];
+    c.registro = [];
+    c.rng = Tab.criarRng(semente);
+    for (const p of c.jogadores) { p.bot = true; p.nivel = 'normal'; }
+    if (Array.isArray(c.baralho)) Tab.embaralhar(c.baralho, c.rng);
+    return c;
+  }
+
+  // Quanto a posição vale para o jogador: pontos dele contra os do melhor rival, mais o que promete render.
+  function avaliar(c, id) {
+    if (c.vencedor === id) return 100;
+    if (c.vencedor != null) return -100;
+    const eu = c.jogadores[id];
+    let rival = 0;
+    for (const p of c.jogadores) if (p.id !== id) rival = Math.max(rival, p.pontosTotais);
+    let rende = 0;
+    for (const v of Object.values(c.vertices)) if (v.dono === id) rende += producao(c, v) * Math.min(v.nivel, 2);
+    return eu.pontosTotais - 0.5 * rival + 0.06 * rende + 0.03 * Math.min(R.LIMITE_MAO, R.totalRecursos(eu.recursos));
+  }
+
+  function desenrolar(c, id, rodadas) {
+    const limite = c.turno + rodadas * c.jogadores.length;
+    let parado = 0;
+    for (let passos = 0; passos < 600 && c.fase !== 'fim' && c.turno < limite; passos++) {
+      const r = jogar(c);
+      if (r === false || r === 'aguardando') { if (++parado > 4) break; } else parado = 0;
+    }
+    return avaliar(c, id);
+  }
+
+  // opcoes: [{ acao: g => fez? }]. Devolve a de melhor média, ou null se nenhuma for válida.
+  function escolherSimulando(jogo, id, opcoes, rodadas, amostras) {
+    if (opcoes.length <= 1) return opcoes[0] || null;
+    const sementes = Array.from({ length: amostras }, () => Math.floor(jogo.rng() * 0x100000000));
+    const nivelDeAntes = nivel;
+    let escolhida = null;
+    let maior = -Infinity;
+    simulando = true;
+    try {
+      for (const opcao of opcoes) {
+        let soma = 0;
+        let validas = 0;
+        for (const semente of sementes) {
+          const c = copiar(jogo, semente);
+          if (!opcao.acao(c)) continue;
+          soma += desenrolar(c, id, rodadas);
+          validas++;
+        }
+        opcao.valor = validas ? soma / validas : -Infinity;
+        // A primeira opção é a de referência (o que o bot normal faria): as outras precisam superá-la com folga.
+        const nota = opcao.valor - (opcao === opcoes[0] ? 0 : SIM.margem);
+        if (nota > maior) { maior = nota; escolhida = opcao; }
+      }
+    } finally {
+      simulando = false;
+      nivel = nivelDeAntes;
+    }
+    return escolhida;
+  }
+
+  const osMelhores = (lista, valor, quantos) => lista.map(item => ({ item, v: valor(item) }))
+    .sort((a, b) => b.v - a.v).slice(0, quantos).map(x => x.item);
+
+  // Aceitar ou recusar uma proposta: simula os dois caminhos.
+  function aceitaSimulando(jogo, bot, proposta) {
+    if (!R.temRecursos(bot, proposta.pedido)) return false;
+    if (jogo.jogadores[proposta.de].pontos >= R.PONTOS_VITORIA - 2) return false;
+    const opcoes = [true, false].map(sim => ({ sim, acao: g => R.responderTroca(g, bot.id, sim) }));
+    const escolhida = escolherSimulando(jogo, bot.id, opcoes, SIM.rodadas, SIM.amostras + 1);
+    return !!escolhida && escolhida.sim && opcoes[0].valor > opcoes[1].valor + 0.05;
+  }
+
+  // Todas as jogadas que valem a pena comparar na fase de ações. A primeira é "o que o bot normal faria".
+  function opcoesDeAcao(jogo, jogador) {
+    const id = jogador.id;
+    const sit = situacao(jogo, jogador);
+    const pode = custo => R.podePagar(jogador, custo);
+    const opcoes = [{ nome: 'normal', acao: g => agir(g, g.jogadores[id]) }];
+    const por = (nome, acao) => opcoes.push({ nome, acao });
+
+    if (pode(R.CUSTOS.cidadela)) {
+      for (const v of osMelhores(R.postosParaEvoluir(jogo, id), v => producao(jogo, v), 2)) por('cabecote', g => R.evoluir(g, v.id));
+    }
+    if (pode(R.CUSTOS.posto)) {
+      for (const v of osMelhores(R.verticesParaPosto(jogo, id), v => valorVertice(jogo, v, sit, false), 2)) por('casa', g => R.construirPosto(g, v.id));
+    }
+    if (pode(R.CUSTOS.bastiao)) {
+      for (const v of osMelhores(R.cidadelasParaFortificar(jogo, id), v => producao(jogo, v), 1)) por('bastiao', g => R.fortificar(g, v.id));
+    }
+    for (const tec of ORDEM_TECNOLOGIAS) {
+      if (!R.temTecnologia(jogador, tec) && pode(R.TECNOLOGIAS[tec].custo)) por('pesquisa', g => R.pesquisar(g, tec));
+    }
+    if (jogo.baralho.length && pode(R.CUSTOS.carta)) por('carta', g => R.comprarCarta(g));
+    const ligacoes = R.ligacoesPossiveis(jogo, id).filter(l => pode(R.custoLigacao(jogo, jogador, l.peca)));
+    for (const l of osMelhores(ligacoes, l => valorLigacao(jogo, l.aresta, l.peca, jogador, sit, false), 2)) {
+      por('ligacao', g => R.construirLigacao(g, l.aresta.id, l.peca));
+    }
+    for (let i = 0; i < jogador.cartas.length; i++) {
+      if (R.cartaJogavel(jogo, i)) por('jogar-carta', g => R.jogarCarta(g, i));
+    }
+    // Trocas com o banco: entrega o que sobra, recebe o que quase não tem.
+    for (const dar of R.RECURSOS) {
+      if (jogador.recursos[dar] < R.taxaBanco(jogo, jogador, dar)) continue;
+      for (const receber of R.RECURSOS) {
+        if (receber !== dar && jogador.recursos[receber] <= 1) por('banco', g => R.trocarBanco(g, dar, receber));
+      }
+    }
+    // Uma proposta 1 por 1 aos rivais por turno: o que sobra pelo que falta.
+    if (jogo.propostasNoTurno < 1) {
+      const sobras = R.RECURSOS.filter(r => jogador.recursos[r] >= 2).sort((a, b) => jogador.recursos[b] - jogador.recursos[a]).slice(0, 2);
+      const faltas = R.RECURSOS.filter(r => jogador.recursos[r] === 0 && jogo.jogadores.some(p => p.id !== id && p.recursos[r] > 0)).slice(0, 2);
+      for (const dou of sobras) for (const quero of faltas) por('proposta', g => R.proporTroca(g, { [dou]: 1 }, { [quero]: 1 }));
+    }
+    return opcoes.slice(0, 1 + SIM.opcoes);
+  }
+
+  // Devolve o resultado da jogada, ou undefined para deixar a decisão com o bot normal.
+  function jogarDificil(jogo, jogador) {
+    const id = jogador.id;
+    switch (jogo.fase) {
+      case 'preparacao': {
+        const sit = situacao(jogo, jogador);
+        let opcoes;
+        if (jogo.etapa === 'posto') {
+          opcoes = osMelhores(R.verticesIniciais(jogo), v => valorVertice(jogo, v, sit, true), 5)
+            .map(v => ({ acao: g => R.colocarPostoInicial(g, v.id) }));
+        } else {
+          const ligacoes = PECAS.flatMap(peca => R.arestasIniciais(jogo, peca).map(aresta => ({ aresta, peca })));
+          opcoes = osMelhores(ligacoes, l => valorLigacao(jogo, l.aresta, l.peca, jogador, sit, true) + (l.peca === 'rota' ? 0.5 : 0), 4)
+            .map(l => ({ acao: g => R.colocarRotaInicial(g, l.aresta.id, l.peca) }));
+        }
+        const escolhida = escolherSimulando(jogo, id, opcoes, SIM.rodadasInicio, SIM.amostrasInicio);
+        return escolhida ? escolhida.acao(jogo) : undefined;
+      }
+      case 'anomalia': {
+        const opcoes = osMelhores(jogo.setores.filter(s => s.id !== jogo.anomalia), s => valorBloqueio(jogo, s, jogador), 4)
+          .map(s => ({ acao: g => R.moverTempestade(g, s.id) }));
+        const escolhida = escolherSimulando(jogo, id, opcoes, SIM.rodadas, SIM.amostras);
+        return escolhida ? escolhida.acao(jogo) : undefined;
+      }
+      case 'acoes': {
+        const opcoes = opcoesDeAcao(jogo, jogador);
+        if (opcoes.length <= 1) return undefined; // só "o que o bot normal faria": nada a comparar
+        const escolhida = escolherSimulando(jogo, id, opcoes, SIM.rodadas, SIM.amostras);
+        return escolhida ? escolhida.acao(jogo) : undefined;
+      }
+      default:
+        return undefined;
+    }
+  }
+
   function jogar(jogo) {
     const jogador = R.jogadorAtual(jogo);
+    nivel = jogador.nivel || 'normal';
+    if (nivel === 'dificil' && !simulando && jogador.bot) {
+      const feito = jogarDificil(jogo, jogador);
+      nivel = 'dificil';
+      if (feito !== undefined && feito !== false) return feito;
+    }
     switch (jogo.fase) {
       case 'preparacao': {
         const sit = situacao(jogo, jogador);
@@ -560,7 +761,7 @@ const Bot = (() => {
     }
   }
 
-  return { jogar, responderPropostas, descartar };
+  return { jogar, responderPropostas, descartar, SIM };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Bot;

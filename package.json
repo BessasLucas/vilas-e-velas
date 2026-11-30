@@ -13,7 +13,7 @@
     "tipos": "tsc --build",
     "lint": "eslint .",
     "test:novo": "vitest run && npm run test:imagens --workspace @vivelas/web && npm run test --workspace @vivelas/servidor",
-    "test:legado": "node --test online/*.test.*",
+    "test:legado": "node --test online/*.test.* testes/*.test.cjs",
     "test": "npm run test:novo && npm run test:legado",
     "verificar": "npm run formato && npm run tipos && npm run lint && npm test",
     "build": "node scripts/build.mjs",
