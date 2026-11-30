@@ -19,3 +19,4 @@ export function resolverRegras(referencia: { id: string; versao: number }): Conj
   if (!regras) throw new Error('regrasDesconhecidas');
   return JSON.parse(JSON.stringify(regras)) as ConjuntoRegras;
 }
+export { CORES_ASSENTOS, BRASOES_ASSENTOS } from './aparencia.js';

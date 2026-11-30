@@ -8,6 +8,7 @@ export default tseslint.config(
       'node_modules/**',
       'dist/**',
       '**/dist/**',
+      '**/.wrangler/**',
       'coverage/**',
       'index.html',
       'atlas.html',

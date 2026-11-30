@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist",
+    "tsBuildInfoFile": "dist/tsconfig.tsbuildinfo",
+    "types": ["@cloudflare/workers-types", "@cloudflare/vitest-pool-workers/types", "node"]
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts", "vitest.config.mts"],
+  "references": [
+    { "path": "../../packages/motor" },
+    { "path": "../../packages/conteudo" },
+    { "path": "../../packages/protocolo" },
+    { "path": "../../packages/bots" }
+  ]
+}
