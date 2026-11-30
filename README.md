@@ -12,6 +12,8 @@ Em **Jogar neste aparelho**, você também pode jogar contra os bots ou dividir 
 
 Na vista **Geral**, o contorno de cada hexágono acompanha as fronteiras onde se constroem estradas e barcos. Use **Território** para se aproximar. Os pontos embaixo dos números indicam quantas das 36 combinações de dois dados produzem naquele terreno. Os ícones de recursos do mapa também aparecem nas cartas e durante a coleta.
 
+Cada partida sorteia também um estilo de arquipélago: Mar Aberto, Terra Firme, Ilhas Irmãs, Cordilheira, Passagem ou Sertão. Em **Configurar mesa** dá para fixar um deles. Os estilos ficam em `ESTILOS`, no `js/tabuleiro.js`.
+
 ## Como jogar no seu computador
 
 No Windows, abra o PowerShell na pasta do projeto e rode:

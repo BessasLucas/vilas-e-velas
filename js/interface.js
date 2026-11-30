@@ -131,6 +131,11 @@
         <select id="config-mapa">${Object.entries(R.FORMATOS).map(([chave, f]) =>
           `<option value="${chave}"${chave === 'medio' ? ' selected' : ''}>${f.nome}</option>`).join('')}</select>
       </label>
+      <label class="linha-config linha-mapa">
+        <span>Arquipélago</span>
+        <select id="config-estilo"><option value="" selected>Sorteado</option>${Object.entries(R.ESTILOS).map(([chave, e]) =>
+          `<option value="${chave}" title="${e.descricao}">${e.nome}</option>`).join('')}</select>
+      </label>
       <label class="linha-modulo">
         <input type="checkbox" id="config-enxame">
         <span><b>Módulo Bando</b><small>Um bando de saqueadores se aproxima e ataca os Cabeçotes. Todos defendem juntos com Sentinelas: quem mais ajuda ganha ponto, quem menos ajuda perde um Cabeçote.</small></span>
@@ -159,6 +164,7 @@
     jogo = R.novoJogo({
       jogadores, semente,
       mapa: $('#config-mapa').value,
+      estilo: $('#config-estilo').value,
       enxame: $('#config-enxame').checked,
       contratos: $('#config-contratos').checked,
     });
@@ -722,6 +728,36 @@
           ${feitos ? `<div class="pj-feitos"><small>${ativo ? 'Neste turno' : `No turno ${feitos.turno}`}</small>
             <ol>${feitos.itens.map(t => `<li>${t}</li>`).join('')}</ol></div>` : ''}
         </article>`;
+    }).join('');
+    desenharRivais(fim);
+  }
+
+  document.getElementById('rivais')?.addEventListener('click', e => {
+    if (!e.target.closest('.rival')) return;
+    e.stopPropagation();
+    document.getElementById('ver-placar')?.click();
+  });
+
+  // Resumo sempre à vista, em cima do mapa: pontos, recursos e cartas na mão de cada jogador.
+  // O placar completo (peças, selos, o que cada um fez) continua no botão "Casas rivais".
+  function desenharRivais(fim) {
+    const faixa = $('#rivais');
+    if (!faixa) return;
+    faixa.innerHTML = jogo.jogadores.map(j => {
+      const ativo = !fim && jogo.atual === j.id;
+      const pontos = fim ? pontosFinais(j) : j.pontos;
+      const pecas = R.contarPecas(jogo, j.id);
+      const recursos = totalDaMao(j);
+      return `
+        <button type="button" class="rival${ativo ? ' ativo' : ''}${jogo.vencedor === j.id ? ' vencedor' : ''}" style="--cor:${j.cor}"
+          title="${j.nome}: ${pontos} de ${R.PONTOS_VITORIA} pontos · ${plural(recursos, 'recurso', 'recursos')} e ${plural(totalDeCartas(j), 'carta', 'cartas')} na mão · ${pecas.postos} Casas, ${pecas.cidadelas} Cabeçotes · rede ${j.maiorRede}. Clique para ver o placar completo.">
+          <span class="rival-nome"><i class="bolinha"></i><b>${j.nome}</b>${ativo ? '<em>na vez</em>' : ''}</span>
+          <span class="rival-pontos"><strong>${pontos}</strong><small>/${R.PONTOS_VITORIA} pts</small></span>
+          <span class="rival-mao">
+            <span class="${recursos > R.LIMITE_MAO ? 'cheia' : ''}"><i class="verso"></i><b>${recursos}</b> rec.</span>
+            <span><i class="verso carta"></i><b>${totalDeCartas(j)}</b> cartas</span>
+          </span>
+        </button>`;
     }).join('');
   }
 
@@ -1452,8 +1488,10 @@
         R.TODOS.every(r => Number.isInteger(j.recursos[r]) && j.recursos[r] >= 0) &&
         j.cartas.every(c => Object.hasOwn(R.CARTAS, c.tipo)) && j.tecnologias.every(t => Object.hasOwn(R.TECNOLOGIAS, t)));
       if (!valido || !Array.isArray(e.diario) || !Array.isArray(e.registro) || !Array.isArray(ui.planos)) return null;
-      const base = R.novoJogo({jogadores, semente: e.semente, mapa: e.formato, enxame: !!e.enxame, contratos: !!e.contratos});
-      if (!base.setores[e.anomalia] || Object.keys(base).some(k => !['rng', 'setores', 'mares', 'entrepostos', 'vertices', 'arestas'].includes(k) && !Object.hasOwn(e, k))) return null;
+      // Partidas salvas antes dos estilos de arquipélago não têm "estilo": foram geradas pelo clássico.
+      const estilo = Object.hasOwn(R.ESTILOS, e.estilo || '') ? e.estilo : 'classico';
+      const base = R.novoJogo({jogadores, semente: e.semente, mapa: e.formato, estilo, enxame: !!e.enxame, contratos: !!e.contratos});
+      if (!base.setores[e.anomalia] || Object.keys(base).some(k => !['rng', 'setores', 'mares', 'entrepostos', 'vertices', 'arestas', 'estilo'].includes(k) && !Object.hasOwn(e, k))) return null;
       for (const v of s.construcoes) {
         if (!Object.hasOwn(base.vertices, v.id) || (v.dono !== null && !jogadores[v.dono]) ||
             ![0, 1, 2, 3].includes(v.nivel) || (v.sentinela && !jogadores[v.sentinela.dono])) return null;

@@ -65,22 +65,22 @@ const Regras = (() => {
   const TECNOLOGIAS = {
     propulsao: {
       nome: 'Engenharia',
-      custo: { concreto: 2, minerio: 2 },
+      custo: { concreto: 2, minerio: 3 },
       descricao: 'Rotas custam só 1 Barro e Barcos só 1 Madeira.',
     },
     escudos: {
       nome: 'Abrigos',
-      custo: { minerio: 2, cereal: 1, comida: 1 },
+      custo: { minerio: 2, cereal: 2, comida: 1 },
       descricao: 'A cavalaria real não bloqueia sua produção e ninguém rouba de você.',
     },
     mercado: {
       nome: 'Mercado',
-      custo: { concreto: 2, flora: 2 },
+      custo: { concreto: 2, flora: 3 },
       descricao: 'Troca com o banco a 3:1 em vez de 4:1.',
     },
     sondas: {
       nome: 'Batedores',
-      custo: { cereal: 2, concreto: 2 },
+      custo: { cereal: 3, concreto: 2 },
       descricao: 'No seu turno, se os dados não renderem nada a você, pegue 1 recurso à escolha.',
     },
   };
@@ -191,7 +191,10 @@ const Regras = (() => {
 
   function novoJogo(config) {
     const rng = config.semente != null ? Tab.criarRng(config.semente) : Math.random;
-    const tab = Tab.criarTabuleiro(rng, config.mapa);
+    // Estilo do arquipélago: o pedido na configuração ou, em partida nova, um sorteado pela semente.
+    const estilo = Object.hasOwn(Tab.ESTILOS, config.estilo || '') ? config.estilo
+      : Tab.sortearEstilo(config.semente != null ? config.semente : Math.floor(Math.random() * 0x100000000));
+    const tab = Tab.criarTabuleiro(rng, config.mapa, estilo);
     const n = config.jogadores.length;
 
     // Ordem "cobra": 1, 2, 3 ... 3, 2, 1. Quem começa por último escolhe duas vezes seguidas.
@@ -208,6 +211,7 @@ const Regras = (() => {
     const jogo = {
       semente: config.semente,
       formato: tab.formato,
+      estilo: tab.estilo,
       setores: tab.setores,
       mares: tab.mares,
       vertices: tab.vertices,
@@ -1262,7 +1266,7 @@ const Regras = (() => {
 
   return {
     RECURSOS, TODOS, NOMES, NOMES_SETOR, CUSTOS, TECNOLOGIAS, CARTAS, LIMITES,
-    PONTOS_VITORIA, REDE_MINIMA, PONTOS_REDE, PONTOS_PIONEIRO, FORMATOS: Tab.FORMATOS,
+    PONTOS_VITORIA, REDE_MINIMA, PONTOS_REDE, PONTOS_PIONEIRO, FORMATOS: Tab.FORMATOS, ESTILOS: Tab.ESTILOS,
     TAXA_OURO, coringas,
     novoJogo, jogadorAtual, temTecnologia, temEntreposto, ilhasOcupadas, faltaPara, podePagar, custoLigacao, taxaBanco,
     totalRecursos, contarPecas, podeSerRoubado, cartaJogavel,

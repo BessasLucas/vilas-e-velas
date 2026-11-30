@@ -41,9 +41,11 @@ function compactar(jogo) {
 
 // Os ids são estáveis. A geometria compartilhada é clonada antes de restaurar as peças.
 function restaurar(estado) {
-  const chave = estado.formato + ':' + estado.semente;
+  // Salas criadas antes dos estilos de arquipélago não têm "estilo": valem como o gerador clássico.
+  const estilo = estado.estilo || 'classico';
+  const chave = estado.formato + ':' + estilo + ':' + estado.semente;
   if (!tabuleiros.has(chave)) {
-    const base = Tabuleiro.criarTabuleiro(Tabuleiro.criarRng(estado.semente), estado.formato);
+    const base = Tabuleiro.criarTabuleiro(Tabuleiro.criarRng(estado.semente), estado.formato, estilo);
     for (const v of Object.values(base.vertices)) v.sentinela = null;
     if (tabuleiros.size === 8) tabuleiros.delete(tabuleiros.keys().next().value);
     tabuleiros.set(chave, base);
