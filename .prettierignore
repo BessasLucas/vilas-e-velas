@@ -16,3 +16,6 @@ scripts/**
 *.css
 docs/**
 package-lock.json
+
+apps/web/test/resultados/**
+apps/web/test/relatorio/**

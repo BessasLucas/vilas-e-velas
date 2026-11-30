@@ -1,0 +1,193 @@
+import { criarBot } from '@vivelas/bots';
+import { BRASOES_ASSENTOS, CORES_ASSENTOS } from '@vivelas/conteudo';
+import {
+  acoesLegais,
+  aplicar,
+  criarPartida,
+  eventosVisiveis,
+  pendencias,
+  visao,
+} from '@vivelas/motor';
+import type { Comando, Estado, Evento, EventoVisivel } from '@vivelas/motor';
+import { CONFIG_SALA_PADRAO, separarVisao } from '@vivelas/protocolo';
+import type {
+  MensagemCliente,
+  MensagemServidor,
+  ResultadoPartida,
+  SalaPublica,
+} from '@vivelas/protocolo';
+import type { ConfigLocal, Receber } from './tipos';
+
+/** Autoridade local: este módulo só é carregado pelo Worker em produção. */
+export class SessaoLocal {
+  private estado: Estado;
+  private readonly sala: SalaPublica;
+  private readonly bot = criarBot();
+  private readonly comandos = new Map<string, MensagemServidor>();
+  private eventos: EventoVisivel[] = [];
+  private temporizador: ReturnType<typeof setTimeout> | null = null;
+  private encerrada = false;
+  private sequenciaBot = 0x12345678;
+
+  constructor(
+    private readonly config: ConfigLocal,
+    nomesBots: readonly string[],
+    private readonly receber: Receber,
+  ) {
+    const quantidade = (config.bots ?? 3) + 1;
+    const sementes = config.sementes ?? {
+      mapa: crypto.getRandomValues(new Uint32Array(1))[0]!,
+      jogo: crypto.getRandomValues(new Uint32Array(1))[0]!,
+    };
+    this.estado = criarPartida(
+      {
+        regras: { id: 'classico', versao: 1, modulos: config.modulos ?? [] },
+        mapa: { id: config.mapa ?? 'pequeno' },
+        jogadores: Array.from({ length: quantidade }, (_, id) => ({ id, bot: id !== 0 })),
+      },
+      sementes,
+    );
+    this.sala = {
+      id: '00000000000000000000000001',
+      codigo: 'APARE23',
+      estado: 'em_jogo',
+      anfitriao: '00000000000000000000000002',
+      pausada: false,
+      config: {
+        ...structuredClone(CONFIG_SALA_PADRAO),
+        regras: this.estado.regras,
+        mapa: this.estado.mapa,
+        vagas: quantidade,
+      },
+      assentos: this.estado.jogadores.map((jogador) => ({
+        assento: jogador.id,
+        usuario: jogador.id === 0 ? '00000000000000000000000002' : null,
+        nome: jogador.id === 0 ? config.nome : (nomesBots[jogador.id - 1] ?? String(jogador.id)),
+        cor: CORES_ASSENTOS[jogador.id]!,
+        brasao: BRASOES_ASSENTOS[jogador.id]!,
+        bot: jogador.bot,
+        desistiu: false,
+        faltas: 0,
+      })),
+    };
+  }
+
+  iniciar(desde = -1): void {
+    const fotografia = separarVisao(visao(this.estado, 0));
+    this.receber({
+      v: 1,
+      tipo: 'bemVindo',
+      assento: 0,
+      sala: structuredClone(this.sala),
+      ...fotografia,
+      acoes: acoesLegais(this.estado, 0),
+      prazos: [],
+      n: this.estado.proximoEvento - 1,
+      eventos: this.eventos.filter((evento) => evento.n > desde),
+    });
+    this.receber({
+      v: 1,
+      tipo: 'presenca',
+      assentos: this.sala.assentos.map((assento) => ({
+        assento: assento.assento,
+        conectado: true,
+        bot: assento.bot,
+      })),
+    });
+    this.agendarBot();
+  }
+
+  processar(mensagem: MensagemCliente): void {
+    if (this.encerrada) return;
+    if (mensagem.tipo === 'ola') this.iniciar(mensagem.desde);
+    if (mensagem.tipo === 'ping') this.receber({ v: 1, tipo: 'pong' });
+    if (mensagem.tipo !== 'comando') return;
+    const anterior = this.comandos.get(mensagem.id);
+    if (anterior) {
+      this.receber(anterior);
+      return;
+    }
+    if (mensagem.comando.jogador !== 0) {
+      this.receber({ v: 1, tipo: 'recusa', id: mensagem.id, erro: { codigo: 'jogadorInvalido' } });
+      return;
+    }
+    this.executar(mensagem.comando, mensagem.id);
+    this.agendarBot();
+  }
+
+  private executar(comando: Comando, id?: string): void {
+    const resultado = aplicar(this.estado, comando);
+    if (!resultado.ok) {
+      const mensagem: MensagemServidor = {
+        v: 1,
+        tipo: 'recusa',
+        id: id ?? null,
+        erro: resultado.erro,
+      };
+      if (id) this.comandos.set(id, mensagem);
+      this.receber(mensagem);
+      return;
+    }
+    this.estado = resultado.estado;
+    this.avancar(resultado.eventos, id);
+  }
+
+  private avancar(eventos: Evento[], id?: string): void {
+    const publicos = eventosVisiveis(eventos, 0);
+    this.eventos.push(...publicos);
+    const fotografia = separarVisao(visao(this.estado, 0));
+    const mensagem: MensagemServidor = {
+      v: 1,
+      tipo: 'avanco',
+      ...(id ? { id } : {}),
+      n: this.estado.proximoEvento - 1,
+      eventos: publicos,
+      visao: fotografia.visao,
+      acoes: acoesLegais(this.estado, 0),
+      prazos: [],
+    };
+    if (id) this.comandos.set(id, mensagem);
+    this.receber(mensagem);
+    if (this.estado.fase === 'fim') {
+      this.sala.estado = 'encerrada';
+      const resultado: ResultadoPartida = {
+        estado: 'encerrada',
+        vencedor: this.estado.vencedor,
+        jogadores: fotografia.visao.jogadores.map((jogador) => ({
+          assento: Number(jogador.id),
+          pontos: Number(jogador.pontosFinais ?? jogador.pontosTotais ?? jogador.pontos ?? 0),
+          resultado: jogador.id === this.estado.vencedor ? 'vitoria' : 'derrota',
+        })),
+      };
+      this.receber({ v: 1, tipo: 'fim', resultado });
+    }
+  }
+
+  private agendarBot(): void {
+    if (this.encerrada || this.temporizador !== null || this.estado.fase === 'fim') return;
+    const pendencia = pendencias(this.estado).find((pendente) => pendente.jogador !== 0);
+    if (!pendencia) return;
+    this.temporizador = setTimeout(() => {
+      this.temporizador = null;
+      // Uma decisão humana pode ter resolvido a pendência durante o intervalo.
+      const proxima = pendencias(this.estado).find((pendente) => pendente.jogador !== 0);
+      if (!proxima || this.encerrada) return;
+      const comando = this.bot.decidir(
+        visao(this.estado, proxima.jogador),
+        acoesLegais(this.estado, proxima.jogador),
+        () => {
+          this.sequenciaBot = (Math.imul(this.sequenciaBot, 1664525) + 1013904223) >>> 0;
+          return this.sequenciaBot / 4294967296;
+        },
+      );
+      this.executar(comando);
+      this.agendarBot();
+    }, this.config.intervaloBotMs ?? 400);
+  }
+
+  fechar(): void {
+    this.encerrada = true;
+    if (this.temporizador !== null) clearTimeout(this.temporizador);
+    this.temporizador = null;
+  }
+}

@@ -1,0 +1,36 @@
+name: Mesa no navegador
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  navegador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Baixar o repositório
+        uses: actions/checkout@v4
+      - name: Configurar o Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependências
+        run: npm ci
+      - name: Instalar o Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Preparar os recursos gráficos
+        run: npm run imagens --workspace @vivelas/web
+      - name: Jogar e verificar a mesa em celular
+        run: npm run test:e2e
+      - name: Guardar capturas e rastros do navegador
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mesa-playwright
+          path: |
+            apps/web/test/referencias/
+            apps/web/test/resultados/
+            apps/web/test/relatorio/
+          retention-days: 14

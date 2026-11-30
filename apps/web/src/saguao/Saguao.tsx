@@ -1,0 +1,312 @@
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import type { RespostaCriarSala, RespostaEu, ResumoPartida } from '@vivelas/protocolo';
+import { validarNome } from '@vivelas/protocolo';
+import { fraseErro, nomeLocalPadrao, textos } from '../textos/index.js';
+import { Configuracao, preferenciasIniciais } from './Configuracao.js';
+import { criarApi, FalhaApi, identidadeDesenvolvimento, lerConvite } from './api.js';
+import { arte } from '../mesa/arte.js';
+import './saguao.css';
+
+export interface OpcoesLocal {
+  nome: string;
+  mapa: string;
+  modulos: string[];
+  vagas: number;
+}
+export interface EntradaOnline {
+  sala: RespostaCriarSala;
+  identidadeDev?: string;
+  preencherBots: boolean;
+  usuarioId: string;
+}
+export interface SaguaoProps {
+  onLocal: (opcoes: OpcoesLocal) => void;
+  onOnline: (entrada: EntradaOnline) => void;
+}
+
+export function Saguao({ onLocal, onOnline }: SaguaoProps) {
+  const conviteInicial = new URLSearchParams(location.search).get('sala') ?? '';
+  const [pagina, setPagina] = useState<'entrada' | 'local' | 'online' | 'criar' | 'historico'>(
+    conviteInicial ? 'online' : 'entrada',
+  );
+  const [nome, setNome] = useState(nomeLocalPadrao);
+  const [convite, setConvite] = useState(conviteInicial);
+  const [preferencias, setPreferencias] = useState(preferenciasIniciais);
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState('');
+  const [conta, setConta] = useState<RespostaEu | null>(null);
+  const [historico, setHistorico] = useState<ResumoPartida[]>([]);
+  const identidadeDev = import.meta.env.DEV ? identidadeDesenvolvimento(nome) : undefined;
+  const api = criarApi(identidadeDev);
+
+  function abrir(destino: typeof pagina) {
+    setPagina(destino);
+    setErro('');
+  }
+  async function executar(acao: () => Promise<void>) {
+    setOcupado(true);
+    setErro('');
+    try {
+      await acao();
+    } catch (falha) {
+      setErro(fraseErro(falha instanceof FalhaApi ? falha.codigo : 'semConexao'));
+    } finally {
+      setOcupado(false);
+    }
+  }
+  async function identificar() {
+    if (import.meta.env.DEV) {
+      const validado = validarNome(nome);
+      if (!validado.ok) throw new FalhaApi(validado.erro.codigo);
+    }
+    const eu = await api.eu();
+    if (import.meta.env.DEV && eu.usuario.nome !== nome.trim()) {
+      eu.usuario = (await api.nome(nome)).usuario;
+    }
+    setConta(eu);
+    return eu;
+  }
+  function entrar(sala: RespostaCriarSala, eu: RespostaEu, preencherBots = false) {
+    onOnline({
+      sala,
+      ...(identidadeDev ? { identidadeDev } : {}),
+      preencherBots,
+      usuarioId: eu.usuario.id,
+    });
+  }
+  function iniciarLocal(evento: FormEvent) {
+    evento.preventDefault();
+    const validado = validarNome(nome);
+    if (!validado.ok) {
+      setErro(fraseErro(validado.erro.codigo));
+      return;
+    }
+    onLocal({
+      nome: validado.valor,
+      mapa: preferencias.mapa,
+      modulos: preferencias.modulos,
+      vagas: preferencias.vagas,
+    });
+  }
+  function criarSala(evento: FormEvent) {
+    evento.preventDefault();
+    void executar(async () => {
+      const eu = await identificar();
+      try {
+        const sala = await api.criar({
+          mapa: { id: preferencias.mapa },
+          regras: { id: 'classico', versao: 1, modulos: preferencias.modulos },
+          vagas: preferencias.vagas,
+          relogio: { decisaoMs: preferencias.decisaoMs },
+        });
+        entrar(sala, eu, preferencias.preencherBots);
+      } catch (falha) {
+        if (
+          falha instanceof FalhaApi &&
+          falha.codigo === 'inicializacaoPendente' &&
+          typeof falha.params?.id === 'string' &&
+          typeof falha.params.codigo === 'string'
+        ) {
+          entrar(
+            { id: falha.params.id, codigo: falha.params.codigo },
+            eu,
+            preferencias.preencherBots,
+          );
+        } else throw falha;
+      }
+    });
+  }
+  function entrarConvite(evento: FormEvent) {
+    evento.preventDefault();
+    const codigo = lerConvite(convite);
+    if (!codigo) {
+      setErro(fraseErro('codigoInvalido'));
+      return;
+    }
+    void executar(async () => {
+      const eu = await identificar();
+      entrar(await api.sala(codigo), eu);
+    });
+  }
+  function abrirHistorico() {
+    abrir('historico');
+    void executar(async () => {
+      await identificar();
+      setHistorico((await api.historico()).partidas);
+    });
+  }
+  const campoNome = (
+    <label className="saguao-nome">
+      {textos.nome}
+      <input
+        name="nome"
+        autoComplete="nickname"
+        maxLength={14}
+        value={nome}
+        onChange={(evento) => {
+          setNome(evento.target.value);
+          setConta(null);
+        }}
+        required
+      />
+    </label>
+  );
+
+  return (
+    <main className={`saguao saguao-${pagina}`}>
+      <picture className="saguao-paisagem" aria-hidden="true">
+        <img src={arte.vale} srcSet={arte.valeSrcSet} sizes="100vw" alt="" />
+      </picture>
+      <header className="saguao-topo">
+        <span className="saguao-marca">
+          <img src={arte.selo} alt="" aria-hidden="true" />
+          {textos.marca}
+        </span>
+        {pagina !== 'entrada' && (
+          <button type="button" disabled={ocupado} onClick={() => abrir('entrada')}>
+            {textos.voltar}
+          </button>
+        )}
+      </header>
+      {pagina === 'entrada' ? (
+        <section className="saguao-embarque">
+          <p className="saguao-sobrelinha">{textos.arquipelago}</p>
+          <h1>{textos.chamada}</h1>
+          <p className="saguao-descricao">{textos.descricao}</p>
+          <div className="saguao-botoes">
+            <button className="primario" type="button" onClick={() => abrir('local')}>
+              {textos.local}
+            </button>
+            <button type="button" onClick={() => abrir('online')}>
+              {textos.online}
+            </button>
+          </div>
+        </section>
+      ) : (
+        <section className="saguao-painel" aria-busy={ocupado}>
+          {pagina === 'local' && (
+            <form onSubmit={iniciarLocal}>
+              <p className="saguao-sobrelinha">{textos.local}</p>
+              <h1>{textos.configurar}</h1>
+              <p>{textos.localDescricao}</p>
+              {campoNome}
+              <Configuracao valor={preferencias} alterar={setPreferencias} local />
+              <button className="primario saguao-acao" type="submit">
+                {textos.iniciarLocal}
+              </button>
+            </form>
+          )}
+          {pagina === 'online' && (
+            <>
+              <p className="saguao-sobrelinha">{textos.online}</p>
+              <h1>{textos.salaEspera}</h1>
+              <p>{textos.onlineDescricao}</p>
+              {import.meta.env.DEV && campoNome}
+              <button className="primario saguao-acao" type="button" onClick={() => abrir('criar')}>
+                {textos.criar}
+              </button>
+              <form className="saguao-convite" onSubmit={entrarConvite}>
+                <label>
+                  {textos.convite}
+                  <input
+                    value={convite}
+                    onChange={(evento) => setConvite(evento.target.value)}
+                    placeholder={textos.conviteExemplo}
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    required
+                  />
+                </label>
+                <button type="submit" disabled={ocupado}>
+                  {textos.entrar}
+                </button>
+              </form>
+              <button
+                className="saguao-link"
+                type="button"
+                onClick={abrirHistorico}
+                disabled={ocupado}
+              >
+                {textos.historico}
+                <span aria-hidden="true">→</span>
+              </button>
+            </>
+          )}
+          {pagina === 'criar' && (
+            <form onSubmit={criarSala}>
+              <p className="saguao-sobrelinha">{textos.online}</p>
+              <h1>{textos.criar}</h1>
+              {import.meta.env.DEV && campoNome}
+              <Configuracao valor={preferencias} alterar={setPreferencias} />
+              <button className="primario saguao-acao" type="submit" disabled={ocupado}>
+                {ocupado ? textos.aguardando : textos.criar}
+              </button>
+            </form>
+          )}
+          {pagina === 'historico' && (
+            <>
+              <p className="saguao-sobrelinha">
+                {conta ? textos.saudar(conta.usuario.nome) : textos.historico}
+              </p>
+              <h1>{textos.historico}</h1>
+              {ocupado ? (
+                <p role="status">{textos.carregar}</p>
+              ) : (
+                <>
+                  <h2>{textos.abertas}</h2>
+                  <ListaPartidas
+                    partidas={conta?.partidas ?? []}
+                    vazia={textos.semAbertas}
+                    entrar={(sala) => conta && entrar(sala, conta)}
+                  />
+                  <h2>{textos.encerradas}</h2>
+                  <ListaPartidas
+                    partidas={historico}
+                    vazia={textos.semHistorico}
+                    entrar={(sala) => conta && entrar(sala, conta)}
+                  />
+                </>
+              )}
+            </>
+          )}
+          {erro && (
+            <p role="alert" className="saguao-erro">
+              {erro}
+            </p>
+          )}
+        </section>
+      )}
+    </main>
+  );
+}
+
+function ListaPartidas({
+  partidas,
+  vazia,
+  entrar,
+}: {
+  partidas: ResumoPartida[];
+  vazia: string;
+  entrar: (sala: RespostaCriarSala) => void;
+}) {
+  return partidas.length ? (
+    <ul className="saguao-partidas">
+      {partidas.map((partida) => (
+        <li key={partida.id}>
+          <div>
+            <strong>{partida.codigo}</strong>
+            <small>{textos[partida.estado]}</small>
+          </div>
+          <button type="button" onClick={() => entrar(partida)}>
+            {partida.estado === 'em_jogo' || partida.estado === 'sala'
+              ? textos.retomar
+              : textos.verPartida}
+          </button>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p>{vazia}</p>
+  );
+}

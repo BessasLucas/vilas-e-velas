@@ -1,0 +1,97 @@
+# Notas do cliente — T3
+
+## Estado da entrega
+
+Implementação disponível para revisão em `apps/web`, mas **T3 ainda não atende ao critério de pronto**. O ambiente impediu abrir o navegador. Não houve inspeção visual da mesa herdada, partida completa pelos controles, revisão visual da mesa nova, geração dos 18 PNG ou medição de transferência/quadros por segundo. Não se deve publicar nem tratar a validação estática como substituto dessas evidências.
+
+Em 30/11/2026:
+
+- `npm run dev` abriu o legado na porta 8123, mas o Chromium falhou antes de navegar, com `MachPortRendezvousServer: Permission denied (1100)`.
+- O navegador integrado retornou `The browser access host is unavailable`.
+- A revisão automática rejeitou o acesso ao Google Chrome nativo, informando apenas que o aplicativo não estava aprovado.
+- `npm run test:e2e -- --grep 'todos os controles' --max-failures=1` conseguiu iniciar o Vite, mas o teste falhou em `browserType.launch`, antes da primeira tela.
+
+## Decisões de desenho e interação
+
+A mesa ocupa `100dvh`, com uma barra de vez, o mapa, a mão e o comando principal fixos. A folha inferior tem rolagem própria e deixa o comando no mesmo lugar. A partir de 900 px, ou em paisagem larga, a folha ocupa uma coluna de 384 px e o placar fica visível. A coluna comporta os sete controles da mão sem reduzi-los abaixo de 44 px.
+
+A paleta, as pilhas tipográficas nativas, o selo, as texturas, os marcos e as fotografias de peças vêm da arte herdada. Telhados, velas e guias das Rotas recebem as seis cores de apresentação por máscaras vetoriais sobre as imagens originais. Cada jogador também tem brasão; as ligações têm padrões e brasões, para não depender apenas da cor. Os números são medalhões escuros com aro de papel claro, mantidos em pixels de tela ao aproximar.
+
+O terreno usa imagens em polígonos SVG. A projeção vertical de 0,72 acompanha a vista herdada. Alvos são retângulos transparentes de 44×44 em uma camada de coordenadas da tela, separada da escala do mundo. O desempate considera a distância ao toque; diferenças inferiores a 6 px aproximam a câmera. IDs e posições continuam sendo os recebidos na geografia. Os formulários oferecem também listas de lugares descritos pelos terrenos e números próximos.
+
+Uma construção seleciona o tipo, destaca os lugares e exige confirmação. Um toque direto em local com várias ações mostra as alternativas. Arrastar, pinçar e usar os controles de zoom não envia comando. Toque longo e toque de inspeção abrem informação; o mapa não depende de hover.
+
+Descartar, mover cavalaria, roubar, escolher recurso, Safra Extra e responder troca substituem a seleção anterior. Durante essas decisões os painéis acessórios ficam indisponíveis. A seleção de recursos de descarte é preservada quando chega um avanço de outro jogador. Opções únicas recebem parâmetros explícitos e continuam visíveis.
+
+O diário conserva todos os eventos visíveis. A fila visual mostra os eventos em sequência, com dados, produção e surgimento de peças; movimento reduzido usa transições simples. Para uma reconexão não reproduzir minutos de efeitos atrasados, apenas os seis últimos eventos recuperados entram na fila visual; durante o jogo a fila tem até 24 efeitos. O histórico não sofre esse corte.
+
+O modo local não restaura automaticamente partidas antigas. O online persiste em `sessionStorage` apenas a referência da sala e a identidade de desenvolvimento, quando aplicável; a visão é obtida novamente do servidor após `/api/eu`. Isso também evita que duas abas de teste compartilhem identidades locais sem intenção.
+
+## Arquitetura
+
+`TransporteLocal` executa motor e bots dentro de um Web Worker. `TransporteOnline` valida mensagens do protocolo, retoma pelo cursor de eventos e reenvia a intenção pendente com o mesmo identificador após `bemVindo`. A mesa recebe fotografias completas; não importa funções de regra. O armazém usa `useSyncExternalStore`.
+
+Todos os parâmetros enumeráveis dos comandos são construídos a partir de `acoes.alvos`. Descarte e oferta interpretam `limites`; custos e permissões não são recalculados. Módulos Bando e Contratos usam o mesmo mecanismo. Textos de eventos e erros ficam em `src/textos`, com testes do catálogo e dos códigos documentados/emitidos.
+
+Não foi necessário alterar protocolo, motor, regras, servidor ou arquivos herdados. Os arquivos auxiliares alterados na raiz integram workspace, tipos, lint e testes. O job de Playwright está separado em `.github/workflows/e2e.yml`.
+
+## Recursos e orçamento
+
+`apps/web/scripts/imagens.mjs` gera WebP e AVIF em 1x/2x/3x, sem imagem embutida em JavaScript ou CSS. O catálogo em `apps/web/public/arte/catalogo.json` registra dimensões e bytes de cada arquivo. A seleção do mapa usa largura projetada e densidade do aparelho. As fontes continuam nativas, sem transferência de fontes externas.
+
+Medições de **arquivos**, anteriores à execução no navegador:
+
+| Grupo | Bytes |
+|---|---:|
+| Oito texturas principais em WebP 1x | 33.800 |
+| Oito texturas principais em WebP 2x | 140.886 |
+| Oito texturas principais em WebP 3x | 310.990 |
+| Fundo da entrada em WebP 1x | 35.006 |
+| Biblioteca gerada, somando 402 variantes WebP/AVIF | cerca de 4,67 MB |
+
+O build também informa os tamanhos dos arquivos de aplicação e sua compressão. Isso **não é o peso transferido no primeiro desenho**. Esse peso permanece **não medido**, assim como a conformidade com 1,5 MB em 4G.
+
+Para obter a medição reproduzível:
+
+```sh
+npm run build:web
+npm run preview --workspace @vivelas/web
+node apps/web/scripts/medir-transferencia.mjs
+```
+
+O script inicia Chromium com tela 375×812, densidade 2, cache vazio, download de 1,6 Mbps e latência de 150 ms. Entra no modo local pelos controles, aguarda imagens HTML/SVG e grava `apps/web/test/transferencia.json`. Inclui entrada, JavaScript, Worker, CSS e arte carregada até a mesa. Não há resultado inventado quando o navegador não inicia.
+
+## Evidências e testes
+
+- Testes unitários: transporte, idempotência/reconexão, prioridade obrigatória, catálogo de textos, API/identidade, retomada de sala, geometria de toque, formulários, renderização de todos os cenários e fronteira de importação.
+- Renderização unitária usa HTML estático; comprova a projeção React, **não** aparência, layout, toque ou desempenho.
+- Smoke contra o Worker real: duas conexões, entrada/início, primeira jogada e reconexão com retomada de `n:1` passaram.
+- `npm run verificar` passou com tipos, lint, formatação, testes novos/servidor/herdados. A última execução completa registrada tinha 235 testes nos pacotes/cliente, 33 no servidor e 12 herdados.
+- `npm run build:web` passou.
+- `npm run test:e2e -- --list` reconhece 17 testes. A execução real segue bloqueada no lançamento do navegador.
+
+Rastreabilidade dos sete grupos obrigatórios:
+
+| Contrato | Teste |
+|---|---|
+| 1. Partida local completa com toque | `test/mesa.spec.ts`, `test/partida.ts` |
+| 2. Partida online em dois contextos | `test/online.spec.ts`, `test/partida.ts` |
+| 3. Decisão obrigatória interrompe construção/painel | `test/mesa.spec.ts`; seis decisões e três painéis |
+| 4. Área mínima de 44×44 | `test/mesa.spec.ts`; cenários, aproximação e afastamento |
+| 5. Página sem rolagem | verificação a cada jogada em `test/partida.ts` e todas as fases em `mesa.spec.ts` |
+| 6. Reconexão | `test/online.spec.ts` com rede desligada, retomada do cursor e eventos sem repetição |
+| 7. Referências em duas resoluções | `test/mesa.spec.ts`, destino `test/referencias/` |
+
+A bancada `test/cenarios.html` usa um transporte de teste e estado preparado fora da aplicação. Não há console secreto, comando automático humano ou injeção de estado no cliente de produção. As partidas completas usam somente controles da interface.
+
+## Diferenças em relação ao legado e pontos abaixo do desejado
+
+- A estrutura vertical foi substituída por mapa limitado ao espaço disponível e comandos fixos, para evitar ações abaixo da dobra. A eficácia em aparelho real ainda precisa ser observada.
+- A superfície de terreno é um mosaico de imagens por hexágono, sem reproduzir a composição contínua em canvas do legado. As imagens e marcos são preservados, mas a fidelidade da transição entre terrenos ainda exige revisão visual.
+- Planejamento fora da vez é exploração e inspeção do mapa. Não há simulação de permissões nem peças hipotéticas calculadas pelo cliente.
+- Os formulários de Bando, contratos e cartas cobrem os parâmetros recebidos, porém ainda precisam da revisão de clareza e hierarquia com uma partida real.
+- Não houve avaliação visual de contraste das seis cores, números sobre terrenos ou áreas seguras; CSS e brasões são implementação, não prova dessa qualidade.
+- Não há medição que comprove 50 quadros por segundo em aparelho intermediário. SVG foi mantido até obter essa evidência.
+- Os 18 PNG não existem ainda. Os nomes esperados e a pendência estão em `apps/web/test/referencias/README.md`.
+
+As únicas dependências adicionais às autorizadas são `@types/react` e `@types/react-dom`, necessárias para TypeScript estrito; são dependências de desenvolvimento. Não houve commit, push ou troca de branch.

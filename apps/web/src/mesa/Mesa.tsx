@@ -1,0 +1,465 @@
+import { useEffect, useRef, useState } from 'react';
+import type { AcaoLegal, Json } from '@vivelas/motor';
+import { useMesa } from '../armazem';
+import type { Armazem } from '../armazem';
+import { nomeAcao, nomeFase, nomeRecurso, narrarEvento, fraseErro } from '../textos';
+import {
+  mesaTextos as t,
+  confirmarAcao,
+  descreverLugar,
+  contadorRecurso,
+  ganhou,
+  tempoRestante,
+  tituloAcao,
+  vezDe,
+} from '../textos/mesa';
+import { Mapa } from './Mapa';
+import type { InformacaoMapa, LugarMapa } from './Mapa';
+import { Custo, FormularioAcao, ListaAcoes, formularioValido } from './Acoes';
+import { Diario, MaoDetalhada, Modulos, Placar } from './Paineis';
+import { Brasao, IconeRecurso, Marca } from './Icones';
+import { numero, objeto, parametroMapa, parametrosIniciais } from './dados';
+import './mesa.css';
+
+type Painel = '' | 'acoes' | 'placar' | 'historico' | 'mao' | 'lugares' | 'informacao';
+export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void }) {
+  const estado = useMesa(armazem),
+    v = estado.visao,
+    g = estado.geografia;
+  const [opcoesLugar, setOpcoesLugar] = useState<LugarMapa | null>(null);
+  const [painel, setPainel] = useState<Painel>(''),
+    [info, setInfo] = useState<InformacaoMapa | null>(null),
+    [agora, setAgora] = useState(Date.now());
+  const titulo = useRef<HTMLHeadingElement>(null),
+    fim = useRef<HTMLElement>(null);
+  const escolha = estado.escolha,
+    acao = escolha?.acao ?? null,
+    params = escolha?.parametros ?? {};
+  const mapa = acao ? parametroMapa(acao) : null,
+    completa = acao ? formularioValido(acao, params) : false;
+  const nomes = Object.fromEntries(estado.sala?.assentos.map((a) => [a.assento, a.nome]) ?? []);
+  const eu = v?.jogadores.find((j) => j.id === estado.assento),
+    mao = objeto(eu?.recursos);
+  const obrigatoria = estado.obrigatoria;
+  const obrigatoriaPainel = !!obrigatoria && !parametroMapa(obrigatoria);
+  const painelEfetivo = obrigatoria && painel !== 'lugares' ? '' : painel;
+  const selecionando = !!acao && !!mapa;
+  const confirmando = selecionando && completa;
+  const aberta = !!painel || obrigatoriaPainel || (!!acao && !mapa) || confirmando;
+  const animacao = estado.animacoes[0];
+  const bloqueado = estado.enviando || estado.conexao !== 'conectado';
+  useEffect(() => {
+    if (v?.fase === 'fim') fim.current?.querySelector('button')?.focus();
+  }, [v?.fase]);
+  useEffect(() => {
+    const id = setInterval(() => setAgora(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  useEffect(() => {
+    if (!animacao) return;
+    const id = setTimeout(
+      () => armazem.consumirAnimacoes(1),
+      matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 180
+        : animacao.tipo === 'dadosRolados' || animacao.tipo === 'recursosProduzidos'
+          ? 900
+          : 450,
+    );
+    return () => clearTimeout(id);
+  }, [animacao, armazem]);
+  useEffect(() => {
+    if (obrigatoria) {
+      setPainel('');
+      setInfo(null);
+    }
+  }, [obrigatoria?.tipo, v?.fase, v?.turno]);
+  useEffect(() => {
+    if (v?.fase === 'preparacao' && !escolha && estado.acoes[0]) {
+      const a = estado.acoes[0];
+      const p = parametrosIniciais(a);
+      const m = parametroMapa(a);
+      if (m) delete p[m];
+      armazem.escolher({ tipo: a.tipo, acao: a, parametros: p });
+    }
+  }, [v?.fase, estado.n, estado.acoes, escolha, armazem]);
+  useEffect(() => {
+    if (aberta && !selecionando) titulo.current?.focus();
+  }, [aberta, obrigatoria?.tipo]);
+  useEffect(() => {
+    function tecla(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !obrigatoria) {
+        setPainel('');
+        setInfo(null);
+        armazem.escolher(null);
+      }
+    }
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [armazem, obrigatoria]);
+  if (!v || !g)
+    return (
+      <main className="carregando">
+        <Marca />
+        <p role="status">{t.preparando}</p>
+        <button onClick={aoSair}>{t.sair}</button>
+      </main>
+    );
+  const prazo = estado.prazos.find((p) => p.jogador === estado.assento) ?? estado.prazos[0];
+  const esperaId = prazo?.jogador ?? v.atual;
+  const minhaVez = estado.acoes.length > 0;
+  const rolar = estado.acoes.find((a) => a.tipo === 'rolar'),
+    encerrar = estado.acoes.find((a) => a.tipo === 'encerrarTurno');
+  const ultimo = animacao ?? estado.eventos.at(-1);
+  const frase = ultimo ? narrarEvento(ultimo, nomes) : t.instrucaoFundacao;
+  const fase = nomeFase(prazo?.tipo ?? v.fase);
+  function alterar(parametros: Record<string, Json>) {
+    if (acao) armazem.escolher({ tipo: acao.tipo, acao, parametros });
+  }
+  function escolher(a: AcaoLegal) {
+    const p = parametrosIniciais(a),
+      m = parametroMapa(a);
+    if (m) delete p[m];
+    if (opcoesLugar) p[opcoesLugar.parametro] = opcoesLugar.valor;
+    setOpcoesLugar(null);
+    armazem.escolher({ tipo: a.tipo, acao: a, parametros: p });
+    setPainel('');
+  }
+  function enviar() {
+    if (!acao || !completa || estado.assento === null || bloqueado) return;
+    armazem.enviar({ tipo: acao.tipo, jogador: estado.assento, ...params });
+    armazem.escolher(null);
+    setPainel('');
+  }
+  function enviarDireto(a: AcaoLegal) {
+    if (estado.assento === null || bloqueado) return;
+    armazem.enviar({ tipo: a.tipo, jogador: estado.assento, ...parametrosIniciais(a) });
+    setPainel('');
+  }
+  function selecionar(lugar: LugarMapa) {
+    if (!acao && (lugar.opcoes?.length ?? 0) > 1) {
+      setOpcoesLugar(lugar);
+      setPainel('acoes');
+      return;
+    }
+    const a = acao ?? lugar.acao;
+    if (!a) return;
+    const p = { ...parametrosIniciais(a), ...(acao ? params : {}), [lugar.parametro]: lugar.valor };
+    armazem.escolher({ tipo: a.tipo, acao: a, parametros: p });
+    setPainel('');
+  }
+  function fechar() {
+    setOpcoesLugar(null);
+    setPainel('');
+    setInfo(null);
+    if (!obrigatoria) armazem.escolher(null);
+  }
+  const principal = acao
+    ? acao.tipo === 'descartar'
+      ? t.confirmarDescarte
+      : completa
+        ? confirmarAcao(tituloAcao(acao, nomeAcao(acao.tipo)))
+        : selecionando
+          ? t.escolher
+          : t.confirmar
+    : rolar
+      ? t.rolar
+      : encerrar
+        ? t.encerrar
+        : t.planejar;
+  const titre =
+    painel === 'informacao'
+      ? (info?.titulo ?? t.informacao)
+      : painel === 'historico'
+        ? t.historico
+        : painel === 'placar'
+          ? t.placar
+          : painelEfetivo === 'mao'
+            ? t.cartas
+            : acao
+              ? tituloAcao(acao, nomeAcao(acao.tipo))
+              : t.acoes;
+  const faseTitulo = obrigatoria
+    ? t.instrucaoEscolha
+    : v.fase === 'preparacao'
+      ? t.fundacao
+      : minhaVez
+        ? t.instrucaoAcoes
+        : vezDe(nomes[esperaId] ?? t.jogador, fase);
+  const cor = estado.sala?.assentos.find((a) => a.assento === estado.assento)?.cor ?? '#e8d4a8';
+  return (
+    <main className="mesa" data-fase={v.fase} data-evento={estado.n} data-assento={estado.assento}>
+      <header className="barra-mesa" inert={v.fase === 'fim'}>
+        <button className="marca-mesa" aria-label={t.sair} onClick={aoSair}>
+          <Marca />
+          <span>{t.marca}</span>
+        </button>
+        <div className="vez">
+          <strong>{minhaVez ? t.suaVez : (nomes[esperaId] ?? t.jogador)}</strong>
+          <small>{fase}</small>
+        </div>
+        <span
+          className="relogio"
+          aria-label={
+            prazo
+              ? `${t.prazo} ${tempoRestante(Math.max(0, Math.ceil((prazo.venceEm - agora) / 1000)))}`
+              : t.conectado
+          }
+        >
+          {prazo ? tempoRestante(Math.max(0, Math.ceil((prazo.venceEm - agora) / 1000))) : '∞'}
+        </span>
+        <button
+          aria-label={t.placar}
+          disabled={!!obrigatoria}
+          onClick={() => setPainel(painel === 'placar' ? '' : 'placar')}
+        >
+          <Brasao
+            indice={estado.assento ?? 0}
+            cor={cor}
+            nome={
+              estado.sala?.assentos.find((a) => a.assento === estado.assento)?.brasao ?? 'ancora'
+            }
+          />
+        </button>
+      </header>
+      {estado.conexao !== 'conectado' && (
+        <div className="conexao" role="status">
+          {t[estado.conexao]}
+        </div>
+      )}
+      <section className="palco" inert={v.fase === 'fim'}>
+        <Mapa
+          geografia={g}
+          visao={v}
+          sala={estado.sala}
+          acao={acao}
+          acoes={estado.acoes}
+          selecionado={params}
+          eventos={animacao ? [animacao] : []}
+          aoSelecionar={selecionar}
+          aoInformar={(i) => {
+            if (obrigatoria) return;
+            armazem.escolher(null);
+            setInfo(i);
+            setPainel('informacao');
+          }}
+          aoCancelar={() => {
+            if (!obrigatoria) {
+              armazem.escolher(null);
+              setPainel('');
+            }
+          }}
+        />
+        <button
+          className="narracao"
+          disabled={!!obrigatoria}
+          onClick={() => setPainel('historico')}
+          aria-label={`${t.historico}: ${frase}`}
+        >
+          <span aria-hidden="true">✧</span>
+          <span aria-live="polite">{frase}</span>
+          <b aria-hidden="true">›</b>
+        </button>
+      </section>
+      <aside
+        className={`folha-mesa ${aberta ? 'aberta' : ''} ${selecionando && !aberta ? 'recolhida' : ''}`}
+        aria-label={titre}
+        inert={v.fase === 'fim'}
+      >
+        <div className="puxador" aria-hidden="true" />
+        <header className="folha-cabecalho">
+          <div>
+            <p className="sobrelinha">{faseTitulo}</p>
+            <h2 ref={titulo} tabIndex={-1}>
+              {titre}
+            </h2>
+          </div>
+          {!obrigatoria && (
+            <button aria-label={t.fechar} onClick={fechar}>
+              ×
+            </button>
+          )}
+        </header>
+        <div className="folha-conteudo">
+          {painelEfetivo === 'historico' ? (
+            <Diario estado={estado} />
+          ) : painelEfetivo === 'placar' ? (
+            <>
+              <Placar estado={estado} />
+              <Modulos estado={estado} />
+            </>
+          ) : painelEfetivo === 'mao' ? (
+            <MaoDetalhada estado={estado} />
+          ) : painelEfetivo === 'informacao' && info ? (
+            <div className="informacao-mapa">
+              {info.imagem && <img src={info.imagem} alt="" />}
+              <p>{info.descricao}</p>
+              <button onClick={() => setPainel('')}>{t.manterMapa}</button>
+            </div>
+          ) : acao ? (
+            <>
+              {selecionando && (
+                <div className="instrucao-lugar">
+                  <p>{confirmando ? t.selecao : t.escolherNoMapa}</p>
+                  {confirmando && <strong>{descreverLugar(g, mapa!, params[mapa!]!)}</strong>}
+                  {!confirmando && (
+                    <button onClick={() => setPainel(painel === 'lugares' ? '' : 'lugares')}>
+                      {t.escolherNaLista}
+                    </button>
+                  )}
+                </div>
+              )}
+              <FormularioAcao
+                geografia={g}
+                acao={acao}
+                params={params}
+                visao={v}
+                assento={estado.assento}
+                nomes={nomes}
+                alterar={alterar}
+                enviar={enviar}
+                mostrarLugares={painel === 'lugares'}
+              />
+              {confirmando && (
+                <div className="cartao-confirmacao">
+                  <Custo custo={acao.custo} />
+                  <button
+                    onClick={() => {
+                      const p = { ...params };
+                      delete p[mapa!];
+                      alterar(p);
+                    }}
+                  >
+                    {t.escolher}
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <ListaAcoes
+                acoes={
+                  opcoesLugar?.opcoes ??
+                  estado.acoes.filter((a) => a.tipo !== 'rolar' && a.tipo !== 'encerrarTurno')
+                }
+                aoEscolher={escolher}
+              />
+              {!estado.acoes.length && <p>{t.avisoPlanejamento}</p>}
+              <nav className="atalhos-paineis">
+                <button onClick={() => setPainel('mao')}>{t.cartas}</button>
+                <button onClick={() => setPainel('historico')}>{t.historico}</button>
+                <button onClick={() => setPainel('placar')}>{t.placar}</button>
+              </nav>
+              <Modulos estado={estado} />
+            </>
+          )}
+          <div className="placar-fixo">
+            <h3>{t.placar}</h3>
+            <Placar estado={estado} />
+          </div>
+        </div>
+      </aside>
+      <footer className="comando-mesa" inert={v.fase === 'fim'}>
+        {selecionando && !aberta && (
+          <div className="escolha-resumo">
+            <div>
+              <small>
+                {obrigatoria ? t.instrucaoEscolha : v.fase === 'preparacao' ? t.fundacao : t.acoes}
+              </small>
+              <strong>{tituloAcao(acao!, nomeAcao(acao!.tipo))}</strong>
+            </div>
+            <button onClick={() => setPainel('lugares')}>{t.escolherNaLista}</button>
+          </div>
+        )}
+        {estado.erro && (
+          <div className="erro-mesa" role="alert">
+            <p>{fraseErro(estado.erro.codigo)}</p>
+            <button aria-label={t.fechar} onClick={() => armazem.limparErro()}>
+              ×
+            </button>
+          </div>
+        )}
+        <div className="mao" aria-label={t.recursos}>
+          {Object.entries(mao).map(([r, n]) => (
+            <button
+              key={r}
+              disabled={!!obrigatoria}
+              aria-label={contadorRecurso(nomeRecurso(r), numero(n))}
+              onClick={() => setPainel('mao')}
+            >
+              <IconeRecurso recurso={r} />
+              <b>{numero(n)}</b>
+            </button>
+          ))}
+          <button aria-label={t.cartas} disabled={!!obrigatoria} onClick={() => setPainel('mao')}>
+            <span aria-hidden="true">▤</span>
+            <b>{numero(eu?.totalCartas)}</b>
+          </button>
+        </div>
+        <div className="acoes-fixas">
+          <button
+            className="primario acao-principal"
+            data-testid="acao-principal"
+            disabled={bloqueado || (!!acao && !completa)}
+            onClick={() => {
+              if (acao) enviar();
+              else if (rolar) enviarDireto(rolar);
+              else if (encerrar) enviarDireto(encerrar);
+              else {
+                armazem.escolher({ tipo: 'planejar' });
+                setPainel('acoes');
+              }
+            }}
+          >
+            {estado.enviando ? t.aguardandoServidor : principal}
+          </button>
+          <button
+            className="mais-acoes"
+            aria-label={t.mais}
+            aria-expanded={painel === 'acoes'}
+            disabled={!!obrigatoria}
+            onClick={() => {
+              armazem.escolher(null);
+              setPainel(painel === 'acoes' ? '' : 'acoes');
+            }}
+          >
+            •••
+          </button>
+        </div>
+      </footer>
+      {v.fase === 'fim' && (
+        <section
+          ref={fim}
+          className="fim-partida"
+          onKeyDown={(e) => {
+            if (e.key !== 'Tab') return;
+            const controles = [...e.currentTarget.querySelectorAll<HTMLElement>('button, summary')];
+            const primeiro = controles[0],
+              ultimo = controles.at(-1);
+            if (e.shiftKey && document.activeElement === primeiro) {
+              e.preventDefault();
+              ultimo?.focus();
+            } else if (!e.shiftKey && document.activeElement === ultimo) {
+              e.preventDefault();
+              primeiro?.focus();
+            }
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="fim-titulo"
+        >
+          <Marca />
+          <p className="sobrelinha">{t.fim}</p>
+          <h1 id="fim-titulo">{ganhou(nomes[v.vencedor ?? 0] ?? t.jogador)}</h1>
+          <Placar estado={estado} />
+          <button className="primario" onClick={aoSair}>
+            {t.jogarNovamente}
+          </button>
+          <details className="diario-final">
+            <summary>{t.historico}</summary>
+            <Diario estado={estado} />
+          </details>
+        </section>
+      )}
+    </main>
+  );
+}

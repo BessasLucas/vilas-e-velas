@@ -10,6 +10,8 @@ export default tseslint.config(
       '**/dist/**',
       '**/.wrangler/**',
       'coverage/**',
+      'apps/web/test/resultados/**',
+      'apps/web/test/relatorio/**',
       'index.html',
       'atlas.html',
       'js/**',
@@ -24,12 +26,14 @@ export default tseslint.config(
     ],
   },
   {
-    files: ['packages/**/*.ts', 'apps/**/*.ts'],
+    files: ['packages/**/*.ts', 'apps/**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     languageOptions: {
       globals: {
         ...globals.es2022,
         ...globals.node,
+        ...globals.browser,
+        ...globals.worker,
       },
     },
   },
@@ -58,7 +62,8 @@ export default tseslint.config(
           patterns: [
             {
               regex: '^(?!\\.\\.?/|@vivelas/(?:conteudo|protocolo)$)',
-              message: 'O motor só pode importar dentro do pacote, @vivelas/conteudo ou @vivelas/protocolo.',
+              message:
+                'O motor só pode importar dentro do pacote, @vivelas/conteudo ou @vivelas/protocolo.',
             },
           ],
         },

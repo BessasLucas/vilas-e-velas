@@ -1,10 +1,23 @@
 {
   "files": [],
   "references": [
-    { "path": "./packages/motor" },
-    { "path": "./packages/conteudo" },
-    { "path": "./packages/protocolo" },
-    { "path": "./packages/bots" },
-    { "path": "./apps/servidor" }
+    {
+      "path": "./packages/motor"
+    },
+    {
+      "path": "./packages/conteudo"
+    },
+    {
+      "path": "./packages/protocolo"
+    },
+    {
+      "path": "./packages/bots"
+    },
+    {
+      "path": "./apps/servidor"
+    },
+    {
+      "path": "./apps/web"
+    }
   ]
 }

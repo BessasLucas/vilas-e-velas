@@ -12,3 +12,6 @@ dist/
 .wrangler/
 *.tsbuildinfo
 coverage/
+apps/web/test/resultados/
+apps/web/test/relatorio/
+apps/web/public/arte/
