@@ -1,5 +1,7 @@
 # Configuração local de cada pessoa (tem caminhos do computador)
-.claude/
+.claude/*
+!.claude/skills/
+!.claude/skills/**
 
 # Cópias de segurança e sobras locais
 _backup-*/

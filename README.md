@@ -1,5 +1,13 @@
 # Vilas e Velas
 
+## Estrutura nova
+
+O projeto novo é dividido entre `packages/`, com regras, conteúdo, formatos e bots, e `apps/`, com servidor e mesa.
+O código herdado na raiz continua publicado e serve de referência para os testes, por isso está congelado.
+Mudanças novas entram em `packages/` e `apps/`, não nos arquivos herdados.
+Para preparar o computador e conhecer os comandos, leia [docs/comecar.md](docs/comecar.md).
+Antes de trabalhar, leia também [AGENTS.md](AGENTS.md), que reúne as regras do repositório.
+
 Jogo de tabuleiro em ilhas hexagonais, para navegador. Cada partida sorteia um arquipélago novo. Você funda Casas, ergue Cabeçotes, lança Barcos e disputa 12 pontos.
 
 [Jogar Vilas e Velas](https://vilas-e-velas-sao-telmo.pink-moth-5473.chatgpt.site/)
@@ -12,7 +20,7 @@ Em **Jogar neste aparelho**, você também pode jogar contra os bots ou dividir 
 
 Na vista **Geral**, o contorno de cada hexágono acompanha as fronteiras onde se constroem estradas e barcos. Use **Território** para se aproximar. Os pontos embaixo dos números indicam quantas das 36 combinações de dois dados produzem naquele terreno. Os ícones de recursos do mapa também aparecem nas cartas e durante a coleta.
 
-Cada partida sorteia também um estilo de arquipélago: Mar Aberto, Terra Firme, Ilhas Irmãs, Cordilheira, Passagem ou Sertão. Em **Configurar mesa** dá para fixar um deles. Os estilos ficam em `ESTILOS`, no `js/tabuleiro.js`.
+Cada partida sorteia também um estilo de arquipélago: Mar Aberto, Terra Firme, Ilhas Irmãs, Cordilheira, Passagem ou Sertão. Em **Configurar mesa** dá para fixar um deles. Na estrutura nova, os estilos ficam em `packages/conteudo/src/mapas`.
 
 A configuração mostra uma prévia do mapa, com botão para sortear outro e um código: quem digitar o mesmo código, tamanho e estilo joga no mesmo mapa. Os bots têm três níveis: o fácil erra de propósito, e o difícil simula as próximas rodadas antes de cada jogada e de cada troca. Durante a partida, a aba **Registro** mostra quantas vezes saiu cada número nos dados, e a última construção do turno pode ser desfeita enquanto nada mais for feito.
 
@@ -28,7 +36,7 @@ Depois abra `http://localhost:8123` no navegador. Qualquer outro servidor de arq
 
 Para desenvolver o modo de salas, use Node.js 22.13 ou superior. Rode `npm ci`, `npm test` e `npm run dev`. O servidor em `http://127.0.0.1:8123` usa SQLite em `.vivelas-local/`. A versão hospedada mantém os assentos e as jogadas em D1.
 
-## Onde fica cada coisa
+## Onde fica o jogo herdado
 
 | Arquivo | O que tem |
 |---|---|

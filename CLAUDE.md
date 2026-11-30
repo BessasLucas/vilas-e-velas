@@ -2,6 +2,8 @@
 
 As regras do repositório estão em @AGENTS.md. Arquitetura em `docs/arquitetura.md`; contrato do motor em `docs/motor.md`.
 
+As skills em `.claude/skills/` cobrem os fluxos comuns; `docs/comecar.md` é o ponto de partida para trabalhar no projeto.
+
 ## Antes de entregar
 
 - Toda entrega é revisada: ler o diff, rodar `npm run verificar`, e para interface abrir em 375×812 antes de aceitar.

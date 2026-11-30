@@ -12,7 +12,7 @@ Vilas e Velas é um jogo de tabuleiro online, jogado principalmente no celular. 
 | `packages/bots` | Jogadores automáticos | Sim |
 | `apps/servidor` | Worker, Durable Object, D1 | Sim |
 | `apps/web` | Cliente novo | Sim |
-| `index.html`, `atlas.html`, `js/`, `expedicao/`, `online/`, `css/`, `assets/`, `img/`, arquivos `.js`/`.css` soltos na raiz, `scripts/build.mjs`, `scripts/servidor.mjs` | Código herdado, ainda publicado | **Não.** É a versão no ar e o oráculo dos testes de paridade. Só mude com pedido explícito |
+| `index.html`, `atlas.html`, `js/`, `expedicao/`, `online/`, `testes/`, `css/`, `assets/`, `img/`, arquivos `.js`/`.css` soltos na raiz, `scripts/build.mjs`, `scripts/servidor.mjs` | Código herdado, ainda publicado, e seus testes | **Não.** É a versão no ar e o oráculo dos testes de paridade. Só mude com pedido explícito |
 | `wrangler.jsonc`, `docs/deploy.md` | Infraestrutura | Só em tarefas de infraestrutura |
 
 ## Comandos
@@ -23,9 +23,19 @@ npm run verificar     # tipos, lint, testes dos pacotes novos e testes herdados.
 npm test              # todos os testes
 npm run tipos         # tsc --build
 npm run lint
+npm run dev:web       # cliente novo em modo de desenvolvimento
+npm run dev:servidor  # servidor novo em modo de desenvolvimento
+npm run test:e2e      # testes da mesa no navegador
 ```
 
 Node 22.13 ou superior. Sem dependência nova sem justificar na entrega.
+
+## Skills do projeto
+
+- `converter-do-legado`: transforma mudanças feitas no código herdado para a estrutura nova.
+- `mudar-regra`: orienta mudanças de regra, número, carta, mapa ou bot.
+- `ver-no-celular`: confere mudanças de tela no tamanho e nas condições de uso de um celular.
+- `entregar`: verifica, envia a branch e acompanha o pull request antes de declarar o trabalho pronto.
 
 ## Regras que não se negociam
 
