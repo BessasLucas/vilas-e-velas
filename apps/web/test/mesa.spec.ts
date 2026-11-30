@@ -206,7 +206,9 @@ for (const painel of ['placar', 'historico', 'mao'] as const) {
   });
 }
 
-test('as áreas dos alvos continuam com 44 pixels ao aproximar e afastar', async ({ page }) => {
+test('os alvos têm 44 pixels no zoom útil e a visão geral só aproxima regiões', async ({
+  page,
+}) => {
   await cenario(page, 'fundacao');
   for (const controle of [
     'Afastar mapa',
@@ -222,12 +224,34 @@ test('as áreas dos alvos continuam com 44 pixels ao aproximar e afastar', async
         return { largura: caixa.width, altura: caixa.height };
       }),
     );
-    expect(tamanhos.length).toBeGreaterThan(0);
+    const geral = (await page.locator('.mapa').getAttribute('data-visao-geral')) === 'true';
+    if (geral) expect(tamanhos).toHaveLength(0);
+    else expect(tamanhos.length).toBeGreaterThan(0);
     for (const tamanho of tamanhos) {
       expect(tamanho.largura).toBeGreaterThanOrEqual(43.9);
       expect(tamanho.altura).toBeGreaterThanOrEqual(43.9);
     }
   }
+  await page.getByRole('button', { name: 'Ver todo o arquipélago', exact: true }).tap();
+  await expect(page.locator('.mapa')).toHaveAttribute('data-visao-geral', 'true');
+  await expect(page.locator('[data-alvo]')).toHaveCount(0);
+  const regiao = await page.locator('[data-terreno]').evaluateAll((elementos) => {
+    const mapa = document.querySelector('.mapa-svg')!.getBoundingClientRect();
+    return elementos
+      .map((elemento) => {
+        const caixa = elemento.getBoundingClientRect();
+        return { x: caixa.x + caixa.width / 2, y: caixa.y + caixa.height / 2 };
+      })
+      .find(
+        (p) => p.x > 25 && p.x < innerWidth - 80 && p.y > mapa.y + 115 && p.y < mapa.bottom - 75,
+      );
+  });
+  expect(regiao).toBeDefined();
+  const evento = await page.locator('.mesa').getAttribute('data-evento');
+  await page.touchscreen.tap(regiao!.x, regiao!.y);
+  await expect(page.locator('.mapa')).toHaveAttribute('data-visao-geral', 'false');
+  await expect(page.locator('.mesa')).toHaveAttribute('data-evento', evento!);
+  expect(await page.locator('[data-alvo]').count()).toBeGreaterThan(0);
   await semRolagem(page);
 });
 
@@ -235,6 +259,7 @@ test('um toque entre alvos próximos aproxima o mapa sem escolher pelo jogador',
   page,
 }) => {
   await cenario(page, 'fundacao');
+  const escalaAntes = Number(await page.locator('.mapa').getAttribute('data-camera-escala'));
   const ponto = await page.locator('[data-alvo]').evaluateAll((elementos) => {
     const alvos = elementos.map((elemento) => {
       const caixa = elemento.getBoundingClientRect();
@@ -262,6 +287,9 @@ test('um toque entre alvos próximos aproxima o mapa sem escolher pelo jogador',
   const evento = await page.locator('.mesa').getAttribute('data-evento');
   await page.touchscreen.tap(ponto!.x, ponto!.y);
   await expect(page.locator('.mapa-aviso')).toContainText('Lugares próximos');
+  expect(Number(await page.locator('.mapa').getAttribute('data-camera-escala'))).toBeGreaterThan(
+    escalaAntes,
+  );
   await expect(page.locator('.cartao-confirmacao')).toHaveCount(0);
   await expect(page.locator('.mesa')).toHaveAttribute('data-evento', evento!);
   await semRolagem(page);

@@ -2,11 +2,13 @@ import sharp from 'sharp';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { abrirCache, assinarEntradas } from './cache-imagens.mjs';
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const destino = resolve(raiz, 'apps/web/public/arte');
 const densidades = [1, 2, 3];
 const registros = [];
+let geradas = 0;
 
 // Somente caminhos de entrada conservam o vocabulário da edição herdada.
 const terrenos = {
@@ -69,38 +71,73 @@ const marcos = {
   recife: 'recife',
 };
 
+const fontesTerrenos = await Promise.all(
+  Object.entries(terrenos).map(async ([nome, arquivo]) => {
+    const hd = `assets/terreno/hd/${arquivo}.webp`;
+    const origem = await stat(resolve(raiz, hd))
+      .then(() => hd)
+      .catch(() => `assets/terreno/${arquivo}.webp`);
+    return [nome, origem];
+  }),
+);
+const fontes = [
+  ...fontesTerrenos.map(([, origem]) => resolve(raiz, origem)),
+  ...Object.values(pecas).map((arquivo) => resolve(raiz, `assets/${arquivo}.webp`)),
+  ...Object.values(marcos).flatMap((arquivo) =>
+    ['a', 'b'].map((variante) => resolve(raiz, `assets/marcos/${arquivo}-${variante}.webp`)),
+  ),
+  resolve(raiz, 'assets/vale.jpg'),
+  resolve(raiz, 'packages/conteudo/src/aparencia.ts'),
+  resolve(raiz, 'index.html'),
+  fileURLToPath(import.meta.url),
+  fileURLToPath(new URL('./cache-imagens.mjs', import.meta.url)),
+];
+const cache = await abrirCache(
+  destino,
+  await assinarEntradas(fontes, JSON.stringify(sharp.versions)),
+);
+if (await cache.completo()) {
+  console.log('Arte atualizada; nenhuma imagem precisa ser gerada.');
+  process.exit(0);
+}
+
 async function gerar(origem, nome, largura, qualidade = 74) {
   const arquivo = Buffer.isBuffer(origem) ? origem : resolve(raiz, origem);
   await mkdir(dirname(resolve(destino, nome)), { recursive: true });
   for (const densidade of densidades) {
-    const imagem = sharp(arquivo)
-      .rotate()
-      .resize({ width: largura * densidade });
     for (const formato of ['webp', 'avif']) {
       const relativo = `${nome}@${densidade}x.${formato}`;
-      const saida = resolve(destino, relativo);
-      const resultado = await imagem
-        .clone()
-        [formato]({ quality: qualidade, effort: formato === 'avif' ? 4 : 5 })
-        .toFile(saida);
+      let resultado = await cache.ler(relativo);
+      if (!resultado) {
+        const imagem = await sharp(arquivo)
+          .rotate()
+          .resize({ width: largura * densidade })
+          [formato]({ quality: qualidade, effort: formato === 'avif' ? 4 : 5 })
+          .toFile(resolve(destino, relativo));
+        await cache.registrar(relativo, { largura: imagem.width, altura: imagem.height });
+        resultado = await cache.ler(relativo);
+        geradas++;
+      }
       registros.push({
         arquivo: relativo,
-        largura: resultado.width,
-        altura: resultado.height,
-        bytes: resultado.size,
+        largura: resultado.largura,
+        altura: resultado.altura,
+        bytes: resultado.bytes,
       });
     }
   }
 }
 
-await mkdir(destino, { recursive: true });
-for (const [nome, arquivo] of Object.entries(terrenos)) {
-  const hd = `assets/terreno/hd/${arquivo}.webp`;
-  const origem = await stat(resolve(raiz, hd))
-    .then(() => hd)
-    .catch(() => `assets/terreno/${arquivo}.webp`);
-  await gerar(origem, `terrenos/${nome}`, 128);
+async function gravarTexto(nome, conteudo) {
+  if (await cache.ler(nome)) return;
+  const arquivo = resolve(destino, nome);
+  const anterior = await readFile(arquivo, 'utf8').catch(() => null);
+  if (anterior !== conteudo) await writeFile(arquivo, conteudo);
+  await cache.registrar(nome);
 }
+
+await mkdir(destino, { recursive: true });
+for (const [nome, origem] of fontesTerrenos) await gerar(origem, `terrenos/${nome}`, 128);
 for (const [nome, arquivo] of Object.entries(pecas)) {
   await gerar(`assets/${arquivo}.webp`, `pecas/${nome}`, nome === 'cavalaria' ? 160 : 64, 82);
 }
@@ -174,7 +211,7 @@ const recursos = {
 await mkdir(resolve(destino, 'recursos'), { recursive: true });
 for (const [recurso, [cor, glifo]] of Object.entries(recursos)) {
   const desenhoRecurso = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="-12 -12 24 24" color="${cor}" fill="currentColor">${glifo}</svg>`;
-  await writeFile(resolve(destino, `recursos/${recurso}.svg`), desenhoRecurso);
+  await gravarTexto(`recursos/${recurso}.svg`, desenhoRecurso);
   await gerar(Buffer.from(desenhoRecurso), `recursos/${recurso}`, 24, 90);
 }
 
@@ -183,17 +220,19 @@ const entrada = await readFile(resolve(raiz, 'index.html'), 'utf8');
 const selo = entrada.match(/<symbol id="selo-real" viewBox="([^"]+)">([\s\S]*?)<\/symbol>/);
 if (!selo) throw new Error('Selo real não encontrado na referência visual.');
 const desenho = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${selo[1]}" color="#ecd29c">${selo[2]}</svg>`;
-await writeFile(resolve(destino, 'selo.svg'), desenho);
+await gravarTexto('selo.svg', desenho);
 for (const tamanho of [192, 512]) {
+  const nome = `icone-${tamanho}.png`;
+  if (await cache.ler(nome)) continue;
   const icone = `<svg xmlns="http://www.w3.org/2000/svg" width="${tamanho}" height="${tamanho}" viewBox="0 0 100 100"><rect width="100" height="100" rx="20" fill="#10211f"/><g transform="translate(29 25)" color="#ecd29c">${selo[2]}</g></svg>`;
-  await sharp(Buffer.from(icone))
-    .png()
-    .toFile(resolve(destino, `icone-${tamanho}.png`));
+  await sharp(Buffer.from(icone)).png().toFile(resolve(destino, nome));
+  await cache.registrar(nome);
 }
 
 registros.sort((a, b) => a.arquivo.localeCompare(b.arquivo));
-await writeFile(resolve(destino, 'catalogo.json'), `${JSON.stringify(registros, null, 2)}\n`);
+await gravarTexto('catalogo.json', `${JSON.stringify(registros, null, 2)}\n`);
+await cache.concluir();
 const bytes = registros.reduce((total, arquivo) => total + arquivo.bytes, 0);
 console.log(
-  `${registros.length} imagens geradas; ${Math.round(bytes / 1024)} KiB em todas as densidades e formatos.`,
+  `${geradas} imagens geradas (${registros.length} variantes disponíveis); ${Math.round(bytes / 1024)} KiB em todas as densidades e formatos.`,
 );

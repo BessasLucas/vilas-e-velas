@@ -12,8 +12,10 @@ import {
   rotuloParametro,
   tituloAcao,
 } from '../textos/mesa';
-import { lista, numero, objeto, parametroMapa, parametrosCompletos } from './dados';
+import { lista, numero, objeto, parametroMapa } from './dados';
 import { IconeRecurso } from './Icones';
+import { formularioValido } from './escolhas';
+export { formularioValido } from './escolhas';
 
 export function Custo({ custo }: { custo: Record<string, number> | undefined }) {
   return (
@@ -70,41 +72,6 @@ export function ListaAcoes({
   );
 }
 
-export function formularioValido(acao: AcaoLegal, params: Record<string, Json>): boolean {
-  if (!parametrosCompletos(acao, params)) return false;
-  if (acao.tipo === 'descartar') {
-    const valores = objeto(params.recursos),
-      maximos = objeto(acao.limites?.maximos);
-    return (
-      Object.values(valores).reduce<number>((s, n) => s + numero(n), 0) ===
-        acao.limites?.quantidade &&
-      Object.entries(valores).every(
-        ([r, n]) => Number.isInteger(n) && numero(n) >= 0 && numero(n) <= numero(maximos[r]),
-      )
-    );
-  }
-  if (acao.tipo === 'proporTroca') {
-    const oferta = objeto(params.oferta),
-      pedido = objeto(params.pedido),
-      lim = acao.limites ?? {};
-    const total = (mao: Record<string, Json>) =>
-      Object.values(mao).reduce<number>((s, n) => s + numero(n), 0);
-    return (
-      total(oferta) >= numero(lim.minimoPorMao) &&
-      total(pedido) >= numero(lim.minimoPorMao) &&
-      Object.entries(oferta).every(
-        ([r, n]) => numero(n) >= 0 && numero(n) <= numero(objeto(lim.ofertaMaxima)[r]),
-      ) &&
-      Object.entries(pedido).every(
-        ([r, n]) =>
-          numero(n) >= 0 &&
-          numero(n) <= numero(lim.pedidoMaximo) &&
-          (!lim.semSobreposicao || !numero(n) || !numero(oferta[r])),
-      )
-    );
-  }
-  return true;
-}
 function Quantidades({
   titulo,
   valor,

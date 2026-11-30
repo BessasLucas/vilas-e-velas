@@ -10,6 +10,7 @@ import type {
   VisaoDinamica,
 } from '@vivelas/protocolo';
 import type { EstadoConexao, Transporte } from '../transporte/tipos';
+import { iniciarEscolha } from '../mesa/escolhas';
 
 export interface Escolha {
   tipo: string;
@@ -34,6 +35,7 @@ export interface EstadoMesa {
   escolha: Escolha | null;
   obrigatoria: AcaoLegal | null;
   enviando: boolean;
+  ultimoComando: Comando | null;
 }
 
 const escolhasObrigatorias = new Set([
@@ -59,19 +61,6 @@ export function escolhaObrigatoria(acoes: AcaoLegal[]): AcaoLegal | null {
   );
 }
 
-function iniciarEscolha(acao: AcaoLegal): Escolha {
-  const parametros = Object.fromEntries(
-    Object.entries(acao.alvos ?? {})
-      .filter(([, alvos]) => alvos.length === 1)
-      .map(([parametro, alvos]) => [parametro, alvos[0]!]),
-  );
-  return {
-    tipo: acao.tipo,
-    acao,
-    ...(Object.keys(parametros).length ? { parametros } : {}),
-  };
-}
-
 const estadoInicial = (): EstadoMesa => ({
   visao: null,
   geografia: null,
@@ -89,6 +78,7 @@ const estadoInicial = (): EstadoMesa => ({
   escolha: null,
   obrigatoria: null,
   enviando: false,
+  ultimoComando: null,
 });
 
 export function criarArmazem(transporte: Transporte) {
@@ -115,12 +105,18 @@ export function criarArmazem(transporte: Transporte) {
       const mudouMomento =
         mensagem.visao?.fase !== estado.visao?.fase ||
         mensagem.visao?.turno !== estado.visao?.turno;
+      const confirmouComando = mensagem.tipo === 'avanco' && !!mensagem.id;
+      const escolhaAindaOferecida =
+        !estado.escolha?.acao ||
+        mensagem.acoes.some(
+          (acao) => JSON.stringify(acao) === JSON.stringify(estado.escolha!.acao),
+        );
       const conservaEscolha =
         obrigatoria !== null &&
         !mudouMomento &&
         estado.escolha?.tipo === obrigatoria.tipo &&
         JSON.stringify(estado.obrigatoria) === JSON.stringify(obrigatoria) &&
-        !(mensagem.tipo === 'avanco' && mensagem.id);
+        !confirmouComando;
       atualizar({
         ...(mensagem.tipo === 'bemVindo'
           ? { sala: mensagem.sala, assento: mensagem.assento, geografia: mensagem.geografia }
@@ -139,7 +135,7 @@ export function criarArmazem(transporte: Transporte) {
           ? conservaEscolha
             ? estado.escolha
             : iniciarEscolha(obrigatoria)
-          : estado.obrigatoria || mudouMomento
+          : estado.obrigatoria || mudouMomento || confirmouComando || !escolhaAindaOferecida
             ? null
             : estado.escolha,
         erro: null,
@@ -180,7 +176,7 @@ export function criarArmazem(transporte: Transporte) {
     },
     enviar(comando: Comando) {
       if (estado.enviando || estado.conexao !== 'conectado') return null;
-      atualizar({ enviando: true, erro: null });
+      atualizar({ enviando: true, erro: null, escolha: null, ultimoComando: comando });
       return transporte.enviar(comando);
     },
     enviarSala(acao: AcaoSala) {

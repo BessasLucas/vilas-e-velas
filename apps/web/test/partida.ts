@@ -317,6 +317,49 @@ async function preencherFormulario(
   }
 }
 
+/** Fotografia pública da mesa: sem acesso ao motor ou alteração do estado pelo teste. */
+async function diagnosticoMesa(pagina: Page) {
+  return pagina.locator('.mesa').evaluateAll((elementos) => {
+    const mesa = elementos[0];
+    const json = (nome: string) => {
+      const valor = mesa?.getAttribute(nome);
+      if (!valor) return null;
+      try {
+        return JSON.parse(valor) as unknown;
+      } catch {
+        return valor;
+      }
+    };
+    return {
+      fase: mesa?.getAttribute('data-fase') ?? null,
+      pendencia: json('data-pendencia'),
+      acoesDisponiveis: json('data-acoes'),
+      ultimoComando: json('data-ultimo-comando'),
+      evento: mesa?.getAttribute('data-evento') ?? null,
+      assento: mesa?.getAttribute('data-assento') ?? null,
+      principal: mesa?.querySelector('[data-testid="acao-principal"]')?.textContent?.trim() ?? null,
+      erro: mesa?.querySelector('.erro-mesa')?.textContent?.trim() ?? null,
+    };
+  });
+}
+
+async function anexarDiagnostico(
+  pagina: Page,
+  erro: unknown,
+  antes?: Awaited<ReturnType<typeof diagnosticoMesa>>,
+) {
+  const depois = await diagnosticoMesa(pagina);
+  const mensagem = erro instanceof Error ? erro.message : String(erro);
+  await test.info().attach(`diagnostico-mesa-assento-${depois.assento ?? 'ausente'}`, {
+    contentType: 'application/json',
+    body: Buffer.from(JSON.stringify({ erro: mensagem, antes, depois }, null, 2)),
+  });
+  return new Error(
+    `${mensagem}\nMesa: fase=${depois.fase}; pendência=${JSON.stringify(depois.pendencia)}; último comando=${JSON.stringify(depois.ultimoComando)}. As ações disponíveis estão no anexo diagnostico-mesa.`,
+    { cause: erro },
+  );
+}
+
 async function confirmar(pagina: Page): Promise<boolean> {
   const principal = pagina.getByTestId('acao-principal');
   if (!(await principal.isEnabled())) return false;
@@ -342,6 +385,15 @@ async function confirmar(pagina: Page): Promise<boolean> {
 
 /** Executa uma intenção exclusivamente pelos controles, retornando falso quando aguarda o rival. */
 export async function jogarUmaAcao(pagina: Page): Promise<boolean> {
+  const antes = await diagnosticoMesa(pagina);
+  try {
+    return await executarUmaAcao(pagina);
+  } catch (erro) {
+    throw await anexarDiagnostico(pagina, erro, antes);
+  }
+}
+
+async function executarUmaAcao(pagina: Page): Promise<boolean> {
   const mesa = pagina.locator('.mesa');
   if (!(await mesa.count()) || (await mesa.getAttribute('data-fase')) === 'fim') return false;
   const principal = pagina.getByTestId('acao-principal');
@@ -408,6 +460,15 @@ async function verificarSemRolagem(pagina: Page): Promise<void> {
 
 /** Uma ou mais pessoas pela UI; no aparelho local os rivais são os bots normais do Worker. */
 export async function jogarAteFim(paginas: Page[]): Promise<void> {
+  try {
+    await executarAteFim(paginas);
+  } catch (erro) {
+    for (const pagina of paginas) await anexarDiagnostico(pagina, erro);
+    throw erro;
+  }
+}
+
+async function executarAteFim(paginas: Page[]): Promise<void> {
   test.setTimeout(16 * 60_000);
   const prazo = Date.now() + 15 * 60_000;
   let comandos = 0;

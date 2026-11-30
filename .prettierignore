@@ -14,8 +14,10 @@ img/**
 scripts/**
 *.js
 *.css
+!apps/web/**/*.css
 docs/**
 package-lock.json
 
 apps/web/test/resultados/**
 apps/web/test/relatorio/**
+apps/web/public/arte/**

@@ -50,6 +50,29 @@ function preparar() {
 }
 
 describe('armazém da mesa', () => {
+  it('a confirmação da Casa invalida a escolha antiga mesmo sem mudar fase e turno', () => {
+    const { armazem, receber, avanco, inicio } = preparar();
+    const casa = inicio.acoes[0]!;
+    armazem.escolher({ tipo: casa.tipo, acao: casa });
+    armazem.enviar({ tipo: casa.tipo, jogador: 0, vertice: casa.alvos!.vertice![0]! });
+    // A resposta chega depois do render; antes da correção o efeito recriava esta escolha.
+    armazem.escolher({ tipo: casa.tipo, acao: casa });
+    const ligacao = { tipo: 'colocarLigacaoInicial', alvos: { aresta: ['a|b'], peca: ['rota'] } };
+    receber({ ...avanco, id: 'comando-1', acoes: [ligacao] });
+    expect(armazem.getSnapshot().acoes).toEqual([ligacao]);
+    expect(armazem.getSnapshot().escolha).toBeNull();
+    expect(armazem.getSnapshot().enviando).toBe(false);
+  });
+
+  it('uma fotografia recebida invalida o modo de construção que deixou de ser oferecido', () => {
+    const { armazem, receber, avanco } = preparar();
+    const casa = { tipo: 'construirCasa', alvos: { vertice: ['a'] } };
+    receber({ ...avanco, acoes: [casa] });
+    armazem.escolher({ tipo: casa.tipo, acao: casa, parametros: { vertice: 'a' } });
+    receber({ ...avanco, n: 1, acoes: [{ tipo: 'encerrarTurno' }] });
+    expect(armazem.getSnapshot().escolha).toBeNull();
+  });
+
   it('consome a fila de animação em ordem sem remover o histórico', () => {
     const { armazem, receber, avanco } = preparar();
     const eventos = Array.from({ length: 3 }, (_, n) => ({

@@ -1,5 +1,41 @@
 # Notas do cliente — T3
 
+## Revisão T3.1 — 30/11/2026
+
+A revisão usa as quatro capturas fornecidas pelo revisor em 375×812. Os registros de T3 abaixo são históricos; esta rodada acrescenta testes de integração sem navegador e testes de DOM. A aprovação visual e os roteiros reais de Playwright continuam pendentes de execução pelo revisor.
+
+### Causa das três falhas de fundação
+
+A fotografia do armazém já recebia as ações novas. O defeito estava em `escolha.acao`: `Mesa.enviar` limpava a escolha antes de a confirmação chegar, e o efeito de fundação recriava `colocarCasaInicial` a partir da fotografia anterior. O armazém conservava a escolha opcional quando fase e turno eram iguais — exatamente a transição Casa → ligação. A narração e a visão avançavam, mas o próximo comando continuava sendo Casa e era recusado.
+
+| Roteiro informado | Mecanismo reproduzido e correção |
+| --- | --- |
+| Local (`mesa.spec.ts`) | Resposta assíncrona do Worker permitia recriar Casa durante o envio. Limpeza atômica no envio, bloqueio da recriação enquanto aguarda e invalidação da escolha na confirmação. |
+| Online em dois aparelhos (`online.spec.ts`) | Mesmo estado de escolha obsoleto. O cabeçalho mostrava ligação porque usava os prazos novos do servidor; isso não atualizava a escolha guardada. A mesma correção do armazém cobre esse caminho. |
+| Queda e retomada (`online.spec.ts`) | A escolha precisava ser reconciliada com a fotografia recebida também na retomada. O teste perde a confirmação da Casa, reconecta e reenvia o mesmo identificador, conferindo uma única Casa e a próxima ligação válida. |
+
+Não foi encontrada evidência de aresta incorreta ou ausência de `peca` como causa original: os valores únicos já vinham dos parâmetros iniciais. As funções puras compartilhadas agora cobrem também a montagem de lugares, a preservação de `rota`/`barco`, a validação do formulário e a criação do comando. A associação final com os três roteiros de navegador deve ser confirmada executando Playwright.
+
+### Implementação e evidências novas
+
+- `mesa/escolhas.ts` concentra a projeção de ações em escolhas/lugares e comandos, usada pelos componentes e pela integração. O armazém descarta a escolha após confirmação e quando a ação deixa de existir na nova fotografia.
+- A integração A joga 24 partidas completas (três formatos × quatro combinações de módulos × dois transportes), percorrendo filas assíncronas, armazém e as mesmas funções puras da tela; compara as ações e peças após cada avanço. Um 25º teste cobre perda da confirmação e retomada idempotente. O adaptador local injeta `SessaoLocal` no lugar da fronteira Worker; o online usa WebSocket em memória, valida o protocolo e usa a sessão como autoridade. Não substitui o teste de dois navegadores contra o servidor real.
+- Os testes B usam `happy-dom` e `@testing-library/react`: Casa → ligação com resposta adiada, peças presentes no DOM imediatamente, seis decisões obrigatórias interrompendo construção já selecionada, aceitar/recusar troca recebida e os limites do descarte.
+- O helper Playwright anexa JSON com fotografia anterior e posterior, fase, pendência, ações disponíveis, último comando, assento e erro. Não contém estado secreto do motor.
+- Câmera abre na maior ilha habitável ou numa Casa da ilha com mais construções próprias, com hexágono de aproximadamente 100 px; isso evita focar o mar entre territórios dispersos. A visão geral reduz os medalhões, retira os alvos de construção e aproxima a região tocada. O desempate calcula a distância entre os alvos; a seleção é deslocada para a área livre medida acima da folha.
+- Prévia e anel na cor do jogador, brasões nas peças, recurso/probabilidade nos medalhões, destaque dos números fortes e símbolo próprio do deserto. Mar em uma superfície contínua; grade navegável destacada ao escolher Barco. Confirmação usa “Trocar lugar”. Há 28 testes adicionais de câmera e DOM do mapa, incluindo redimensionamento, visão geral, ambiguidade, território disperso e prévias de evolução/fortificação.
+- CSS formatado e organizado em seções; os arquivos CSS do cliente entram na verificação de formato. Arte gerada automaticamente nos comandos de desenvolvimento, build e E2E, com cache por conteúdo e reparo somente dos derivados ausentes.
+
+`npm run verificar` passou na árvore final: formato, tipos, lint, 300 testes Vitest, 3 de cache de imagens, 33 do servidor e 12 herdados. `npm run build:web` passou reutilizando a arte; `npm run test:e2e -- --list` reconheceu 17 testes. A execução dos 17 testes em Chromium não foi realizada nesta rodada.
+
+As dependências novas são apenas as duas de desenvolvimento autorizadas para B. Nenhum arquivo herdado, regra, motor ou servidor foi alterado. Sem commit, push ou troca de branch.
+
+Permanecem para o navegador: os 17 roteiros Playwright, inspeção do enquadramento/oclusão/contraste com toque em 375×812, referências desktop, área segura, transferência inicial e desempenho durante gestos. Os testes de DOM/geometria comprovam estado e cálculos; não comprovam esses aspectos visuais.
+
+---
+
+## Registro histórico da entrega T3
+
 ## Estado da entrega
 
 Implementação disponível para revisão em `apps/web`, mas **T3 ainda não atende ao critério de pronto**. O ambiente impediu abrir o navegador. Não houve inspeção visual da mesa herdada, partida completa pelos controles, revisão visual da mesa nova, geração dos 18 PNG ou medição de transferência/quadros por segundo. Não se deve publicar nem tratar a validação estática como substituto dessas evidências.

@@ -3,17 +3,29 @@ import { nomesBots } from '../textos';
 import { TransporteBase } from './base';
 import type { ConfigLocal, PedidoWorker } from './tipos';
 
-export class TransporteLocal extends TransporteBase {
-  private worker: Worker | null = null;
+/** Porta mínima; os testes conectam a sessão real sem precisar abrir um Worker. */
+export interface PortaWorkerLocal {
+  onmessage: ((evento: MessageEvent<MensagemServidor>) => void) | null;
+  onerror: ((evento: ErrorEvent) => void) | null;
+  postMessage(pedido: PedidoWorker): void;
+  terminate(): void;
+}
 
-  constructor(private readonly config: ConfigLocal) {
+export class TransporteLocal extends TransporteBase {
+  private worker: PortaWorkerLocal | null = null;
+
+  constructor(
+    private readonly config: ConfigLocal,
+    private readonly criarWorker: () => PortaWorkerLocal = () =>
+      new Worker(new URL('./local.worker.ts', import.meta.url), { type: 'module' }),
+  ) {
     super();
   }
 
   conectar(): void {
     if (this.worker) return;
     this.mudarConexao('conectando');
-    this.worker = new Worker(new URL('./local.worker.ts', import.meta.url), { type: 'module' });
+    this.worker = this.criarWorker();
     this.worker.onmessage = (evento: MessageEvent<MensagemServidor>) => {
       if (evento.data.tipo === 'bemVindo') this.mudarConexao('conectado');
       this.publicar(evento.data);

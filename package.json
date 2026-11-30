@@ -12,7 +12,7 @@
     "formato": "prettier --check packages/ apps/ .prettierrc.json",
     "tipos": "tsc --build",
     "lint": "eslint .",
-    "test:novo": "vitest run && npm run test --workspace @vivelas/servidor",
+    "test:novo": "vitest run && npm run test:imagens --workspace @vivelas/web && npm run test --workspace @vivelas/servidor",
     "test:legado": "node --test online/*.test.*",
     "test": "npm run test:novo && npm run test:legado",
     "verificar": "npm run formato && npm run tipos && npm run lint && npm test",
@@ -21,7 +21,8 @@
     "dev:servidor": "npm run dev --workspace @vivelas/servidor --",
     "dev:web": "npm run dev --workspace @vivelas/web --",
     "build:web": "npm run build --workspace @vivelas/web",
-    "test:e2e": "playwright test --config apps/web/playwright.config.ts"
+    "test:e2e": "playwright test --config apps/web/playwright.config.ts",
+    "pretest:e2e": "npm run imagens --workspace @vivelas/web"
   },
   "engines": {
     "node": ">=22.13"

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AcaoLegal, Json } from '@vivelas/motor';
 import { useMesa } from '../armazem';
 import type { Armazem } from '../armazem';
@@ -18,7 +18,8 @@ import type { InformacaoMapa, LugarMapa } from './Mapa';
 import { Custo, FormularioAcao, ListaAcoes, formularioValido } from './Acoes';
 import { Diario, MaoDetalhada, Modulos, Placar } from './Paineis';
 import { Brasao, IconeRecurso, Marca } from './Icones';
-import { numero, objeto, parametroMapa, parametrosIniciais } from './dados';
+import { numero, objeto, parametroMapa } from './dados';
+import { iniciarEscolha, selecionarLugar, comandoDaEscolha } from './escolhas';
 import './mesa.css';
 
 type Painel = '' | 'acoes' | 'placar' | 'historico' | 'mao' | 'lugares' | 'informacao';
@@ -30,6 +31,14 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
   const [painel, setPainel] = useState<Painel>(''),
     [info, setInfo] = useState<InformacaoMapa | null>(null),
     [agora, setAgora] = useState(Date.now());
+  const palco = useRef<HTMLElement>(null),
+    folha = useRef<HTMLElement>(null);
+  const [areaLivre, setAreaLivre] = useState<{
+    x: number;
+    y: number;
+    largura: number;
+    altura: number;
+  }>();
   const titulo = useRef<HTMLHeadingElement>(null),
     fim = useRef<HTMLElement>(null);
   const escolha = estado.escolha,
@@ -48,6 +57,33 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
   const aberta = !!painel || obrigatoriaPainel || (!!acao && !mapa) || confirmando;
   const animacao = estado.animacoes[0];
   const bloqueado = estado.enviando || estado.conexao !== 'conectado';
+  useLayoutEffect(() => {
+    const mapa = palco.current,
+      painel = folha.current;
+    if (!mapa || !painel) return;
+    const medir = () => {
+      const m = mapa.getBoundingClientRect(),
+        p = painel.getBoundingClientRect();
+      if (!m.width || !m.height) return;
+      const sobrepoe = aberta && p.left < m.right && p.right > m.left && p.top < m.bottom;
+      const proxima = {
+        x: 0,
+        y: 0,
+        largura: m.width,
+        altura: Math.max(0, (sobrepoe ? Math.max(m.top, p.top) : m.bottom) - m.top),
+      };
+      setAreaLivre((atual) =>
+        atual && atual.largura === proxima.largura && atual.altura === proxima.altura
+          ? atual
+          : proxima,
+      );
+    };
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(mapa);
+    observador.observe(painel);
+    return () => observador.disconnect();
+  }, [aberta, !!v]);
   useEffect(() => {
     if (v?.fase === 'fim') fim.current?.querySelector('button')?.focus();
   }, [v?.fase]);
@@ -71,17 +107,18 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
     if (obrigatoria) {
       setPainel('');
       setInfo(null);
+      setOpcoesLugar(null);
     }
   }, [obrigatoria?.tipo, v?.fase, v?.turno]);
   useEffect(() => {
-    if (v?.fase === 'preparacao' && !escolha && estado.acoes[0]) {
+    setOpcoesLugar(null);
+  }, [estado.n]);
+  useEffect(() => {
+    if (v?.fase === 'preparacao' && !estado.enviando && !escolha && estado.acoes[0]) {
       const a = estado.acoes[0];
-      const p = parametrosIniciais(a);
-      const m = parametroMapa(a);
-      if (m) delete p[m];
-      armazem.escolher({ tipo: a.tipo, acao: a, parametros: p });
+      armazem.escolher(iniciarEscolha(a, { aguardarLugar: true }));
     }
-  }, [v?.fase, estado.n, estado.acoes, escolha, armazem]);
+  }, [v?.fase, estado.n, estado.acoes, estado.enviando, escolha, armazem]);
   useEffect(() => {
     if (aberta && !selecionando) titulo.current?.focus();
   }, [aberta, obrigatoria?.tipo]);
@@ -111,28 +148,29 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
     encerrar = estado.acoes.find((a) => a.tipo === 'encerrarTurno');
   const ultimo = animacao ?? estado.eventos.at(-1);
   const frase = ultimo ? narrarEvento(ultimo, nomes) : t.instrucaoFundacao;
-  const fase = nomeFase(prazo?.tipo ?? v.fase);
+  const etapa = objeto(v.modulos.preparacao).etapa;
+  const fase = nomeFase(
+    prazo?.tipo ?? (v.fase === 'preparacao' && typeof etapa === 'string' ? etapa : v.fase),
+  );
   function alterar(parametros: Record<string, Json>) {
     if (acao) armazem.escolher({ tipo: acao.tipo, acao, parametros });
   }
   function escolher(a: AcaoLegal) {
-    const p = parametrosIniciais(a),
-      m = parametroMapa(a);
-    if (m) delete p[m];
-    if (opcoesLugar) p[opcoesLugar.parametro] = opcoesLugar.valor;
+    const iniciada = iniciarEscolha(a, { aguardarLugar: true });
+    armazem.escolher(opcoesLugar ? selecionarLugar(iniciada, opcoesLugar) : iniciada);
     setOpcoesLugar(null);
-    armazem.escolher({ tipo: a.tipo, acao: a, parametros: p });
     setPainel('');
   }
   function enviar() {
-    if (!acao || !completa || estado.assento === null || bloqueado) return;
-    armazem.enviar({ tipo: acao.tipo, jogador: estado.assento, ...params });
-    armazem.escolher(null);
+    const comando = comandoDaEscolha(escolha, estado.assento);
+    if (!comando || bloqueado) return;
+    if (!armazem.enviar(comando)) return;
     setPainel('');
   }
   function enviarDireto(a: AcaoLegal) {
-    if (estado.assento === null || bloqueado) return;
-    armazem.enviar({ tipo: a.tipo, jogador: estado.assento, ...parametrosIniciais(a) });
+    const comando = comandoDaEscolha(iniciarEscolha(a), estado.assento);
+    if (!comando || bloqueado) return;
+    if (!armazem.enviar(comando)) return;
     setPainel('');
   }
   function selecionar(lugar: LugarMapa) {
@@ -141,10 +179,9 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
       setPainel('acoes');
       return;
     }
-    const a = acao ?? lugar.acao;
-    if (!a) return;
-    const p = { ...parametrosIniciais(a), ...(acao ? params : {}), [lugar.parametro]: lugar.valor };
-    armazem.escolher({ tipo: a.tipo, acao: a, parametros: p });
+    const proxima = selecionarLugar(escolha, lugar);
+    if (!proxima) return;
+    armazem.escolher(proxima);
     setPainel('');
   }
   function fechar() {
@@ -187,7 +224,19 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
         : vezDe(nomes[esperaId] ?? t.jogador, fase);
   const cor = estado.sala?.assentos.find((a) => a.assento === estado.assento)?.cor ?? '#e8d4a8';
   return (
-    <main className="mesa" data-fase={v.fase} data-evento={estado.n} data-assento={estado.assento}>
+    <main
+      className="mesa"
+      data-fase={v.fase}
+      data-evento={estado.n}
+      data-assento={estado.assento}
+      data-pendencia={JSON.stringify({
+        obrigatoria: estado.obrigatoria,
+        prazos: estado.prazos,
+        preparacao: v.modulos.preparacao ?? null,
+      })}
+      data-acoes={JSON.stringify(estado.acoes)}
+      data-ultimo-comando={JSON.stringify(estado.ultimoComando)}
+    >
       <header className="barra-mesa" inert={v.fase === 'fim'}>
         <button className="marca-mesa" aria-label={t.sair} onClick={aoSair}>
           <Marca />
@@ -226,8 +275,10 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
           {t[estado.conexao]}
         </div>
       )}
-      <section className="palco" inert={v.fase === 'fim'}>
+      <section ref={palco} className="palco" inert={v.fase === 'fim'}>
         <Mapa
+          assento={estado.assento}
+          {...(areaLivre ? { areaLivre } : {})}
           geografia={g}
           visao={v}
           sala={estado.sala}
@@ -261,6 +312,7 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
         </button>
       </section>
       <aside
+        ref={folha}
         className={`folha-mesa ${aberta ? 'aberta' : ''} ${selecionando && !aberta ? 'recolhida' : ''}`}
         aria-label={titre}
         inert={v.fase === 'fim'}
@@ -329,7 +381,7 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
                       alterar(p);
                     }}
                   >
-                    {t.escolher}
+                    {t.trocarLugar}
                   </button>
                 </div>
               )}

@@ -1,0 +1,189 @@
+// @vitest-environment happy-dom
+import { createElement } from 'react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { criarCenario } from '../../test/cenarios';
+import { Mapa } from './Mapa';
+import { escolherAlvo } from './dados';
+import { lugaresDisponiveis } from './escolhas';
+import { projetarPonto } from './camera';
+
+const observadores = new Set<ObservadorTeste>();
+class ObservadorTeste {
+  alvo: Element | null = null;
+  constructor(private aoRedimensionar: ResizeObserverCallback) {}
+  observe(alvo: Element) {
+    this.alvo = alvo;
+    observadores.add(this);
+    this.redimensionar(375, 540);
+  }
+  disconnect() {
+    observadores.delete(this);
+  }
+  redimensionar(width: number, height: number) {
+    this.aoRedimensionar(
+      [{ target: this.alvo, contentRect: { width, height } } as ResizeObserverEntry],
+      this as unknown as ResizeObserver,
+    );
+  }
+}
+beforeEach(() => vi.stubGlobal('ResizeObserver', ObservadorTeste));
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  observadores.clear();
+});
+
+function propriedades() {
+  const { mensagem } = criarCenario('fundacao');
+  return {
+    geografia: mensagem.geografia!,
+    visao: mensagem.visao!,
+    sala: mensagem.sala,
+    assento: 0,
+    acao: mensagem.acoes[0]!,
+    acoes: mensagem.acoes,
+    selecionado: {},
+    eventos: [],
+    aoSelecionar: vi.fn(),
+    aoInformar: vi.fn(),
+    aoCancelar: vi.fn(),
+  };
+}
+function camera(container: HTMLElement) {
+  const mapa = container.querySelector<HTMLElement>('.mapa')!;
+  return {
+    x: Number(mapa.dataset.cameraX),
+    y: Number(mapa.dataset.cameraY),
+    escala: Number(mapa.dataset.cameraEscala),
+  };
+}
+function tocar(container: HTMLElement, x: number, y: number) {
+  const svg = container.querySelector('.mapa-svg')!;
+  Object.defineProperty(svg, 'setPointerCapture', { configurable: true, value: vi.fn() });
+  fireEvent.pointerDown(svg, { clientX: x, clientY: y, pointerId: 1 });
+  fireEvent.pointerUp(svg, { clientX: x, clientY: y, pointerId: 1 });
+}
+
+describe('gestos e fotografia do mapa no DOM', () => {
+  it('Ver tudo recolhe os alvos, encolhe medalhões e tocar na região só aproxima', () => {
+    const props = propriedades(),
+      tela = render(createElement(Mapa, props));
+    const antes = camera(tela.container);
+    const medalhaoAntes = tela.container.querySelector('.medalhao')!.getAttribute('transform');
+    expect(tela.container.querySelectorAll('[data-alvo]').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Ver todo o arquipélago' }));
+    expect(camera(tela.container).escala).toBeLessThan(antes.escala);
+    expect(tela.container.querySelectorAll('[data-alvo]')).toHaveLength(0);
+    expect(tela.container.querySelector('.medalhao')!.getAttribute('transform')).not.toBe(
+      medalhaoAntes,
+    );
+    tocar(tela.container, 187, 270);
+    expect(camera(tela.container).escala).toBeGreaterThanOrEqual(antes.escala);
+    expect(tela.container.querySelectorAll('[data-alvo]').length).toBeGreaterThan(0);
+    expect(props.aoSelecionar).not.toHaveBeenCalled();
+  });
+
+  it('o zoom não é desfeito por fotografia equivalente nem por ResizeObserver', () => {
+    const props = propriedades(),
+      tela = render(createElement(Mapa, props));
+    fireEvent.click(screen.getByRole('button', { name: 'Aproximar mapa' }));
+    const antes = camera(tela.container);
+    tela.rerender(createElement(Mapa, { ...props, geografia: structuredClone(props.geografia) }));
+    expect(camera(tela.container)).toEqual(antes);
+    act(() => {
+      for (const observador of observadores) observador.redimensionar(375, 620);
+    });
+    expect(camera(tela.container).escala).toBe(antes.escala);
+  });
+
+  it('um toque ambíguo amplia a câmera e o aviso desaparece sozinho', () => {
+    vi.useFakeTimers();
+    try {
+      const props = propriedades(),
+        tela = render(createElement(Mapa, props));
+      fireEvent.click(screen.getByRole('button', { name: 'Afastar mapa' }));
+      const antes = camera(tela.container);
+      const alvos = lugaresDisponiveis(props.geografia, props.acoes, props.acao).map((a) => ({
+        ...a,
+        ...projetarPonto(a, antes),
+      }));
+      let toque: { x: number; y: number } | undefined;
+      for (const [i, a] of alvos.entries()) {
+        for (const b of alvos.slice(i + 1)) {
+          const p = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+          if (escolherAlvo(alvos, p.x, p.y)?.tipo === 'aproximar') {
+            toque = p;
+            break;
+          }
+        }
+        if (toque) break;
+      }
+      expect(toque).toBeDefined();
+      tocar(tela.container, toque!.x, toque!.y);
+      expect(camera(tela.container).escala).toBeGreaterThan(antes.escala);
+      expect(tela.container.querySelector('.mapa-aviso')).not.toBeNull();
+      expect(props.aoSelecionar).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(2500));
+      expect(tela.container.querySelector('.mapa-aviso')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('mantém a prévia acima da folha após aumentar a altura do palco', () => {
+    const props = propriedades();
+    const vertice = String(props.acao.alvos!.vertice!.at(-1));
+    const livre = { x: 0, y: 0, largura: 375, altura: 340 };
+    const tela = render(
+      createElement(Mapa, { ...props, selecionado: { vertice }, areaLivre: livre }),
+    );
+    act(() => {
+      for (const observador of observadores) observador.redimensionar(375, 650);
+    });
+    const v = props.geografia.vertices[vertice]!,
+      p = projetarPonto({ x: v.x, y: v.y * 0.72 }, camera(tela.container));
+    expect(p.y + 34).toBeLessThan(livre.altura);
+    expect(
+      tela.container.querySelector('[data-previa="casa"] image')?.getAttribute('href'),
+    ).toContain('casa-0');
+    expect(tela.container.querySelector('[data-previa="casa"] .anel-selecao')).not.toBeNull();
+  });
+
+  it('desenha um único mar, números com recurso/probabilidade e desertos sem número', () => {
+    const tela = render(createElement(Mapa, propriedades()));
+    expect(tela.container.querySelectorAll('.mar-continuo')).toHaveLength(1);
+    expect(tela.container.querySelector('[fill="url(#textura-mar)"]')).toBeNull();
+    const seis = tela.container.querySelector('.medalhao[data-numero="6"]')!;
+    expect(seis.classList.contains('frequente')).toBe(true);
+    expect(seis.querySelectorAll('.probabilidade circle')).toHaveLength(5);
+    expect(seis.querySelector('image')?.getAttribute('href')).toContain('/recursos/');
+    for (const deserto of tela.container.querySelectorAll('.medalhao.deserto')) {
+      expect(deserto.querySelector('text')).toBeNull();
+      expect(deserto.querySelector('.simbolo-deserto')).not.toBeNull();
+    }
+  });
+
+  it('destaca a grade navegável somente enquanto escolhe Barco', () => {
+    const props = propriedades();
+    const tela = render(createElement(Mapa, props));
+    expect(tela.container.querySelector('.grade-navegavel.escolhendo-barco')).toBeNull();
+    const acao = { tipo: 'construirLigacao', alvos: { peca: ['rota', 'barco'] } };
+    tela.rerender(createElement(Mapa, { ...props, acao, selecionado: { peca: 'barco' } }));
+    expect(tela.container.querySelector('.grade-navegavel.escolhendo-barco')).not.toBeNull();
+    tela.rerender(createElement(Mapa, { ...props, acao, selecionado: { peca: 'rota' } }));
+    expect(tela.container.querySelector('.grade-navegavel.escolhendo-barco')).toBeNull();
+  });
+
+  it.each(['evoluir', 'fortificar'])('%s antecipa a mesma peça da construção recebida', (tipo) => {
+    const props = propriedades();
+    const vertice = String(props.acao.alvos!.vertice![0]);
+    const acao = { tipo, alvos: { vertice: [vertice] } };
+    const tela = render(createElement(Mapa, { ...props, acao, selecionado: { vertice } }));
+    const previa = tela.container.querySelector('.previa-mapa');
+    expect(previa?.querySelector('image')?.getAttribute('href')).toContain('cabecote-0');
+    expect(previa?.querySelector('.marca-jogador')?.textContent ?? '').toBe(
+      tipo === 'fortificar' ? '♜' : '',
+    );
+  });
+});

@@ -1,87 +1,442 @@
+/* Tema do saguão */
+:root {
+  --saguao-fundo: #10211f;
+  --saguao-texto: #f8f2e1;
+  --saguao-rotulo: #ede5cf;
+  --saguao-destaque: #e4c38b;
+  --saguao-linha: #decca633;
+}
+
+/* Estrutura e paisagem */
 .saguao {
   position: relative;
   isolation: isolate;
   min-height: 100dvh;
   height: 100dvh;
   overflow: auto;
-  background: #10211f;
-  color: #f8f2e1;
+  background: var(--saguao-fundo);
+  color: var(--saguao-texto);
   font-family: var(--corpo, 'Avenir Next', 'Segoe UI', sans-serif);
   font-size: 14px;
   line-height: 1.5;
   padding-bottom: max(24px, env(safe-area-inset-bottom));
 }
-.saguao * { box-sizing: border-box; }
-.saguao-paisagem { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
-.saguao-paisagem img { width: 100%; height: 100%; object-fit: cover; object-position: 56% center; }
-.saguao::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(0deg, #0a1c18 5%, #0b211bd9 36%, #11261b12 90%), linear-gradient(90deg, #0c261966, transparent); }
-.saguao:not(.saguao-entrada)::after { background: #0c211ec9; }
-.saguao-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 16px max(20px, env(safe-area-inset-left)); border-bottom: 1px solid #decca63d; }
-.saguao-marca { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; font: 26px/1 var(--serif, 'Iowan Old Style', Baskerville, Georgia, serif); letter-spacing: -.035em; }
-.saguao-marca > span { font-size: 36px; color: #e7ca8d; }
-.saguao-marca > img { width: 30px; height: 40px; object-fit: contain; }
-.saguao button, .saguao input, .saguao select { font: inherit; min-height: 48px; min-width: 44px; border: 1px solid #dbc39166; border-radius: 3px; }
-.saguao button { padding: 10px 14px; color: #f8f2e1; background: #20362dee; cursor: pointer; }
-.saguao button:hover:not(:disabled) { background: #344c3c; border-color: #d8bb7e; }
-.saguao button:disabled { opacity: .5; cursor: default; }
-.saguao button:focus-visible, .saguao input:focus-visible, .saguao select:focus-visible { outline: 3px solid #f2d491; outline-offset: 3px; }
-.saguao button.primario { background: #e8d4a8; color: #232b22; font-weight: 700; border-color: #f4dfb0; min-height: 56px; }
-.saguao button.primario:hover:not(:disabled) { background: #f5e3bf; }
-.saguao input, .saguao select { background: #11271f; color: #f8f2e1; padding: 10px 12px; width: 100%; }
-.saguao label { display: grid; gap: 6px; color: #ede5cf; }
-.saguao h1, .saguao h2 { font-family: var(--serif, 'Iowan Old Style', Baskerville, Georgia, serif); font-weight: 400; }
-.saguao h1 { margin: 8px 0 12px; font-size: 38px; line-height: 1.08; letter-spacing: -.035em; }
-.saguao h2 { font-size: 24px; margin: 22px 0 12px; }
-.saguao p { margin: 8px 0 20px; color: #dce0cf; }
-.saguao .saguao-sobrelinha { text-transform: uppercase; font-size: 12px; font-weight: 600; letter-spacing: .15em; color: #e4c38b; margin: 0; }
-.saguao-embarque { width: 100%; padding: 0 24px; position: absolute; bottom: max(40px, env(safe-area-inset-bottom)); }
-.saguao-embarque h1 { font-size: clamp(52px, 13vw, 96px); line-height: .98; max-width: 620px; margin: 18px 0 24px; }
-.saguao-embarque .saguao-descricao { max-width: 420px; color: #f1e9d5; font-size: 16px; line-height: 1.6; margin-bottom: 28px; }
-.saguao-botoes { display: flex; flex-direction: column; gap: 8px; }
-.saguao-painel { width: min(100% - 32px, 500px); margin: 24px auto; background: linear-gradient(135deg, #21382fe8, #142920f5); border: 1px solid #c4ad754a; border-radius: 4px; padding: 22px 20px; box-shadow: 0 14px 55px #0004; }
-.saguao-painel form > .saguao-nome { margin: 20px 0; }
-.saguao-acao { display: block; width: 100%; margin-top: 22px; }
-.saguao-configuracao { display: grid; gap: 16px; margin-top: 20px; }
-.saguao fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
-.saguao legend { padding: 0; margin-bottom: 8px; color: #ede5cf; }
-.saguao button.saguao-modulo { display: flex; gap: 12px; align-items: center; text-align: left; width: 100%; min-height: 64px; }
-.saguao-modulo > span:first-child { flex: 0 0 24px; text-align: center; font-size: 20px; color: #d8bd81; }
-.saguao-modulo strong { display: block; font-weight: 600; }
-.saguao-modulo small { display: block; color: #c8d1bd; font-size: 12px; margin-top: 3px; }
-.saguao button[aria-pressed='true'] { background: #3a4b34; border-color: #e2c68c; box-shadow: inset 3px 0 #e2c68c; }
-.saguao-convite { margin-top: 24px; padding-top: 20px; border-top: 1px solid #decca633; display: grid; gap: 12px; }
-.saguao button.saguao-link { display: flex; width: 100%; justify-content: space-between; align-items: center; margin-top: 16px; background: transparent; border-color: transparent; text-align: left; padding-inline: 0; color: #e4c38b; }
-.saguao .saguao-erro { color: #ffe2d5; border-left: 3px solid #e09a78; background: #522c2d; padding: 12px; margin: 16px 0 0; }
-.saguao-partidas, .espera-tripulacao { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.saguao-partidas li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #decca62a; }
-.saguao-partidas small, .espera-convite small, .espera-nome small { display: block; color: #c4ceba; font-size: 12px; }
-.saguao-espera { background: radial-gradient(ellipse at top right, #294c41, #10231d 60%); }
-.espera-painel { margin-top: 20px; }
-.espera-convite { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 0; border-block: 1px solid #decca643; }
-.espera-convite strong { font-size: 23px; letter-spacing: .12em; font-variant-numeric: tabular-nums; color: #f4deb0; }
-.espera-convite button { max-width: 120px; }
-.espera-tripulacao li { display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 8px; background: #0c231d80; border: 1px solid #decca625; border-radius: 3px; }
-.espera-brasao { display: grid; place-items: center; width: 44px; height: 44px; flex: 0 0 44px; font-size: 29px; background: #fff0c4; border: 2px solid #b89c5d; border-radius: 50%; text-shadow: 0 1px #fff; }
-.espera-nome { flex: 1; min-width: 0; }
-.espera-tripulacao li button { width: 44px; padding: 0; font-size: 24px; }
-.saguao .espera-cores { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
-.espera-cores legend { width: 100%; }
-.espera-cores button { width: 44px; padding: 0; font-size: 25px; background: #ffedc7; }
-.espera-config { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
-.espera-config span { font-size: 12px; color: #d9cfb1; padding: 4px 8px; background: #10271f; border: 1px solid #decca633; border-radius: 2px; }
-.espera-rodape { border-top: 1px solid #decca633; padding-top: 16px; margin-top: 20px; }
-.espera-editar { border-top: 1px solid #decca633; margin-top: 8px; padding-bottom: 16px; }
-.espera-editar > button { margin-top: 16px; width: 100%; }
-@media (min-width: 900px) {
-  .saguao-topo { padding-inline: 48px; }
-  .saguao-marca { font-size: 32px; }
-  .saguao-embarque { padding-left: 8vw; bottom: 9vh; }
-  .saguao-embarque h1 { max-width: 740px; font-size: 98px; }
-  .saguao-embarque .saguao-botoes { flex-direction: row; }
-  .saguao-embarque button { min-width: 230px; }
-  .saguao-painel { margin: 36px auto; padding: 32px; }
-  .espera-painel { width: 560px; }
+.saguao * {
+  box-sizing: border-box;
 }
+.saguao-paisagem {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+}
+.saguao-paisagem img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 56% center;
+}
+.saguao::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(0deg, #0a1c18 5%, #0b211bd9 36%, #11261b12 90%),
+    linear-gradient(90deg, #0c261966, transparent);
+}
+.saguao:not(.saguao-entrada)::after {
+  background: #0c211ec9;
+}
+
+/* Cabeçalho e marca */
+.saguao-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 16px
+    max(20px, env(safe-area-inset-left));
+  border-bottom: 1px solid #decca63d;
+}
+.saguao-marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+  font: 26px/1 var(--serif, 'Iowan Old Style', Baskerville, Georgia, serif);
+  letter-spacing: -0.035em;
+}
+.saguao-marca > span {
+  font-size: 36px;
+  color: #e7ca8d;
+}
+.saguao-marca > img {
+  width: 30px;
+  height: 40px;
+  object-fit: contain;
+}
+
+/* Controles e tipografia */
+.saguao button,
+.saguao input,
+.saguao select {
+  font: inherit;
+  min-height: 48px;
+  min-width: 44px;
+  border: 1px solid #dbc39166;
+  border-radius: 3px;
+}
+.saguao button {
+  padding: 10px 14px;
+  color: var(--saguao-texto);
+  background: #20362dee;
+  cursor: pointer;
+}
+.saguao button:hover:not(:disabled) {
+  background: #344c3c;
+  border-color: #d8bb7e;
+}
+.saguao button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.saguao button:focus-visible,
+.saguao input:focus-visible,
+.saguao select:focus-visible {
+  outline: 3px solid #f2d491;
+  outline-offset: 3px;
+}
+.saguao button.primario {
+  background: #e8d4a8;
+  color: #232b22;
+  font-weight: 700;
+  border-color: #f4dfb0;
+  min-height: 56px;
+}
+.saguao button.primario:hover:not(:disabled) {
+  background: #f5e3bf;
+}
+.saguao input,
+.saguao select {
+  background: #11271f;
+  color: var(--saguao-texto);
+  padding: 10px 12px;
+  width: 100%;
+}
+.saguao label {
+  display: grid;
+  gap: 6px;
+  color: var(--saguao-rotulo);
+}
+.saguao h1,
+.saguao h2 {
+  font-family: var(--serif, 'Iowan Old Style', Baskerville, Georgia, serif);
+  font-weight: 400;
+}
+.saguao h1 {
+  margin: 8px 0 12px;
+  font-size: 38px;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+.saguao h2 {
+  font-size: 24px;
+  margin: 22px 0 12px;
+}
+.saguao p {
+  margin: 8px 0 20px;
+  color: #dce0cf;
+}
+.saguao .saguao-sobrelinha {
+  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  color: var(--saguao-destaque);
+  margin: 0;
+}
+
+/* Entrada e embarque */
+.saguao-embarque {
+  width: 100%;
+  padding: 0 24px;
+  position: absolute;
+  bottom: max(40px, env(safe-area-inset-bottom));
+}
+.saguao-embarque h1 {
+  font-size: clamp(52px, 13vw, 96px);
+  line-height: 0.98;
+  max-width: 620px;
+  margin: 18px 0 24px;
+}
+.saguao-embarque .saguao-descricao {
+  max-width: 420px;
+  color: #f1e9d5;
+  font-size: 16px;
+  line-height: 1.6;
+  margin-bottom: 28px;
+}
+.saguao-botoes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Painéis e configuração da partida */
+.saguao-painel {
+  width: min(100% - 32px, 500px);
+  margin: 24px auto;
+  background: linear-gradient(135deg, #21382fe8, #142920f5);
+  border: 1px solid #c4ad754a;
+  border-radius: 4px;
+  padding: 22px 20px;
+  box-shadow: 0 14px 55px #0004;
+}
+.saguao-painel form > .saguao-nome {
+  margin: 20px 0;
+}
+.saguao-acao {
+  display: block;
+  width: 100%;
+  margin-top: 22px;
+}
+.saguao-configuracao {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+}
+.saguao fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.saguao legend {
+  padding: 0;
+  margin-bottom: 8px;
+  color: var(--saguao-rotulo);
+}
+.saguao button.saguao-modulo {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  min-height: 64px;
+}
+.saguao-modulo > span:first-child {
+  flex: 0 0 24px;
+  text-align: center;
+  font-size: 20px;
+  color: #d8bd81;
+}
+.saguao-modulo strong {
+  display: block;
+  font-weight: 600;
+}
+.saguao-modulo small {
+  display: block;
+  color: #c8d1bd;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.saguao button[aria-pressed='true'] {
+  background: #3a4b34;
+  border-color: #e2c68c;
+  box-shadow: inset 3px 0 #e2c68c;
+}
+
+/* Convites, histórico e erros */
+.saguao-convite {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--saguao-linha);
+  display: grid;
+  gap: 12px;
+}
+.saguao button.saguao-link {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 16px;
+  background: transparent;
+  border-color: transparent;
+  text-align: left;
+  padding-inline: 0;
+  color: var(--saguao-destaque);
+}
+.saguao .saguao-erro {
+  color: #ffe2d5;
+  border-left: 3px solid #e09a78;
+  background: #522c2d;
+  padding: 12px;
+  margin: 16px 0 0;
+}
+.saguao-partidas,
+.espera-tripulacao {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.saguao-partidas li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid #decca62a;
+}
+.saguao-partidas small,
+.espera-convite small,
+.espera-nome small {
+  display: block;
+  color: #c4ceba;
+  font-size: 12px;
+}
+
+/* Sala de espera e tripulação */
+.saguao-espera {
+  background: radial-gradient(ellipse at top right, #294c41, #10231d 60%);
+}
+.espera-painel {
+  margin-top: 20px;
+}
+.espera-convite {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 0;
+  border-block: 1px solid #decca643;
+}
+.espera-convite strong {
+  font-size: 23px;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+  color: #f4deb0;
+}
+.espera-convite button {
+  max-width: 120px;
+}
+.espera-tripulacao li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 66px;
+  padding: 8px;
+  background: #0c231d80;
+  border: 1px solid #decca625;
+  border-radius: 3px;
+}
+.espera-brasao {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  font-size: 29px;
+  background: #fff0c4;
+  border: 2px solid #b89c5d;
+  border-radius: 50%;
+  text-shadow: 0 1px #fff;
+}
+.espera-nome {
+  flex: 1;
+  min-width: 0;
+}
+.espera-tripulacao li button {
+  width: 44px;
+  padding: 0;
+  font-size: 24px;
+}
+.saguao .espera-cores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+.espera-cores legend {
+  width: 100%;
+}
+.espera-cores button {
+  width: 44px;
+  padding: 0;
+  font-size: 25px;
+  background: #ffedc7;
+}
+.espera-config {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+.espera-config span {
+  font-size: 12px;
+  color: #d9cfb1;
+  padding: 4px 8px;
+  background: #10271f;
+  border: 1px solid var(--saguao-linha);
+  border-radius: 2px;
+}
+.espera-rodape {
+  border-top: 1px solid var(--saguao-linha);
+  padding-top: 16px;
+  margin-top: 20px;
+}
+.espera-editar {
+  border-top: 1px solid var(--saguao-linha);
+  margin-top: 8px;
+  padding-bottom: 16px;
+}
+.espera-editar > button {
+  margin-top: 16px;
+  width: 100%;
+}
+
+/* Adaptação para telas amplas */
+@media (min-width: 900px) {
+  .saguao-topo {
+    padding-inline: 48px;
+  }
+  .saguao-marca {
+    font-size: 32px;
+  }
+  .saguao-embarque {
+    padding-left: 8vw;
+    bottom: 9vh;
+  }
+  .saguao-embarque h1 {
+    max-width: 740px;
+    font-size: 98px;
+  }
+  .saguao-embarque .saguao-botoes {
+    flex-direction: row;
+  }
+  .saguao-embarque button {
+    min-width: 230px;
+  }
+  .saguao-painel {
+    margin: 36px auto;
+    padding: 32px;
+  }
+  .espera-painel {
+    width: 560px;
+  }
+}
+
+/* Movimento reduzido */
 @media (prefers-reduced-motion: reduce) {
-  .saguao *, .saguao *::before, .saguao *::after { scroll-behavior: auto; transition: none; animation: none; }
+  .saguao *,
+  .saguao *::before,
+  .saguao *::after {
+    scroll-behavior: auto;
+    transition: none;
+    animation: none;
+  }
 }

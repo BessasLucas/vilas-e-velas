@@ -7,7 +7,9 @@
     "dev": "vite --host 127.0.0.1",
     "build": "node scripts/imagens.mjs && vite build",
     "imagens": "node scripts/imagens.mjs",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "vite preview --host 127.0.0.1",
+    "predev": "node scripts/imagens.mjs",
+    "test:imagens": "node --test scripts/cache-imagens.test.mjs"
   },
   "dependencies": {
     "@vivelas/bots": "0.0.0",
@@ -19,9 +21,11 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.56.0",
+    "@testing-library/react": "^16.3.3",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.1.0",
+    "happy-dom": "^21.0.4",
     "sharp": "^0.35.6",
     "vite": "^8.4.0"
   }
