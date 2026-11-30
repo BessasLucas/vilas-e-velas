@@ -136,7 +136,12 @@ it('o bot nativo decide pelo adaptador, e desistir impede retomada humana', asyn
       .exec<{ comando: string }>('SELECT comando FROM comandos ORDER BY n DESC LIMIT 1')
       .one(),
   );
-  expect(JSON.parse(comandoBot.comando)).toEqual({ jogador: 1, tipo: 'padrao' });
+  // O bot de verdade escolhe o ponto de fundação; o bot mínimo jogaria 'padrao'.
+  expect(JSON.parse(comandoBot.comando)).toMatchObject({
+    jogador: 1,
+    tipo: 'colocarCasaInicial',
+    vertice: expect.any(String),
+  });
   mesa.cliente.enviar({ v, tipo: 'desistir' });
   const desistente = await mesa.cliente.receber(
     'sala',

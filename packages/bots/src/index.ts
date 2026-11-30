@@ -7,7 +7,10 @@ export interface Bot {
   decidir: Decidir;
 }
 
-/** Provisório: resolve a pendência pelo motor e encerra sua fase de ações. */
+export { criarBot, CONFIGURACAO_PADRAO } from './estrategia/index.js';
+export type { ConfiguracaoEstrategia, OpcoesBot } from './estrategia/index.js';
+
+/** Bot de último recurso: resolve a pendência pelo motor e encerra sua fase de ações. */
 export const botMinimo: Bot = {
   decidir(visao, acoes, sorteio) {
     void sorteio;
