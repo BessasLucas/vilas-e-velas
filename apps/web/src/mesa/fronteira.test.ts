@@ -16,7 +16,11 @@ function arquivos(pasta: string): string[] {
 it('somente a autoridade do Worker carrega motor e bots em produção', () => {
   const raiz = fileURLToPath(new URL('..', import.meta.url));
   const violacoes: string[] = [];
-  for (const caminho of arquivos(raiz).filter((p) => !p.endsWith('.test.ts'))) {
+  // No Windows o caminho vem com `\`; as exceções abaixo são escritas com `/`.
+  const arquivosDeProducao = arquivos(raiz)
+    .map((p) => p.replaceAll('\\', '/'))
+    .filter((p) => !p.endsWith('.test.ts'));
+  for (const caminho of arquivosDeProducao) {
     const codigo = readFileSync(caminho, 'utf8'),
       arvore = ts.createSourceFile(caminho, codigo, ts.ScriptTarget.Latest, true);
     function visitar(no: ts.Node) {
