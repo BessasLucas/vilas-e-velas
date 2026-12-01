@@ -4,7 +4,8 @@
  */
 import { recursoPorTerreno } from '@vivelas/conteudo';
 import type { DefinicoesClassico, PecaLigacao } from '@vivelas/conteudo';
-import type { Modulo } from '../../tipos.js';
+import { sortear } from '../../aleatorio.js';
+import type { Contexto, IdJogador, Modulo, SorteioOrdem } from '../../tipos.js';
 import {
   arestasIniciais,
   atual,
@@ -12,14 +13,45 @@ import {
   maoVazia,
   naVez,
   ordemPreparacao,
+  primeiroJogador,
   somar,
   verticesIniciais,
 } from '../base-consultas.js';
 import { acaoVertice, comando, criarModuloBase, jsonCopia, pecaValida, texto } from './comum.js';
 
+/** Sem limite prático: cinquenta empates seguidos no topo têm chance desprezível. */
+const RODADAS_MAXIMAS = 50;
+
+/** Todos rolam; os empatados na maior soma rolam de novo até sobrar um. */
+function sortearOrdem(ctx: Contexto): SorteioOrdem {
+  const d = ctx.definicoes.base.dados;
+  const rodadas: SorteioOrdem['rodadas'] = [];
+  let disputa: IdJogador[] = ctx.estado.jogadores.map((j) => j.id);
+  while (disputa.length > 1 && rodadas.length < RODADAS_MAXIMAS) {
+    const rodada = disputa.map((jogador) => ({
+      jogador,
+      dados: Array.from(
+        { length: d.quantidade },
+        () => 1 + Math.floor(sortear(ctx.estado.rng) * d.faces),
+      ),
+    }));
+    rodadas.push(rodada);
+    const soma = (r: { dados: number[] }) => r.dados.reduce((a, b) => a + b, 0);
+    const maior = Math.max(...rodada.map(soma));
+    disputa = rodada.filter((r) => soma(r) === maior).map((r) => r.jogador);
+  }
+  return { rodadas, primeiro: disputa[0]! };
+}
+
 const dados: Parameters<typeof criarModuloBase>[2] = {
-  estadoInicial: () => ({ etapa: 'casa', indice: 0, ultimaCasa: null }),
+  estadoInicial: () => ({ etapa: 'casa', indice: 0, ultimaCasa: null, sorteio: null }),
   ganchos: {
+    aoCriar(ctx) {
+      if (!ctx.definicoes.base.preparacao.sorteioOrdem) return;
+      const sorteio = sortearOrdem(ctx);
+      ctx.estado.modulos.preparacao.sorteio = sorteio;
+      ctx.estado.atual = sorteio.primeiro;
+    },
     aoPrimeiroComando(ctx) {
       ctx.emitir(
         'preparacaoIniciada',
@@ -28,6 +60,8 @@ const dados: Parameters<typeof criarModuloBase>[2] = {
         undefined,
         null,
       );
+      const sorteio = ctx.estado.modulos.preparacao.sorteio;
+      if (sorteio) ctx.emitir('ordemSorteada', jsonCopia(sorteio), 'todos', undefined, null);
     },
   },
   comandos: {
@@ -84,7 +118,7 @@ const dados: Parameters<typeof criarModuloBase>[2] = {
         p.indice++;
         if (p.indice >= ordem.length) {
           ctx.estado.fase = 'rolar';
-          ctx.estado.atual = ctx.estado.jogadores[0]!.id;
+          ctx.estado.atual = primeiroJogador(ctx);
           ctx.estado.turno = 1;
           p.ultimaCasa = null;
           ctx.emitir('partidaIniciada', { jogador: ctx.estado.atual }, 'todos', undefined, null);

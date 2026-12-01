@@ -298,6 +298,47 @@ export function validarEsquema1(estado: Registro): void {
 
 export function validarEsquema2(estado: Registro): void {
   validarEsquema(estado, 2);
+  validarCamposEsquema2(estado);
+}
+
+/**
+ * Esquema 3: a fundação guarda o sorteio da ordem, ou null quando a edição não sorteia.
+ * Edições com sorteio sempre têm um; as demais nunca.
+ */
+export function validarEsquema3(estado: Registro): void {
+  validarEsquema(estado, 3);
+  validarCamposEsquema2(estado);
+  const regras = registro(estado.regras);
+  const sorteia = !!resolverRegras({ id: regras.id as string, versao: regras.versao as number })
+    .definicoes.base.preparacao.sorteioOrdem;
+  const preparacao = registro(registro(estado.modulos).preparacao);
+  exigir(Object.hasOwn(preparacao, 'sorteio'));
+  if (preparacao.sorteio === null) {
+    exigir(!sorteia);
+    return;
+  }
+  exigir(sorteia);
+  const ids = new Set((estado.jogadores as Registro[]).map((j) => j.id));
+  const sorteio = registro(preparacao.sorteio);
+  exigir(
+    inteiro(sorteio.primeiro) &&
+      ids.has(sorteio.primeiro) &&
+      lista(
+        sorteio.rodadas,
+        (rodada) =>
+          lista(
+            rodada,
+            (r) =>
+              objeto(r) &&
+              inteiro(r.jogador) &&
+              ids.has(r.jogador) &&
+              lista(r.dados, (d) => inteiro(d) && d >= 1),
+          ) && rodada.length > 0,
+      ),
+  );
+}
+
+function validarCamposEsquema2(estado: Registro): void {
   const mapa = registro(estado.mapa);
   const opcoes = registro(mapa.opcoes);
   exigir(conhecido(opcoes.estilo, Object.keys(estilosMapaV1)));

@@ -129,9 +129,13 @@ describe('autoridade no aparelho', () => {
       },
     );
     sessao.iniciar();
-    const antes = atual;
+    const antes = atual as Extract<MensagemServidor, { tipo: 'bemVindo' }> | null;
+    // Quem vence o sorteio da ordem começa: o bot joga sozinho só quando é ele.
+    const sorteio = antes?.visao?.modulos.preparacao as
+      { sorteio?: { primeiro: number } } | undefined;
     await vi.advanceTimersByTimeAsync(10);
-    expect(atual).toBe(antes);
+    if (sorteio?.sorteio?.primeiro === 1) expect(atual).not.toBe(antes);
+    else expect(atual).toBe(antes);
     let passos = 0;
     while (!fim && passos++ < 6000) {
       const fotografia = atual as Extract<MensagemServidor, { tipo: 'avanco' | 'bemVindo' }> | null;

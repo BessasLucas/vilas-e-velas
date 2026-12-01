@@ -21,7 +21,10 @@ function ordenar(valor: unknown): unknown {
     );
   return valor;
 }
-/** Só retira acréscimos do esquema 2; nenhuma regra, peça, RNG ou evento é omitido. */
+/**
+ * Só retira acréscimos dos esquemas 2 e 3; nenhuma regra, peça, RNG ou evento é omitido.
+ * O sorteio do esquema 3 é sempre null na edição 1, e só ele sai da fundação.
+ */
 function projetarEsquema1(estado: Estado): unknown {
   const copia = JSON.parse(JSON.stringify(estado));
   copia.versaoEsquema = 1;
@@ -32,6 +35,8 @@ function projetarEsquema1(estado: Estado): unknown {
   }
   delete copia.modulos.estatisticas.rolagens;
   delete copia.modulos.estatisticas.historicoPontos;
+  if (copia.modulos.preparacao.sorteio !== null) throw new Error('sorteioNaEdicao1');
+  delete copia.modulos.preparacao.sorteio;
   return ordenar(copia);
 }
 const pasta = new URL('./reproducao-v1/', import.meta.url);

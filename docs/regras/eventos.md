@@ -11,6 +11,7 @@ Nas tabelas, **jogador** significa o autor do comando e **sistema** significa `a
 | Evento | Dados | Autor | Visibilidade |
 |---|---|---|---|
 | `preparacaoIniciada` | `casas`, `ordem` | sistema | todos |
+| `ordemSorteada` | `rodadas` (cada uma com `jogador` e `dados`), `primeiro`; só nas edições que sorteiam a ordem, logo depois de `preparacaoIniciada` | sistema | todos |
 | `casaFundada` | `jogador`, `vertice`, `preparacao`; na preparação: `ganhos`; depois: `ouro`, `pioneiro`, `ilha` | jogador | todos |
 | `ligacaoConstruida` | `jogador`, `aresta`, `peca`, `preparacao`; fora da preparação: `gratis`, `ouro` | jogador | todos |
 | `partidaIniciada` | `jogador` que começa | sistema | todos |

@@ -181,6 +181,33 @@ body:has(.mesa) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ultimos-dados {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border: 1px solid var(--linha);
+  border-radius: 6px;
+  color: var(--texto);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ultimos-dados i {
+  font-style: normal;
+  font-size: 20px;
+  line-height: 1;
+}
+.ultimos-dados b {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--destaque);
+}
+.ultimos-dados[data-soma='7'] b {
+  color: #ff9d8a;
+}
+.ultimos-dados[data-anterior] {
+  opacity: 0.45;
+}
 .relogio {
   font-size: 16px;
   font-variant-numeric: tabular-nums;

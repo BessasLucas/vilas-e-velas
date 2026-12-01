@@ -197,13 +197,33 @@ export const tempoRestante = (segundos: number): string =>
   `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, '0')}`;
 export const vezDe = (nome: string, fase: string): string => `${nome} · ${fase}`;
 export const ganhou = (nome: string): string => `${nome} venceu a partida`;
-export const territorioDescricao = (nome: string, numero: number | null): string =>
-  numero === null ? nome : `${nome} · produz com ${numero}`;
+const produtos: Record<string, string> = {
+  pedreira: 'Pedra',
+  barreiro: 'Barro',
+  campina: 'Feno',
+  floresta: 'Madeira',
+  pasto: 'Ovelha',
+  garimpo: 'Ouro',
+};
+/** "Barreiro · produz Barro com 10"; quem não conhece os terrenos não liga Barreiro a Barro. */
+export const territorioDescricao = (nome: string, numero: number | null, tipo?: string): string => {
+  const produto = tipo ? produtos[tipo] : undefined;
+  if (tipo === 'deserto') return `${nome} · não produz recursos`;
+  if (numero === null) return nome;
+  return produto ? `${nome} · produz ${produto} com ${numero}` : `${nome} · produz com ${numero}`;
+};
 export const confirmarAcao = (nome: string): string => `Confirmar ${nome}`;
 export const tituloAcao = (acao: AcaoLegal, nome: string): string =>
   acao.alvos?.peca?.length === 1 ? (nomesPecas[String(acao.alvos.peca[0])] ?? nome) : nome;
 export const contadorRecurso = (nome: string, n: number): string => `${nome}: ${n}`;
-export const prazoContrato = (n: number): string => `${n} rodadas`;
+export const prazoContrato = (n: number): string => `${n} ${n === 1 ? 'rodada' : 'rodadas'}`;
+export const premioContrato = (pontos: number, ouro: number): string =>
+  [
+    pontos > 0 ? `${pontos} ${pontos === 1 ? 'ponto' : 'pontos'}` : '',
+    ouro > 0 ? `${ouro} Ouro` : '',
+  ]
+    .filter(Boolean)
+    .join(' e ') || 'nenhum';
 
 export function descreverLugar(
   geografia: import('@vivelas/motor').Visao['geografia'],
@@ -213,7 +233,11 @@ export function descreverLugar(
   if (parametro === 'terreno') {
     const terreno = geografia.terrenos.find((t) => t.id === valor);
     return terreno
-      ? territorioDescricao(nomesTerrenos[terreno.tipo] ?? mesaTextos.terreno, terreno.numero)
+      ? territorioDescricao(
+          nomesTerrenos[terreno.tipo] ?? mesaTextos.terreno,
+          terreno.numero,
+          terreno.tipo,
+        )
       : rotuloLugar(valor);
   }
   const id = String(valor),

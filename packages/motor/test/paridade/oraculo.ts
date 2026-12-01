@@ -145,6 +145,8 @@ export function normalizarOraculo(jogo: Legado): Legado {
       ordem: jogo.ordemPreparacao,
       indice: jogo.indicePreparacao,
       ultimaCasa: jogo.ultimoPosto,
+      // O legado não sorteia a ordem; a paridade fica presa à edição 2, em que o sorteio é null.
+      sorteio: null,
     },
     producao: { dados: jogo.dados, ultimaProducao: jogo.ultimaProducao },
     cavalaria: {
