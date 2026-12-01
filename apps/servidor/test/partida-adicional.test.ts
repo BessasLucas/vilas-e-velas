@@ -5,6 +5,7 @@ import { BRASOES_ASSENTOS, CORES_ASSENTOS } from '@vivelas/conteudo';
 import { CONFIG_SALA_PADRAO, VERSAO_PROTOCOLO } from '@vivelas/protocolo';
 import type { AcaoSala, RespostaCriarSala, SalaPublica } from '@vivelas/protocolo';
 import { Cliente } from './cliente.js';
+import { assentoZeroComeca } from './ordem.js';
 
 const v = VERSAO_PROTOCOLO;
 const conexoes: Cliente[] = [];
@@ -117,6 +118,7 @@ it('configura mapa, módulos e relógio, atribui aparências, expulsa e troca as
 it('o bot nativo decide pelo adaptador, e desistir impede retomada humana', async () => {
   const mesa = await criar();
   await mudar(mesa.cliente, { acao: 'preencherBots' }, (s) => s.assentos.length === 3);
+  await assentoZeroComeca(mesa.stub);
   mesa.cliente.enviar({ v, tipo: 'sala', acao: 'iniciar' });
   await mesa.cliente.receber('bemVindo', (m) => m.visao !== null);
   for (let n = 0; n < 2; n++) {

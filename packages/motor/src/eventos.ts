@@ -7,11 +7,12 @@ import type {
   Tecnologia,
   TipoCarta,
 } from '@vivelas/conteudo';
-import type { AtaqueBando, Contrato, IdJogador } from './tipos.js';
+import type { AtaqueBando, Contrato, IdJogador, SorteioOrdem } from './tipos.js';
 
 /** Catálogo fechado de fatos da primeira versão. O discriminante preserva os dados. */
 export interface DadosPorEvento {
   preparacaoIniciada: { casas: number; ordem: IdJogador[] };
+  ordemSorteada: SorteioOrdem;
   casaFundada: { jogador: IdJogador; vertice: string } & (
     | { preparacao: true; ganhos: Recursos }
     | { preparacao: false; ouro: number; pioneiro: boolean; ilha: number }

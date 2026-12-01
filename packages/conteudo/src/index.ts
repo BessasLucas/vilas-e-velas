@@ -3,14 +3,16 @@ export * from './recursos.js';
 export * from './mapas/index.js';
 export { classicoV1 } from './regras/classico-v1.js';
 export { classicoV2 } from './regras/classico-v2.js';
+export { classicoV3 } from './regras/classico-v3.js';
 
 import { classicoV1 } from './regras/classico-v1.js';
 import { classicoV2 } from './regras/classico-v2.js';
+import { classicoV3 } from './regras/classico-v3.js';
 import type { ConjuntoRegras } from './tipos.js';
 
 export const versaoPacote = '0.0.0';
 const registroRegras: Readonly<Record<string, Readonly<Record<number, ConjuntoRegras>>>> = {
-  classico: { 1: classicoV1, 2: classicoV2 },
+  classico: { 1: classicoV1, 2: classicoV2, 3: classicoV3 },
 };
 
 /** Versões publicadas permanecem resolvíveis; a cópia isola o registro de alterações externas. */

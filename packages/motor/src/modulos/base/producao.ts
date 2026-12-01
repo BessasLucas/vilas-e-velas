@@ -5,7 +5,7 @@
 import type { DefinicoesClassico } from '@vivelas/conteudo';
 import { sortear } from '../../aleatorio.js';
 import type { Modulo } from '../../tipos.js';
-import { atual, naVez, temTecnologia, totalRecursos } from '../base-consultas.js';
+import { atual, naVez, primeiroJogador, temTecnologia, totalRecursos } from '../base-consultas.js';
 import { comando, criarModuloBase, jsonCopia, produzir, semParametros, sempre } from './comum.js';
 
 const dados: Parameters<typeof criarModuloBase>[2] = {
@@ -74,7 +74,8 @@ const dados: Parameters<typeof criarModuloBase>[2] = {
       ctx.estado.modulos.producao.dados = null;
       ctx.estado.fase = 'rolar';
       ctx.disparar('aoEncerrarTurno', { jogador: anterior });
-      if (ctx.estado.atual === ctx.estado.jogadores[0]!.id) ctx.disparar('aoFecharRodada');
+      // A rodada fecha quando a vez volta a quem começou a partida.
+      if (ctx.estado.atual === primeiroJogador(ctx)) ctx.disparar('aoFecharRodada');
       ctx.emitir('turnoEncerrado', { jogador: anterior, proximo: ctx.estado.atual });
       ctx.disparar('pontuar');
     }),

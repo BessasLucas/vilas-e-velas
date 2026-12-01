@@ -122,8 +122,19 @@ export type EstadoContratos = {
   jogadores: Record<number, { entregas: number; pontos: number }>;
 };
 export type Contadores = { produzido: Recursos; gasto: Recursos; despejado: Recursos };
+/** Rolagens do sorteio da ordem: uma rodada com todos e, em empate no topo, só os empatados. */
+export type SorteioOrdem = {
+  rodadas: { jogador: IdJogador; dados: number[] }[][];
+  primeiro: IdJogador;
+};
 export interface FatiasModulos {
-  preparacao: { etapa: 'casa' | 'ligacao'; indice: number; ultimaCasa: string | null };
+  preparacao: {
+    etapa: 'casa' | 'ligacao';
+    indice: number;
+    ultimaCasa: string | null;
+    /** Esquema 3: null quando a edição não sorteia a ordem (o primeiro assento começa). */
+    sorteio: SorteioOrdem | null;
+  };
   producao: {
     dados: number[] | null;
     ultimaProducao: { turno: number; ganhos: Recursos[] } | null;
