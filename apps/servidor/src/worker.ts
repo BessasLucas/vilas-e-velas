@@ -2,6 +2,7 @@ import { validarAlterarNome, validarCriarSala } from '@vivelas/protocolo';
 import { resolverMapa, resolverRegras } from '@vivelas/conteudo';
 import { AccessCloudflare } from './identidade.js';
 import type { Identidade } from './identidade.js';
+import { IdentidadeAparelho } from './identidade-aparelho.js';
 import { listarPartidas, obterUsuario, reservarSala } from './catalogo.js';
 import { FalhaHttp, erroHttp, lerJson } from './http.js';
 import type { Env, Relogio } from './tipos.js';
@@ -73,22 +74,46 @@ async function identidade(env: Env, host: string): Promise<Identidade> {
   return atual;
 }
 
-export async function atender(
+async function resumirConvite(env: Env, codigo: string): Promise<Response> {
+  const partida = await encontrarReserva(env, codigo, true);
+  if (!partida) return erroHttp('partidaNaoEncontrada', 404);
+  await inicializarReserva(env, partida);
+  return env.PARTIDA.getByName(partida.id).fetch('https://partida/resumo');
+}
+
+async function rotear(
   pedido: Request,
   env: Env,
-  relogio: Relogio = relogioSistema,
+  relogio: Relogio,
+  aparelho: IdentidadeAparelho | null,
 ): Promise<Response> {
   try {
     const url = new URL(pedido.url);
     const origem = pedido.headers.get('Origin');
     const altera = !['GET', 'HEAD', 'OPTIONS'].includes(pedido.method);
     const websocket = pedido.headers.get('Upgrade')?.toLowerCase() === 'websocket';
-    if ((altera || websocket) && origem !== null && origem !== url.origin)
+    if ((altera || websocket) && (aparelho !== null || origem !== null) && origem !== url.origin)
       return erroHttp('origemInvalida', 403);
-    const credencial = await (await identidade(env, url.hostname)).identificar(pedido);
+    const { pathname } = url;
+    const convite = /^\/api\/partidas\/([ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{7})$/.exec(pathname);
+    const ws = /^\/api\/partidas\/([0-9A-HJKMNP-TV-Z]{26})\/ws$/.exec(pathname);
+    if (aparelho) {
+      if (!pathname.startsWith('/api/'))
+        return env.ASSETS ? await env.ASSETS.fetch(pedido) : erroHttp('rotaNaoEncontrada', 404);
+      if (convite && pedido.method === 'GET') return await resumirConvite(env, convite[1]!);
+      const precisaIdentidade =
+        (pathname === '/api/eu' && ['GET', 'PATCH'].includes(pedido.method)) ||
+        (pathname === '/api/historico' && pedido.method === 'GET') ||
+        (pathname === '/api/partidas' && pedido.method === 'POST') ||
+        (ws && pedido.method === 'GET' && websocket);
+      if (ws && pedido.method === 'GET' && !websocket) return erroHttp('websocketNecessario', 426);
+      if (!precisaIdentidade) return erroHttp('rotaNaoEncontrada', 404);
+    }
+    const credencial = await (aparelho ?? (await identidade(env, url.hostname))).identificar(
+      pedido,
+    );
     if (!credencial) return erroHttp('naoAutenticado', 401);
     const usuario = await obterUsuario(env.DB, credencial, relogio.agora());
-    const { pathname } = url;
     if (pathname === '/api/eu' && pedido.method === 'GET') {
       return Response.json(
         { usuario, partidas: await listarPartidas(env.DB, usuario.id, false) },
@@ -135,12 +160,12 @@ export async function atender(
           nome: usuario.nome,
         });
       } catch (erro) {
-        console.error('falhaInicializacao', erro);
+        if (aparelho) console.error('falhaInicializacao');
+        else console.error('falhaInicializacao', erro);
         return Response.json({ codigo: 'inicializacaoPendente', params: reserva }, { status: 503 });
       }
       return Response.json(reserva, { status: 201 });
     }
-    const ws = /^\/api\/partidas\/([0-9A-HJKMNP-TV-Z]{26})\/ws$/.exec(pathname);
     if (ws && pedido.method === 'GET') {
       if (pedido.headers.get('Upgrade')?.toLowerCase() !== 'websocket')
         return erroHttp('websocketNecessario', 426);
@@ -153,24 +178,33 @@ export async function atender(
         'X-Usuario-Id': usuario.id,
         'X-Usuario-Nome': encodeURIComponent(usuario.nome),
       });
-      return env.PARTIDA.getByName(partida.id).fetch(
+      return await env.PARTIDA.getByName(partida.id).fetch(
         new Request('https://partida/ws', { headers }),
       );
     }
-    const convite = /^\/api\/partidas\/([ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{7})$/.exec(pathname);
     if (convite && pedido.method === 'GET') {
-      const partida = await encontrarReserva(env, convite[1]!, true);
-      if (!partida) return erroHttp('partidaNaoEncontrada', 404);
-      await inicializarReserva(env, partida);
-      return env.PARTIDA.getByName(partida.id).fetch('https://partida/resumo');
+      return await resumirConvite(env, convite[1]!);
     }
     if (pathname.startsWith('/api/')) return erroHttp('rotaNaoEncontrada', 404);
-    return env.ASSETS ? env.ASSETS.fetch(pedido) : erroHttp('rotaNaoEncontrada', 404);
+    return env.ASSETS ? await env.ASSETS.fetch(pedido) : erroHttp('rotaNaoEncontrada', 404);
   } catch (erro) {
     if (erro instanceof FalhaHttp) return erroHttp(erro.codigo, erro.status);
-    console.error('falhaPedido', erro);
+    if (aparelho) console.error('falhaPedido');
+    else console.error('falhaPedido', erro);
     return erroHttp('erroInterno', 500);
   }
+}
+
+export async function atender(
+  pedido: Request,
+  env: Env,
+  relogio: Relogio = relogioSistema,
+): Promise<Response> {
+  const local = env.AMBIENTE === 'dev' && hostDeDesenvolvimento(new URL(pedido.url).hostname);
+  const aparelho =
+    env.IDENTIDADE === 'aparelho' && !local ? new IdentidadeAparelho(env, relogio) : null;
+  const resposta = await rotear(pedido, env, relogio, aparelho);
+  return aparelho ? aparelho.responder(resposta) : resposta;
 }
 
 export default {

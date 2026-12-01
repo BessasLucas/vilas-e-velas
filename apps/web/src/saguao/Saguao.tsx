@@ -32,13 +32,16 @@ export function Saguao({ onLocal, onOnline }: SaguaoProps) {
     conviteInicial ? 'online' : 'entrada',
   );
   const [nome, setNome] = useState(nomeLocalPadrao);
+  const [nomeOnline, setNomeOnline] = useState('');
   const [convite, setConvite] = useState(conviteInicial);
   const [preferencias, setPreferencias] = useState(preferenciasIniciais);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');
   const [conta, setConta] = useState<RespostaEu | null>(null);
   const [historico, setHistorico] = useState<ResumoPartida[]>([]);
-  const identidadeDev = import.meta.env.DEV ? identidadeDesenvolvimento(nome) : undefined;
+  const identidadeDev = import.meta.env.DEV
+    ? identidadeDesenvolvimento(nomeOnline || nomeLocalPadrao)
+    : undefined;
   const api = criarApi(identidadeDev);
 
   function abrir(destino: typeof pagina) {
@@ -56,14 +59,12 @@ export function Saguao({ onLocal, onOnline }: SaguaoProps) {
       setOcupado(false);
     }
   }
-  async function identificar() {
-    if (import.meta.env.DEV) {
-      const validado = validarNome(nome);
-      if (!validado.ok) throw new FalhaApi(validado.erro.codigo);
-    }
+  async function identificar(alterarNome = true) {
+    const validado = alterarNome ? validarNome(nomeOnline) : null;
+    if (validado && !validado.ok) throw new FalhaApi(validado.erro.codigo);
     const eu = await api.eu();
-    if (import.meta.env.DEV && eu.usuario.nome !== nome.trim()) {
-      eu.usuario = (await api.nome(nome)).usuario;
+    if (validado?.ok && eu.usuario.nome !== validado.valor) {
+      eu.usuario = (await api.nome(validado.valor)).usuario;
     }
     setConta(eu);
     return eu;
@@ -134,7 +135,7 @@ export function Saguao({ onLocal, onOnline }: SaguaoProps) {
   function abrirHistorico() {
     abrir('historico');
     void executar(async () => {
-      await identificar();
+      await identificar(false);
       setHistorico((await api.historico()).partidas);
     });
   }
@@ -145,9 +146,11 @@ export function Saguao({ onLocal, onOnline }: SaguaoProps) {
         name="nome"
         autoComplete="nickname"
         maxLength={14}
-        value={nome}
+        value={pagina === 'local' ? nome : nomeOnline}
+        disabled={ocupado}
         onChange={(evento) => {
-          setNome(evento.target.value);
+          if (pagina === 'local') setNome(evento.target.value);
+          else setNomeOnline(evento.target.value);
           setConta(null);
         }}
         required
@@ -184,6 +187,7 @@ export function Saguao({ onLocal, onOnline }: SaguaoProps) {
               {textos.online}
             </button>
           </div>
+          <p className="saguao-aviso">{textos.avisoNavegador}</p>
         </section>
       ) : (
         <section className="saguao-painel" aria-busy={ocupado}>
@@ -204,8 +208,13 @@ export function Saguao({ onLocal, onOnline }: SaguaoProps) {
               <p className="saguao-sobrelinha">{textos.online}</p>
               <h1>{textos.salaEspera}</h1>
               <p>{textos.onlineDescricao}</p>
-              {import.meta.env.DEV && campoNome}
-              <button className="primario saguao-acao" type="button" onClick={() => abrir('criar')}>
+              {campoNome}
+              <button
+                className="primario saguao-acao"
+                type="button"
+                onClick={() => abrir('criar')}
+                disabled={ocupado}
+              >
                 {textos.criar}
               </button>
               <form className="saguao-convite" onSubmit={entrarConvite}>
@@ -221,9 +230,10 @@ export function Saguao({ onLocal, onOnline }: SaguaoProps) {
                   />
                 </label>
                 <button type="submit" disabled={ocupado}>
-                  {textos.entrar}
+                  {ocupado ? textos.aguardando : textos.entrar}
                 </button>
               </form>
+              <p className="saguao-aviso">{textos.avisoNavegador}</p>
               <button
                 className="saguao-link"
                 type="button"
@@ -239,7 +249,7 @@ export function Saguao({ onLocal, onOnline }: SaguaoProps) {
             <form onSubmit={criarSala}>
               <p className="saguao-sobrelinha">{textos.online}</p>
               <h1>{textos.criar}</h1>
-              {import.meta.env.DEV && campoNome}
+              {campoNome}
               <Configuracao valor={preferencias} alterar={setPreferencias} />
               <button className="primario saguao-acao" type="submit" disabled={ocupado}>
                 {ocupado ? textos.aguardando : textos.criar}

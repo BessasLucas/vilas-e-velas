@@ -54,6 +54,13 @@ describe('identificação HTTP do saguão', () => {
       credentials: 'same-origin',
     });
   });
+  it.each([
+    [401, 'naoAutenticado'],
+    [429, 'limitePedidos'],
+  ])('reconhece HTTP %s mesmo quando o intermediário não devolve JSON', async (status, codigo) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status })));
+    await expect(criarApi().eu()).rejects.toMatchObject({ codigo });
+  });
   it('preserva o código de uma reserva recuperável sem repetir a criação', async () => {
     const fetch = vi.fn().mockResolvedValue(
       Response.json(

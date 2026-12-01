@@ -36,9 +36,14 @@
       "routes": [{ "pattern": "beta.vivelas.com.br", "custom_domain": true }],
       "vars": {
         "AMBIENTE": "producao",
+        // Site aberto: o lugar na mesa pertence ao navegador. Troque para "access" para
+        // voltar a exigir o login Google (a aplicação do Access precisa existir no painel).
+        "IDENTIDADE": "aparelho",
+        // Visitantes novos por endereço IP por hora (grupo no mesmo Wi-Fi conta junto).
+        "LIMITE_IDENTIDADES_POR_IP": "40",
         "ACCESS_TEAM_DOMAIN": "vivelas.cloudflareaccess.com",
         // AUD da aplicação do Cloudflare Access que protege beta.vivelas.com.br (não é segredo).
-        // Sem ele o servidor recusa todo pedido com 401.
+        // Só vale com IDENTIDADE "access"; sem ele, nesse modo, todo pedido recebe 401.
         "ACCESS_AUD": "fa352aeceeaaee2893fe44728b19d30dbf0f03e3a50e7db238cba04701d47f9d",
       },
       "durable_objects": {

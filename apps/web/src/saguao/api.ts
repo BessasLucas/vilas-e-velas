@@ -49,17 +49,19 @@ export function criarApi(identidadeDev?: string) {
     } catch {
       throw new FalhaApi('semConexao');
     }
+    const erroHttp =
+      resposta.status === 401 ? 'naoAutenticado' : resposta.status === 429 ? 'limitePedidos' : null;
     let dados: unknown;
     try {
       dados = await resposta.json();
     } catch {
-      throw new FalhaApi('mensagemMalformada');
+      throw new FalhaApi(erroHttp ?? 'mensagemMalformada');
     }
     if (!resposta.ok) {
       const erro = validarRespostaErro(dados);
       throw erro.ok
         ? new FalhaApi(erro.valor.codigo, erro.valor.params)
-        : new FalhaApi('erroInterno');
+        : new FalhaApi(erroHttp ?? 'erroInterno');
     }
     const resultado = validar(dados);
     if (!resultado.ok) throw new FalhaApi(resultado.erro.codigo);
