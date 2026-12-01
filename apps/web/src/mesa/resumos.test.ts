@@ -162,6 +162,7 @@ describe('últimos dados no topo da mesa', () => {
     const selo = container.querySelector('.ultimos-dados')!;
     expect(selo.textContent).toBe('⚂⚃7');
     expect(selo.getAttribute('data-soma')).toBe('7');
+    expect(selo.hasAttribute('data-anterior')).toBe(false);
   });
   it('continua mostrando a última rolagem depois que o turno acaba', () => {
     const estado = estadoMesa();
@@ -178,6 +179,7 @@ describe('últimos dados no topo da mesa', () => {
     ];
     const { container } = render(createElement(UltimosDados, { estado }));
     expect(container.querySelector('.ultimos-dados')!.textContent).toBe('⚅⚅12');
+    expect(container.querySelector('.ultimos-dados[data-anterior]')).not.toBeNull();
     expect(container.querySelector('.ultimos-dados')!.getAttribute('aria-label')).toMatch(
       /rolou 6 e 6, soma 12$/,
     );

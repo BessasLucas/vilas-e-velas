@@ -171,4 +171,15 @@ describe('catálogo de frases do cliente', () => {
       }),
     ).toBe('Clara entregou um contrato no Entreposto e ganhou 1 ponto e 2 Ouro.');
   });
+
+  it('não pede descarte quando ninguém precisa descartar e não acusa quem não cancelou', () => {
+    expect(evento('descartesExigidos', { descartes: {} })).toBe(
+      'Saiu 7: ninguém precisa descartar. Quem rolou move a cavalaria real.',
+    );
+    expect(evento('descartesExigidos', { descartes: { 1: 4 } })).toMatch(/descarta a metade/);
+    expect(evento('trocaCancelada', { jogador: 1 })).toBe(
+      'A proposta de troca de Bento foi encerrada sem troca.',
+    );
+    expect(evento('bandoRecuou', { resultado: {} })).not.toMatch(/cidades/);
+  });
 });

@@ -26,17 +26,26 @@ export function seriePontos(estado: EstadoMesa): number[][] {
  */
 export function ultimaRolagem(
   estado: EstadoMesa,
-): { jogador: number | null; dados: number[]; soma: number } | null {
-  const evento = [...estado.eventos].reverse().find((e) => e.tipo === 'dadosRolados');
-  const doEvento = evento ? lista(objeto(evento.dados).dados).map(numero) : [];
+): { jogador: number | null; dados: number[]; soma: number; anterior: boolean } | null {
   const atuais = lista(objeto(estado.visao?.modulos.producao).dados).map(numero);
-  const dados = atuais.length ? atuais : doEvento;
-  if (!dados.length) return null;
-  const jogador =
-    atuais.length && !evento
-      ? (estado.visao?.atual ?? null)
-      : numero(objeto(evento?.dados).jogador);
-  return { jogador, dados, soma: dados.reduce((a, b) => a + b, 0) };
+  const soma = (dados: number[]) => dados.reduce((a, b) => a + b, 0);
+  if (atuais.length)
+    return {
+      jogador: estado.visao?.atual ?? null,
+      dados: atuais,
+      soma: soma(atuais),
+      anterior: false,
+    };
+  const evento = [...estado.eventos].reverse().find((e) => e.tipo === 'dadosRolados');
+  const dados = evento ? lista(objeto(evento.dados).dados).map(numero) : [];
+  if (!evento || !dados.length) return null;
+  // Rolagem de um turno que já acabou: continua à vista, esmaecida, até a próxima.
+  return {
+    jogador: numero(objeto(evento.dados).jogador),
+    dados,
+    soma: soma(dados),
+    anterior: evento.turno !== estado.visao?.turno,
+  };
 }
 
 const facesDado = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
@@ -52,6 +61,7 @@ export function UltimosDados({ estado }: { estado: EstadoMesa }) {
       aria-label={t.ultimosDados(quem, rolagem.dados, rolagem.soma)}
       title={t.ultimosDados(quem, rolagem.dados, rolagem.soma)}
       data-soma={rolagem.soma}
+      data-anterior={rolagem.anterior || undefined}
     >
       {rolagem.dados.map((d, i) => (
         <i key={i} aria-hidden="true">

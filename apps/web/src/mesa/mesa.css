@@ -205,6 +205,9 @@ body:has(.mesa) {
 .ultimos-dados[data-soma='7'] b {
   color: #ff9d8a;
 }
+.ultimos-dados[data-anterior] {
+  opacity: 0.45;
+}
 .relogio {
   font-size: 16px;
   font-variant-numeric: tabular-nums;

@@ -211,8 +211,10 @@ export const frasesEventos: Record<TipoEvento, Narrador> = {
     const ganhos = quemRecebeu(d.ganhos, n);
     return ganhos ? `Colheita: ${ganhos}.` : 'Ninguém colheu nada com esse número.';
   },
-  descartesExigidos: () =>
-    'A cavalaria chegou. Quem tem descarte pendente deve escolher seus recursos.',
+  descartesExigidos: (d) =>
+    Object.keys((d.descartes ?? {}) as object).length
+      ? 'Saiu 7: quem tem mais de 7 recursos descarta a metade antes de a cavalaria se mover.'
+      : 'Saiu 7: ninguém precisa descartar. Quem rolou move a cavalaria real.',
   escolhaConcedida: (d, n) => `${n(d.jogador)} pode escolher ${d.quantidade} recursos.`,
   turnoEncerrado: (d, n) => `${n(d.jogador)} encerrou o turno. Agora é a vez de ${n(d.proximo)}.`,
   recursosDescartados: (d, n) => `${n(d.jogador)} descartou ${d.quantidade} recursos.`,
@@ -228,7 +230,8 @@ export const frasesEventos: Record<TipoEvento, Narrador> = {
     `${n(d.jogador)} oferece ${descreverRecursos(d.oferta)} e pede ${descreverRecursos(d.pedido)}.`,
   trocaRespondida: (d, n) => `${n(d.jogador)} ${d.aceita ? 'aceitou' : 'recusou'} a troca.`,
   trocaConcluida: (d, n) => `${n(d.jogador)} concluiu uma troca com ${n(d.parceiro)}.`,
-  trocaCancelada: (d, n) => `${n(d.jogador)} cancelou a troca.`,
+  // O mesmo evento sai quando o autor desiste, quando todos recusam e quando o prazo acaba.
+  trocaCancelada: (d, n) => `A proposta de troca de ${n(d.jogador)} foi encerrada sem troca.`,
   cartaComprada: (d, n) =>
     `${n(d.jogador)} comprou ${typeof d.carta === 'string' ? nomeElemento(d.carta) : 'uma carta'}.`,
   cartaJogada: (d, n) => `${n(d.jogador)} jogou ${nomeElemento(String(d.carta))}.`,
@@ -242,7 +245,7 @@ export const frasesEventos: Record<TipoEvento, Narrador> = {
     return `${n(d.jogador)} usou a Safra Extra${ganhos ? `: ${ganhos}` : ', mas ninguém colheu nada'}.`;
   },
   tecnologiaPesquisada: (d, n) =>
-    `${n(d.jogador)} pesquisou ${nomeElemento(String(d.tecnologia))}.`,
+    `${n(d.jogador)} pesquisou ${nomeElemento(String(d.tecnologia))} e marcou ponto.`,
   tituloRedeAlterado: (d, n) =>
     d.jogador === null
       ? 'O título de maior rede está sem dono.'
@@ -252,7 +255,7 @@ export const frasesEventos: Record<TipoEvento, Narrador> = {
     `${n(d.jogador)} recebeu ${typeof d.carta === 'string' ? nomeElemento(d.carta) : 'uma carta'} pela defesa.`,
   dadoEventoRolado: (d) => `O dado de evento revelou ${nomeElemento(String(d.face))}.`,
   bandoAvancou: (d) => `O Bando avançou: ${d.passo} de ${d.limite}.`,
-  bandoRecuou: () => 'O Bando recuou sem encontrar cidades para atacar.',
+  bandoRecuou: () => 'O Bando chegou, mas não havia Cabeçotes para atacar, e recuou.',
   bandoAtacou: narrarAtaque,
   sinalResolvido: (d, n) =>
     `Sinal de ${nomeElemento(String(d.face))}: ${juntar(ids(d.premiados).map(n))} ${ids(d.premiados).length > 1 ? 'receberam' : 'recebeu'} ${premiosSinal[String(d.face)]?.(d.premio) ?? 'o prêmio'}.`,
