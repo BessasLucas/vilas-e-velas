@@ -29,4 +29,6 @@ export const resumosTextos = {
   ) =>
     `${nome}: ${pontos} pontos visíveis, ${recursos} recursos e ${cartas} cartas${vez ? '. Na vez' : ''}${ausente ? '. Desconectado' : ''}`,
   desfazer: 'Desfazer',
+  ultimosDados: (quem: string, dados: number[], soma: number) =>
+    `Últimos dados: ${quem} rolou ${dados.join(' e ')}, soma ${soma}`,
 };

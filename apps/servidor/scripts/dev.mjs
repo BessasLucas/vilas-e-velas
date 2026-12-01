@@ -1,12 +1,17 @@
 import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const diretorio = fileURLToPath(new URL('..', import.meta.url));
-const executavel = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+// Chama o Node direto com o wrangler instalado: no Windows, o Node 22 recusa
+// abrir `npx.cmd` sem shell (spawn EINVAL), como já faz scripts/testar.mjs.
+const require = createRequire(import.meta.url);
+const wrangler = join(dirname(require.resolve('wrangler/package.json')), 'bin', 'wrangler.js');
 
 function executar(argumentos) {
   return new Promise((resolve, reject) => {
-    const processo = spawn(executavel, ['--no-install', 'wrangler', ...argumentos], {
+    const processo = spawn(process.execPath, [wrangler, ...argumentos], {
       cwd: diretorio,
       stdio: 'inherit',
       env: {
