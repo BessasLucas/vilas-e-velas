@@ -4,7 +4,13 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { criarArmazem } from '../armazem';
 import { TransporteCenario } from '../../test/cenarios';
-import { EstatisticaDados, GraficoPontos, ResumoJogadores, seriePontos } from './Resumos';
+import {
+  EstatisticaDados,
+  GraficoPontos,
+  ResumoJogadores,
+  UltimosDados,
+  seriePontos,
+} from './Resumos';
 import { Placar } from './Paineis';
 import { motivoIndisponivel } from '../textos/acoes';
 
@@ -144,5 +150,43 @@ describe('motivos de ações recebidas', () => {
     expect(motivoIndisponivel({ tipo: 'construirCasa', motivo: 'dadosNaoRolados' }, {})).toBe(
       'Só depois de rolar os dados',
     );
+  });
+});
+
+describe('últimos dados no topo da mesa', () => {
+  it('mostra os dados do turno em curso', () => {
+    const estado = estadoMesa();
+    estado.eventos = [];
+    estado.visao!.modulos.producao = { dados: [3, 4], ultimaProducao: null };
+    const { container } = render(createElement(UltimosDados, { estado }));
+    const selo = container.querySelector('.ultimos-dados')!;
+    expect(selo.textContent).toBe('⚂⚃7');
+    expect(selo.getAttribute('data-soma')).toBe('7');
+  });
+  it('continua mostrando a última rolagem depois que o turno acaba', () => {
+    const estado = estadoMesa();
+    estado.visao!.modulos.producao = { dados: null, ultimaProducao: null };
+    estado.eventos = [
+      {
+        n: 1,
+        tipo: 'dadosRolados',
+        turno: 4,
+        autor: 1,
+        dados: { jogador: 1, dados: [6, 6], soma: 12 },
+      },
+      { n: 2, tipo: 'turnoEncerrado', turno: 4, autor: 1, dados: { jogador: 1, proximo: 2 } },
+    ];
+    const { container } = render(createElement(UltimosDados, { estado }));
+    expect(container.querySelector('.ultimos-dados')!.textContent).toBe('⚅⚅12');
+    expect(container.querySelector('.ultimos-dados')!.getAttribute('aria-label')).toMatch(
+      /rolou 6 e 6, soma 12$/,
+    );
+  });
+  it('não mostra nada antes da primeira rolagem', () => {
+    const estado = estadoMesa();
+    estado.eventos = [];
+    estado.visao!.modulos.producao = { dados: null, ultimaProducao: null };
+    const { container } = render(createElement(UltimosDados, { estado }));
+    expect(container.querySelector('.ultimos-dados')).toBeNull();
   });
 });

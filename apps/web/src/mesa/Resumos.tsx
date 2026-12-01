@@ -20,6 +20,49 @@ export function seriePontos(estado: EstadoMesa): number[][] {
   ];
 }
 
+/**
+ * A rolagem mais recente: a do turno em curso, ou a última que passou pelos eventos.
+ * O motor apaga os dados ao encerrar o turno, e a mesa continua mostrando o que saiu.
+ */
+export function ultimaRolagem(
+  estado: EstadoMesa,
+): { jogador: number | null; dados: number[]; soma: number } | null {
+  const evento = [...estado.eventos].reverse().find((e) => e.tipo === 'dadosRolados');
+  const doEvento = evento ? lista(objeto(evento.dados).dados).map(numero) : [];
+  const atuais = lista(objeto(estado.visao?.modulos.producao).dados).map(numero);
+  const dados = atuais.length ? atuais : doEvento;
+  if (!dados.length) return null;
+  const jogador =
+    atuais.length && !evento
+      ? (estado.visao?.atual ?? null)
+      : numero(objeto(evento?.dados).jogador);
+  return { jogador, dados, soma: dados.reduce((a, b) => a + b, 0) };
+}
+
+const facesDado = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+export function UltimosDados({ estado }: { estado: EstadoMesa }) {
+  const rolagem = ultimaRolagem(estado);
+  if (!rolagem) return null;
+  const quem =
+    estado.sala?.assentos.find((a) => a.assento === rolagem.jogador)?.nome ?? mesaTextos.jogador;
+  return (
+    <span
+      className="ultimos-dados"
+      role="img"
+      aria-label={t.ultimosDados(quem, rolagem.dados, rolagem.soma)}
+      title={t.ultimosDados(quem, rolagem.dados, rolagem.soma)}
+      data-soma={rolagem.soma}
+    >
+      {rolagem.dados.map((d, i) => (
+        <i key={i} aria-hidden="true">
+          {facesDado[d] ?? d}
+        </i>
+      ))}
+      <b aria-hidden="true">{rolagem.soma}</b>
+    </span>
+  );
+}
+
 export function EstatisticaDados({ estado }: { estado: EstadoMesa }) {
   const rolagens = lista(objeto(estado.visao?.modulos.estatisticas).rolagens).map(numero);
   const total = rolagens.reduce((soma, quantidade) => soma + quantidade, 0);

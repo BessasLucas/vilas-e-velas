@@ -157,6 +157,48 @@ export function descreverRecursos(valor: unknown): string {
 type Dados = Record<string, unknown>;
 type Nome = (id: unknown) => string;
 type Narrador = (dados: Dados, nome: Nome) => string;
+
+/** "Ana", "Ana e Bento", "Ana, Bento e Clara". */
+function juntar(nomes: string[]): string {
+  return nomes.length < 2 ? (nomes[0] ?? '') : `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}`;
+}
+const ids = (valor: unknown): number[] =>
+  Array.isArray(valor) ? valor.filter((v): v is number => typeof v === 'number') : [];
+
+/** Quem recebeu o quê numa colheita ou Safra Extra; `ganhos` segue a ordem dos assentos. */
+function quemRecebeu(ganhos: unknown, nome: Nome): string {
+  if (!Array.isArray(ganhos)) return '';
+  return ganhos
+    .map((ganho, assento) => [nome(assento), descreverRecursos(ganho)] as const)
+    .filter(([, texto]) => texto)
+    .map(([quem, texto]) => `${quem} +${texto}`)
+    .join('; ');
+}
+
+function narrarAtaque(d: Dados, n: Nome): string {
+  const r = (d.resultado ?? {}) as Dados;
+  const placar = `força ${r.forca} contra defesa ${r.defesa}`;
+  if (r.venceu) {
+    const premio =
+      typeof r.defensor === 'number'
+        ? ` ${n(r.defensor)} foi quem mais defendeu e ganhou 1 ponto.`
+        : ids(r.premiados).length
+          ? ` Empate na defesa: ${juntar(ids(r.premiados).map(n))} receberam uma carta.`
+          : '';
+    return `O Bando atacou e foi repelido (${placar}).${premio} Todas as Sentinelas ficaram inativas.`;
+  }
+  const perdas = Array.isArray(r.perdas) ? (r.perdas as Dados[]).map((p) => n(p.jogador)) : [];
+  return perdas.length
+    ? `O Bando venceu (${placar}). ${juntar(perdas)} ${perdas.length > 1 ? 'perderam' : 'perdeu'} um Cabeçote, que voltou a ser Casa. Todas as Sentinelas ficaram inativas.`
+    : `O Bando venceu (${placar}), mas só encontrou Bastiões: nada caiu.`;
+}
+
+const premiosSinal: Readonly<Record<string, (premio: unknown) => string>> = {
+  comercio: (p) => `+${p} Ouro (Mercado)`,
+  ciencia: (p) => `${p === 1 ? 'uma carta de ação' : `${p} cartas de ação`} (Batedores)`,
+  defesa: (p) =>
+    `${p === 1 ? 'uma Sentinela ativada' : `${p} Sentinelas ativadas`} de graça (Abrigos)`,
+};
 export const frasesEventos: Record<TipoEvento, Narrador> = {
   preparacaoIniciada: (d) => `A fundação começou. Cada jogador prepara suas ${d.casas} Casas.`,
   casaFundada: (d, n) => `${n(d.jogador)} fundou uma Casa.`,
@@ -165,8 +207,10 @@ export const frasesEventos: Record<TipoEvento, Narrador> = {
   partidaIniciada: (d, n) => `O arquipélago está pronto. ${n(d.jogador)} começa.`,
   dadosRolados: (d, n) =>
     `${n(d.jogador)} rolou ${Array.isArray(d.dados) ? d.dados.join(' + ') : d.soma}: ${d.soma}.`,
-  recursosProduzidos: (d) =>
-    `A colheita chegou de ${Array.isArray(d.terrenos) ? d.terrenos.length : 0} terrenos.`,
+  recursosProduzidos: (d, n) => {
+    const ganhos = quemRecebeu(d.ganhos, n);
+    return ganhos ? `Colheita: ${ganhos}.` : 'Ninguém colheu nada com esse número.';
+  },
   descartesExigidos: () =>
     'A cavalaria chegou. Quem tem descarte pendente deve escolher seus recursos.',
   escolhaConcedida: (d, n) => `${n(d.jogador)} pode escolher ${d.quantidade} recursos.`,
@@ -191,9 +235,12 @@ export const frasesEventos: Record<TipoEvento, Narrador> = {
   pedagioCobrado: (d, n) =>
     `${n(d.para)} recebeu ${typeof d.recurso === 'string' ? nomeRecurso(d.recurso) : 'um recurso'} de ${n(d.de)} pelo Pedágio.`,
   pedagioConcluido: (d, n) => `${n(d.jogador)} concluiu a cobrança de Pedágio.`,
-  ouroRecebido: (d, n) => `${n(d.jogador)} recebeu ${d.quantidade} Ouro.`,
+  ouroRecebido: (d, n) => `${n(d.jogador)} recebeu ${d.quantidade} Ouro com a carta Pepita.`,
   ligacoesConcedidas: (d, n) => `${n(d.jogador)} ganhou ${d.quantidade} ligações pelo Mutirão.`,
-  safraRealizada: (d, n) => `${n(d.jogador)} realizou a Safra Extra.`,
+  safraRealizada: (d, n) => {
+    const ganhos = quemRecebeu(d.ganhos, n);
+    return `${n(d.jogador)} usou a Safra Extra${ganhos ? `: ${ganhos}` : ', mas ninguém colheu nada'}.`;
+  },
   tecnologiaPesquisada: (d, n) =>
     `${n(d.jogador)} pesquisou ${nomeElemento(String(d.tecnologia))}.`,
   tituloRedeAlterado: (d, n) =>
@@ -206,15 +253,25 @@ export const frasesEventos: Record<TipoEvento, Narrador> = {
   dadoEventoRolado: (d) => `O dado de evento revelou ${nomeElemento(String(d.face))}.`,
   bandoAvancou: (d) => `O Bando avançou: ${d.passo} de ${d.limite}.`,
   bandoRecuou: () => 'O Bando recuou sem encontrar cidades para atacar.',
-  bandoAtacou: () => 'O Bando atacou o arquipélago. A defesa foi resolvida.',
-  sinalResolvido: (d) => `O sinal ${nomeElemento(String(d.face))} foi resolvido.`,
+  bandoAtacou: narrarAtaque,
+  sinalResolvido: (d, n) =>
+    `Sinal de ${nomeElemento(String(d.face))}: ${juntar(ids(d.premiados).map(n))} ${ids(d.premiados).length > 1 ? 'receberam' : 'recebeu'} ${premiosSinal[String(d.face)]?.(d.premio) ?? 'o prêmio'}.`,
   sentinelaRecrutada: (d, n) => `${n(d.jogador)} recrutou uma Sentinela.`,
   sentinelaAtivada: (d, n) => `${n(d.jogador)} ativou uma Sentinela.`,
   sentinelaPromovida: (d, n) => `${n(d.jogador)} promoveu uma Sentinela ao nível ${d.nivel}.`,
   sentinelaMovida: (d, n) => `${n(d.jogador)} moveu uma Sentinela.`,
   cavalariaExpulsa: (d, n) => `${n(d.jogador)} expulsou a cavalaria real.`,
   bastiaoErguido: (d, n) => `${n(d.jogador)} ergueu um Bastião.`,
-  contratoEntregue: (d, n) => `${n(d.jogador)} entregou um contrato no Entreposto.`,
+  contratoEntregue: (d, n) => {
+    const premio = ((d.contrato as Dados | undefined)?.premio ?? {}) as Dados;
+    const partes = [
+      typeof premio.pontos === 'number' && premio.pontos > 0
+        ? `${premio.pontos} ponto${premio.pontos > 1 ? 's' : ''}`
+        : '',
+      typeof premio.ouro === 'number' && premio.ouro > 0 ? `${premio.ouro} Ouro` : '',
+    ].filter(Boolean);
+    return `${n(d.jogador)} entregou um contrato no Entreposto${partes.length ? ` e ganhou ${partes.join(' e ')}` : ''}.`;
+  },
   prazosContratosReduzidos: () => 'Uma rodada terminou. Os prazos dos contratos diminuíram.',
   contratosVencidos: () => 'Os contratos vencidos deram lugar a novas encomendas.',
 };

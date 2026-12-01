@@ -101,4 +101,74 @@ describe('catálogo de frases do cliente', () => {
     ).toBe('Marina tomou Pedra de Bento.');
     expect(nomeRecurso('pedra')).toBe('Pedra');
   });
+
+  // Jogadores viam um Cabeçote sumir e Ouro aparecer sem saber por quê:
+  // a narração precisa dizer quem perdeu, quem ganhou e de onde veio.
+  const nomes = { 0: 'Ana', 1: 'Bento', 2: 'Clara' };
+  const evento = (tipo: string, dados: Record<string, unknown>) =>
+    narrarEvento({ n: 9, tipo, turno: 30, autor: null, dados } as never, nomes);
+
+  it('diz quem perdeu o Cabeçote quando o Bando vence', () => {
+    const resultado = { forca: 4, defesa: 1, venceu: false, defensor: null, premiados: [] };
+    expect(
+      evento('bandoAtacou', {
+        desativadas: [],
+        resultado: { ...resultado, perdas: [{ jogador: 1, vertice: 'v1' }] },
+      }),
+    ).toBe(
+      'O Bando venceu (força 4 contra defesa 1). Bento perdeu um Cabeçote, que voltou a ser Casa. Todas as Sentinelas ficaram inativas.',
+    );
+    expect(
+      evento('bandoAtacou', {
+        desativadas: [],
+        resultado: {
+          ...resultado,
+          perdas: [
+            { jogador: 0, vertice: 'v1' },
+            { jogador: 2, vertice: 'v2' },
+          ],
+        },
+      }),
+    ).toContain('Ana e Clara perderam um Cabeçote');
+    expect(
+      evento('bandoAtacou', {
+        desativadas: [],
+        resultado: { forca: 2, defesa: 3, venceu: true, defensor: 2, premiados: [], perdas: [] },
+      }),
+    ).toBe(
+      'O Bando atacou e foi repelido (força 2 contra defesa 3). Clara foi quem mais defendeu e ganhou 1 ponto. Todas as Sentinelas ficaram inativas.',
+    );
+  });
+
+  it('diz de onde veio o Ouro', () => {
+    expect(
+      evento('sinalResolvido', {
+        face: 'comercio',
+        vermelho: 2,
+        premiados: [1],
+        sentinelasAtivadas: [],
+        premio: 1,
+      }),
+    ).toBe('Sinal de Comércio: Bento recebeu +1 Ouro (Mercado).');
+    expect(
+      evento('recursosProduzidos', {
+        terrenos: [3, 8],
+        ganhos: [{ ouro: 2 }, {}, { pedra: 1, feno: 2 }],
+      }),
+    ).toBe('Colheita: Ana +2 Ouro; Clara +1 Pedra, 2 Feno.');
+    expect(evento('recursosProduzidos', { terrenos: [3], ganhos: [{}, {}, {}] })).toBe(
+      'Ninguém colheu nada com esse número.',
+    );
+    expect(evento('ouroRecebido', { jogador: 0, quantidade: 4, origem: 'pepita' })).toBe(
+      'Ana recebeu 4 Ouro com a carta Pepita.',
+    );
+    expect(
+      evento('contratoEntregue', {
+        jogador: 2,
+        ouro: 0,
+        contrato: { premio: { pontos: 1, ouro: 2 } },
+        substituto: {},
+      }),
+    ).toBe('Clara entregou um contrato no Entreposto e ganhou 1 ponto e 2 Ouro.');
+  });
 });
