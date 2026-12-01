@@ -134,6 +134,8 @@ test('todos os controles da mesa têm 44×44 pixels em todas as cenas', async ({
     'recurso',
     'safra',
     'troca',
+    'negociacaoRecusada',
+    'negociacaoAceita',
     'fim',
   ]) {
     await cenario(page, nome);
@@ -172,6 +174,8 @@ test('a página não rola e o comando continua visível em todas as fases', asyn
     'recurso',
     'safra',
     'troca',
+    'negociacaoRecusada',
+    'negociacaoAceita',
     'fim',
   ]) {
     await cenario(page, nome);

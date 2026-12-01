@@ -117,6 +117,45 @@
   font-size: 14px;
 }
 
+.negociacao-troca,
+.detalhes-negociacao,
+.decisoes-negociacao,
+.oferta-negociacao {
+  display: grid;
+  gap: 12px;
+}
+.decisoes-negociacao {
+  gap: 8px;
+}
+.decisoes-negociacao button {
+  min-height: 44px;
+}
+.oferta-negociacao {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.respostas-rivais {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.resposta-rival {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+}
+.resposta-rival strong {
+  overflow-wrap: anywhere;
+}
+.detalhes-negociacao p {
+  margin: 0;
+  font-size: 14px;
+}
+
 .recursos-banco button[aria-pressed='true'] {
   background: #ead3a3;
   color: #17271f;
@@ -129,11 +168,16 @@
     display: flex;
     overflow: hidden;
   }
-  .folha-troca #formulario-acao {
+  .folha-troca #formulario-acao,
+  .folha-troca .negociacao-troca {
     display: flex;
     flex-direction: column;
     width: 100%;
     min-height: 0;
+  }
+  .folha-troca .detalhes-negociacao {
+    min-height: 0;
+    overflow: auto;
   }
   .folha-troca .oferta-troca {
     min-height: 0;
@@ -141,6 +185,7 @@
     margin-bottom: 0;
   }
   .folha-troca .respostas-troca,
+  .folha-troca .decisoes-negociacao,
   .folha-troca .motivo-troca {
     flex: none;
   }

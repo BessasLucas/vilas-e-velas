@@ -170,6 +170,7 @@ body:has(.mesa) {
   min-width: 0;
   flex: 1;
   line-height: 1.35;
+  text-align: left;
 }
 .vez strong {
   font-size: 14px;
@@ -1009,6 +1010,10 @@ body:has(.mesa) {
 }
 
 /* Movimento reduzido */
+.folha-mesa.troca-recolhida {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *:before,

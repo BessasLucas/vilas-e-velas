@@ -46,6 +46,8 @@ const escolhasObrigatorias = new Set([
   'roubar',
   'escolherRecurso',
   'responderTroca',
+  'cancelarTroca',
+  'fecharTroca',
   'ativarTerreno',
 ]);
 

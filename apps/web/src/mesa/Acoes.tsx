@@ -17,6 +17,7 @@ import {
 import { lista, numero, objeto, parametroMapa } from './dados';
 import { Brasao, IconeRecurso } from './Icones';
 import { formularioValido } from './escolhas';
+import { acoesDisponiveis } from './escolhas';
 export { formularioValido } from './escolhas';
 import {
   acoesTextos as a,
@@ -322,6 +323,93 @@ function RecursosDaOferta({ recursos }: { recursos: Json | undefined }) {
           </span>
         ))}
     </strong>
+  );
+}
+
+/** Os parceiros e o encerramento são oferecidos apenas pelas ações recebidas. */
+export function NegociacaoTroca({
+  visao,
+  acoes,
+  assentos,
+  nomes,
+  bloqueado,
+  enviar,
+}: {
+  visao: VisaoDinamica;
+  acoes: AcaoLegal[];
+  assentos: SalaPublica['assentos'];
+  nomes: Record<number, string>;
+  bloqueado: boolean;
+  enviar: (acao: AcaoLegal, parametros?: Record<string, Json>) => void;
+}) {
+  const proposta = objeto(objeto(visao.modulos.comercio).proposta);
+  const respostas = objeto(proposta.respostas);
+  const rivais = visao.jogadores.map((j) => numero(j.id)).filter((id) => id !== proposta.de);
+  const disponiveis = acoesDisponiveis(acoes);
+  const encerrar = disponiveis.find((acao) => acao.tipo === 'cancelarTroca');
+  const fechamentos = disponiveis.filter((acao) => acao.tipo === 'fecharTroca');
+  const todosRecusaram = rivais.length > 0 && rivais.every((id) => respostas[id] === false);
+  return (
+    <div className="negociacao-troca">
+      <div className="detalhes-negociacao">
+        <div className="oferta-negociacao">
+          <div>
+            <small>{a.entrego}</small>
+            <RecursosDaOferta recursos={proposta.oferta} />
+          </div>
+          <div>
+            <small>{a.recebo}</small>
+            <RecursosDaOferta recursos={proposta.pedido} />
+          </div>
+        </div>
+        <ul className="respostas-rivais" aria-live="polite">
+          {rivais.map((id) => {
+            const assento = assentos.find((s) => s.assento === id);
+            return (
+              <li className="resposta-rival" key={id}>
+                <Brasao
+                  indice={id}
+                  cor={assento?.cor ?? '#e8d4a8'}
+                  {...(assento?.brasao ? { nome: assento.brasao } : {})}
+                />
+                <strong>{nomes[id] ?? t.jogador}</strong>
+                <span>
+                  {respostas[id] === true
+                    ? a.aceitou
+                    : respostas[id] === false
+                      ? a.recusou
+                      : a.aguardandoResposta}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <p role="status">
+          {todosRecusaram ? a.todosRecusaram : fechamentos.length ? a.comAceite : a.semAceite}
+        </p>
+      </div>
+      <div className="decisoes-negociacao">
+        {fechamentos.flatMap((acao) =>
+          (acao.alvos?.parceiro ?? []).map((parceiro) => (
+            <button
+              key={String(parceiro)}
+              className="primario"
+              data-acao="fecharTroca"
+              data-jogador={String(parceiro)}
+              disabled={bloqueado}
+              onClick={() => enviar(acao, { parceiro })}
+            >
+              {a.fecharCom(nomes[Number(parceiro)] ?? t.jogador)}
+            </button>
+          )),
+        )}
+        {encerrar && (
+          <button data-acao="cancelarTroca" disabled={bloqueado} onClick={() => enviar(encerrar)}>
+            {a.encerrarNegociacao}
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 

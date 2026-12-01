@@ -33,6 +33,19 @@ export const acoesTextos = {
   taxa: (n: number, recebidos: number | null) =>
     recebidos === null ? `Entrega ${n}` : `${n} por ${recebidos}`,
   propostaDe: (nome: string) => `Proposta de ${nome}`,
+  negociacao: 'Sua negociação',
+  retomarNegociacao: 'Retomar negociação',
+  encerrarNegociacao: 'Encerrar negociação',
+  escolherParceiro: 'Escolher com quem fechar',
+  fecharCom: (nome: string) => `Fechar troca com ${nome}`,
+  aguardandoProponente: (nome: string) => `Aguardando ${nome} decidir`,
+  aguardandoResposta: 'Aguardando resposta',
+  aceitou: 'Aceitou',
+  recusou: 'Recusou',
+  todosRecusaram: 'Todos recusaram. Encerre a negociação para continuar.',
+  recusasNaBarra: 'Todos recusaram · encerre a negociação',
+  semAceite: 'Ninguém aceitou ainda. Você pode aguardar ou encerrar a negociação.',
+  comAceite: 'Escolha com quem fechar a troca ou encerre a negociação.',
   contrato: (id: Json) => `Contrato ${String(id)}`,
 };
 

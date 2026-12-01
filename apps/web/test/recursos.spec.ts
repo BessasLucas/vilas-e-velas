@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { jogarUmaAcao, observarPartidaPublica } from './partida';
+import { aguardarProgresso, jogarUmaAcao, observarPartidaPublica } from './partida';
 
 async function dimensoes(page: Page) {
   const medidas = await page.evaluate(() => ({
@@ -195,10 +195,7 @@ test('desfazer local restaura a construção, os recursos e o cursor pelos contr
       await expect(desfazer).toHaveCount(0);
       desfez = true;
     } else if (!agiu) {
-      await page.waitForFunction(
-        (n) => document.querySelector('.mesa')?.getAttribute('data-evento') !== n,
-        antes.evento,
-      );
+      await aguardarProgresso([page], [antes.evento]);
     }
   }
   expect(desfez, 'A partida deve alcançar e desfazer uma construção segura.').toBe(true);

@@ -37,6 +37,8 @@ async function acionar(controle: Locator): Promise<void> {
  * Deve ser instalado antes de navegar para a partida.
  */
 export async function observarPartidaPublica(pagina: Page): Promise<void> {
+  pagina.setDefaultTimeout(10_000);
+  pagina.setDefaultNavigationTimeout(30_000);
   if (fotografias.has(pagina)) return;
   const foto: FotografiaPublica = {
     visao: null,
@@ -441,6 +443,7 @@ async function diagnosticoMesa(pagina: Page) {
       acoesDisponiveis: json('data-acoes'),
       ultimoComando: json('data-ultimo-comando'),
       evento: mesa?.getAttribute('data-evento') ?? null,
+      ultimoEvento: json('data-ultimo-evento'),
       assento: mesa?.getAttribute('data-assento') ?? null,
       principal: mesa?.querySelector('[data-testid="acao-principal"]')?.textContent?.trim() ?? null,
       erro: mesa?.querySelector('.erro-mesa')?.textContent?.trim() ?? null,
@@ -460,7 +463,7 @@ async function anexarDiagnostico(
     body: Buffer.from(JSON.stringify({ erro: mensagem, antes, depois }, null, 2)),
   });
   return new Error(
-    `${mensagem}\nMesa: fase=${depois.fase}; pendência=${JSON.stringify(depois.pendencia)}; último comando=${JSON.stringify(depois.ultimoComando)}. As ações disponíveis estão no anexo diagnostico-mesa.`,
+    `${mensagem}\nMesa: fase=${depois.fase}; ação principal=${depois.principal}; último evento=${depois.evento} (${JSON.stringify(depois.ultimoEvento)}); pendência=${JSON.stringify(depois.pendencia)}; último comando=${JSON.stringify(depois.ultimoComando)}. As ações disponíveis estão no anexo diagnostico-mesa.`,
     { cause: erro },
   );
 }
@@ -478,7 +481,7 @@ async function confirmar(pagina: Page, controle?: Locator): Promise<boolean> {
         return await pagina.locator('.mesa').getAttribute('data-evento');
       },
       {
-        timeout: 15_000,
+        timeout: 10_000,
         message: 'A jogada feita pelo controle da tela deve receber confirmação.',
       },
     )
@@ -507,10 +510,29 @@ async function executarUmaAcao(pagina: Page): Promise<boolean> {
   const rotulo = (await principal.innerText()).trim();
   if (rotulo === 'Aguardando confirmação da jogada…' || (await pagina.locator('.conexao').count()))
     return false;
-  if (rotulo === 'Explorar e planejar' || rotulo.startsWith('Vez de ')) return false;
+  if (rotulo === 'Retomar negociação') {
+    await acionar(principal);
+    await expect(principal).not.toHaveText('Retomar negociação');
+    return executarUmaAcao(pagina);
+  }
   if (fotografias.get(pagina)?.visao) return executarComFotografia(pagina);
-  if (rotulo === 'Escolha Aceitar ou Recusar')
-    return confirmar(pagina, pagina.getByRole('button', { name: 'Recusar', exact: true }));
+  if (
+    rotulo === 'Explorar e planejar' ||
+    rotulo.startsWith('Vez de ') ||
+    rotulo.startsWith('Aguardando ')
+  )
+    return false;
+  const negociar = pagina
+    .locator(
+      '.folha-mesa button[data-acao="fecharTroca"], .folha-mesa button[data-acao="cancelarTroca"]',
+    )
+    .first();
+  if (await negociar.isVisible()) return confirmar(pagina, negociar);
+  if (rotulo === 'Escolha Aceitar ou Recusar' || rotulo === 'Responder troca') {
+    const recusar = pagina.getByRole('button', { name: 'Recusar', exact: true });
+    if (!(await recusar.isVisible())) await acionar(principal);
+    return confirmar(pagina, recusar);
+  }
   if (rotulo === 'Rolar os dados') {
     memoria(pagina).ligacoesNoTurno = 0;
     return confirmar(pagina);
@@ -638,10 +660,19 @@ async function executarComFotografia(pagina: Page): Promise<boolean> {
       proposta &&
       typeof proposta === 'object' &&
       !Array.isArray(proposta) &&
-      proposta.de === foto.assento
+      typeof proposta.de === 'number'
     ) {
       const respostas = proposta.respostas;
       if (
+        proposta.de !== foto.assento &&
+        respostas &&
+        typeof respostas === 'object' &&
+        !Array.isArray(respostas) &&
+        respostas[foto.assento] !== null
+      )
+        return false;
+      if (
+        proposta.de === foto.assento &&
         respostas &&
         typeof respostas === 'object' &&
         !Array.isArray(respostas) &&
@@ -655,12 +686,22 @@ async function executarComFotografia(pagina: Page): Promise<boolean> {
   const comando = foto.decidir(foto.visao, foto.acoes);
   if (comando.tipo === 'padrao')
     throw new Error('O roteiro deve escolher uma intenção explícita oferecida pela tela.');
+  let controle: Locator | undefined;
   if (comando.tipo === 'responderTroca')
-    return confirmar(
-      pagina,
-      pagina.getByRole('button', { name: comando.aceita ? 'Aceitar' : 'Recusar', exact: true }),
+    controle = pagina.getByRole('button', {
+      name: comando.aceita ? 'Aceitar' : 'Recusar',
+      exact: true,
+    });
+  if (comando.tipo === 'cancelarTroca')
+    controle = pagina.locator('.folha-mesa button[data-acao="cancelarTroca"]');
+  if (comando.tipo === 'fecharTroca')
+    controle = pagina.locator(
+      `.folha-mesa button[data-acao="fecharTroca"][data-jogador="${comando.parceiro}"]`,
     );
-  if (comando.tipo !== 'rolar' && comando.tipo !== 'encerrarTurno') {
+  if (controle) {
+    if (!(await controle.isVisible())) await acionar(pagina.getByTestId('acao-principal'));
+    await expect(controle, `A negociação deve oferecer ${comando.tipo}.`).toBeVisible();
+  } else if (comando.tipo !== 'rolar' && comando.tipo !== 'encerrarTurno') {
     const pendencia = JSON.parse((await mesa.getAttribute('data-pendencia')) ?? '{}') as {
       obrigatoria?: { tipo: string };
     };
@@ -689,7 +730,7 @@ async function executarComFotografia(pagina: Page): Promise<boolean> {
       }
     }
   }
-  const confirmou = await confirmar(pagina);
+  const confirmou = await confirmar(pagina, controle);
   if (!confirmou)
     throw new Error(`O formulário não habilitou a intenção escolhida: ${JSON.stringify(comando)}`);
   const enviado = JSON.parse((await mesa.getAttribute('data-ultimo-comando')) ?? 'null') as unknown;
@@ -721,13 +762,44 @@ async function verificarSemRolagem(pagina: Page): Promise<void> {
   expect(dimensoes.y).toBe(0);
 }
 
+/** Uma espera sem progresso falha antes que o relógio da sala esconda uma tela presa. */
+export async function aguardarProgresso(
+  paginas: Page[],
+  eventosAnteriores: (string | null)[],
+): Promise<void> {
+  try {
+    await expect
+      .poll(
+        async () => {
+          const atuais = await Promise.all(paginas.map(diagnosticoMesa));
+          const erro = atuais.find((atual) => atual.erro);
+          if (erro) throw new Error(erro.erro!);
+          return atuais.some((atual, indice) => atual.evento !== eventosAnteriores[indice]);
+        },
+        {
+          timeout: 10_000,
+          message: 'A partida ficou 10 segundos sem avanço pelos controles.',
+        },
+      )
+      .toBe(true);
+  } catch (erro) {
+    const estados = await Promise.all(paginas.map(diagnosticoMesa));
+    throw new Error(
+      `Partida sem progresso: ${JSON.stringify(estados.map(({ fase, principal, evento, ultimoEvento }) => ({ fase, principal, evento, ultimoEvento })))}`,
+      { cause: erro },
+    );
+  }
+}
+
 /** Uma ou mais pessoas pela UI; no aparelho local os rivais são os bots normais do Worker. */
 export async function jogarAteFim(paginas: Page[]): Promise<void> {
   try {
     await executarAteFim(paginas);
   } catch (erro) {
-    for (const pagina of paginas) await anexarDiagnostico(pagina, erro);
-    throw erro;
+    const diagnosticos = [];
+    for (const pagina of paginas)
+      diagnosticos.push((await anexarDiagnostico(pagina, erro)).message);
+    throw new Error(diagnosticos.join('\n'), { cause: erro });
   }
 }
 
@@ -736,10 +808,8 @@ async function executarAteFim(paginas: Page[]): Promise<void> {
   const prazo = Date.now() + 15 * 60_000;
   let comandos = 0;
   while (Date.now() < prazo && comandos < 2500) {
-    const fases = await Promise.all(
-      paginas.map((pagina) => pagina.locator('.mesa').getAttribute('data-fase')),
-    );
-    if (fases.every((fase) => fase === 'fim')) {
+    const estados = await Promise.all(paginas.map(diagnosticoMesa));
+    if (estados.every((estado) => estado.fase === 'fim')) {
       for (const pagina of paginas) await verificarSemRolagem(pagina);
       return;
     }
@@ -751,30 +821,13 @@ async function executarAteFim(paginas: Page[]): Promise<void> {
         await verificarSemRolagem(pagina);
       }
     }
-    if (!agiu) {
-      // A espera é por uma fotografia nova, sem qualquer atalho para o estado da partida.
-      await Promise.race(
-        paginas.map(async (pagina) => {
-          const evento = await pagina.locator('.mesa').getAttribute('data-evento');
-          await pagina
-            .waitForFunction(
-              (anterior) =>
-                document.querySelector('.mesa')?.getAttribute('data-evento') !== anterior,
-              evento,
-              { timeout: 5_000 },
-            )
-            .catch(() => undefined);
-        }),
+    if (!agiu)
+      await aguardarProgresso(
+        paginas,
+        estados.map((estado) => estado.evento),
       );
-    }
   }
-  const estados = await Promise.all(
-    paginas.map(async (pagina) => ({
-      fase: await pagina.locator('.mesa').getAttribute('data-fase'),
-      evento: await pagina.locator('.mesa').getAttribute('data-evento'),
-      principal: await pagina.getByTestId('acao-principal').innerText(),
-    })),
-  );
+  const estados = await Promise.all(paginas.map(diagnosticoMesa));
   throw new Error(
     `Partida sem desfecho após ${comandos} comandos pelos controles: ${JSON.stringify(estados)}`,
   );
