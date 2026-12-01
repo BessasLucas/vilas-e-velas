@@ -320,7 +320,11 @@ export function Mapa({
     if (terreno && Math.hypot(terreno.x - mundo.x, terreno.y * 0.72 - mundo.y) < 58) {
       aoInformar({
         titulo: nomesTerrenos[terreno.tipo] ?? t.terreno,
-        descricao: territorioDescricao(nomesTerrenos[terreno.tipo] ?? t.terreno, terreno.numero),
+        descricao: territorioDescricao(
+          nomesTerrenos[terreno.tipo] ?? t.terreno,
+          terreno.numero,
+          terreno.tipo,
+        ),
         imagem: terrenoSrc(terreno.tipo, 2),
       });
       return;
@@ -559,6 +563,7 @@ export function Mapa({
               aria-label={territorioDescricao(
                 nomesTerrenos[terreno.tipo] ?? t.terreno,
                 terreno.numero,
+                terreno.tipo,
               )}
             >
               <circle r="18" />

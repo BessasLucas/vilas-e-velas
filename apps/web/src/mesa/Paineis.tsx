@@ -1,6 +1,12 @@
 import type { EstadoMesa } from '../armazem';
 import { descreverRecursos, nomeElemento, narrarEvento } from '../textos';
-import { mesaTextos as t, nomesCartas, nomesTecnologias, prazoContrato } from '../textos/mesa';
+import {
+  mesaTextos as t,
+  nomesCartas,
+  nomesTecnologias,
+  prazoContrato,
+  premioContrato,
+} from '../textos/mesa';
 import { acoesTextos } from '../textos/acoes';
 import { resumosTextos } from '../textos/resumos';
 import { lista, numero, objeto } from './dados';
@@ -116,8 +122,7 @@ export function Modulos({ estado }: { estado: EstadoMesa }) {
                 </strong>
                 <p>{descreverRecursos(d.pedido)}</p>
                 <small>
-                  {t.premio}: {numero(premio.pontos)} {t.pontos} ·{' '}
-                  {descreverRecursos({ ouro: numero(premio.ouro) })} ·{' '}
+                  {t.premio}: {premioContrato(numero(premio.pontos), numero(premio.ouro))} ·{' '}
                   {prazoContrato(numero(d.prazo))}
                 </small>
               </article>

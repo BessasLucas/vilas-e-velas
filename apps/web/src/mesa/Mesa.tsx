@@ -20,7 +20,7 @@ import type { InformacaoMapa, LugarMapa } from './Mapa';
 import { Custo, FormularioAcao, ListaAcoes, NegociacaoTroca, formularioValido } from './Acoes';
 import { acoesTextos as a } from '../textos/acoes';
 import { Diario, MaoDetalhada, Modulos, Placar } from './Paineis';
-import { EstatisticaDados, GraficoPontos, ResumoJogadores } from './Resumos';
+import { EstatisticaDados, GraficoPontos, ResumoJogadores, UltimosDados } from './Resumos';
 import { resumosTextos } from '../textos/resumos';
 import { Brasao, IconeRecurso, Marca } from './Icones';
 import { numero, objeto, parametroMapa } from './dados';
@@ -346,6 +346,7 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
             <small>{fase}</small>
           </div>
         )}
+        <UltimosDados estado={estado} />
         <span
           className="relogio"
           aria-label={
