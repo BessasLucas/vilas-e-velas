@@ -6,6 +6,7 @@ O projeto novo é dividido entre `packages/`, com regras, conteúdo, formatos e 
 O código herdado na raiz continua publicado e serve de referência para os testes, por isso está congelado.
 Mudanças novas entram em `packages/` e `apps/`, não nos arquivos herdados.
 Para preparar o computador e conhecer os comandos, leia [docs/comecar.md](docs/comecar.md).
+Lucas e Vitor VJ usam o repositório compartilhado [BessasLucas/vilas-e-velas](https://github.com/BessasLucas/vilas-e-velas) e o [guia para trabalhar juntos](docs/trabalhar-juntos.md).
 Antes de trabalhar, leia também [AGENTS.md](AGENTS.md), que reúne as regras do repositório.
 
 Jogo de tabuleiro em ilhas hexagonais, para navegador. Cada partida sorteia um arquipélago novo. Você funda Casas, ergue Cabeçotes, lança Barcos e disputa 12 pontos.
@@ -53,14 +54,6 @@ Para desenvolver o modo de salas, use Node.js 22.13 ou superior. Rode `npm ci`, 
 
 ## Como contribuir sem sobrepor o trabalho de ninguém
 
-Ninguém escreve direto na branch `main`. Toda mudança entra por *pull request*:
+Comece com `npm run sincronia` e use uma branch `lb/<assunto>` ou `vj/<assunto>`. Abra cedo um pull request em rascunho; atualize a branch com `git merge origin/main` e entregue por squash após os checks `verificar` e `navegador` passarem. Aprovação humana não é obrigatória.
 
-1. Atualize a sua cópia: `git pull` na `main`.
-2. Crie uma branch para a sua mudança: `git switch -c minha-mudanca`.
-3. Faça as alterações e confira o jogo no navegador.
-4. Envie: `git push -u origin minha-mudanca` e abra um pull request no GitHub.
-5. Outra pessoa revisa e aprova; só então a mudança entra na `main`.
-
-Se duas pessoas mexerem no mesmo trecho, o GitHub avisa do conflito e nada é apagado: o histórico guarda todas as versões.
-
-Mais detalhes em [CONTRIBUTING.md](CONTRIBUTING.md).
+Como este repositório é um fork, todo `gh pr create` precisa de `--repo BessasLucas/vilas-e-velas --base main`. O [guia para trabalhar juntos](docs/trabalhar-juntos.md) explica a rotina, os avisos automáticos e como resolver conflitos com a outra pessoa.

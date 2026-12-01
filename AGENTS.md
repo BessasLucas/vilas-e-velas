@@ -19,6 +19,7 @@ Vilas e Velas é um jogo de tabuleiro online, jogado principalmente no celular. 
 
 ```
 npm ci
+npm run sincronia     # confere a branch e as novidades da main antes de começar ou entregar
 npm run verificar     # tipos, lint, testes dos pacotes novos e testes herdados. Tem de passar antes de entregar.
 npm test              # todos os testes
 npm run tipos         # tsc --build
@@ -32,10 +33,17 @@ Node 22.13 ou superior. Sem dependência nova sem justificar na entrega.
 
 ## Skills do projeto
 
+- `comecar-tarefa`: confere a sincronia, preserva o trabalho e prepara a branch e o pull request em rascunho.
 - `converter-do-legado`: transforma mudanças feitas no código herdado para a estrutura nova.
 - `mudar-regra`: orienta mudanças de regra, número, carta, mapa ou bot.
 - `ver-no-celular`: confere mudanças de tela no tamanho e nas condições de uso de um celular.
 - `entregar`: verifica, envia a branch e acompanha o pull request antes de declarar o trabalho pronto.
+
+## Trabalho em paralelo
+
+Lucas (`lb`) e Vitor VJ (`vj`) usam somente [BessasLucas/vilas-e-velas](https://github.com/BessasLucas/vilas-e-velas). Siga [docs/trabalhar-juntos.md](docs/trabalhar-juntos.md): comece com `npm run sincronia`, use branches `<iniciais>/<assunto>` e PR para `main`, com squash. Atualize a branch com `git merge origin/main`; nunca rebase nem force push. Em todo `gh pr create`, fixe `--repo BessasLucas/vilas-e-velas --base main`, pois o repositório é um fork.
+
+Na sessão direta com o dono, use `comecar-tarefa` e `entregar` para conduzir o trabalho até o merge. Executor delegado implementa e relata ao orquestrador, sem commit, push, troca de branch ou merge. Uma instrução explícita da tarefa, inclusive proibição dessas ações, prevalece sobre as skills.
 
 ## Regras que não se negociam
 
@@ -77,7 +85,7 @@ Ao terminar uma tarefa, responda com:
 3. Decisões que você tomou e não estavam na tarefa.
 4. O que ficou de fora ou incerto.
 
-Não faça commit, push, nem mude de branch, a menos que a tarefa peça.
+Respeite os limites da sessão definidos em “Trabalho em paralelo”; não execute publicação por estar apenas editando ou revisando uma skill.
 
 ## Como o trabalho é organizado
 

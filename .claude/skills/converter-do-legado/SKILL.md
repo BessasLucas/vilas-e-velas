@@ -5,6 +5,8 @@ description: Use quando uma mudança feita nos arquivos herdados precisar entrar
 
 # Converter do legado
 
+Antes de começar, use `comecar-tarefa` e respeite os limites da sessão definidos em `AGENTS.md`.
+
 1. Leia `AGENTS.md`, `docs/arquitetura.md` e `docs/motor.md`.
 2. Guarde o trabalho atual numa branch, sem enviar nada para a `main`. Preserve ali cada mudança herdada antes de continuar.
 3. Liste cada mudança em uma linha e marque como **regra ou número**, **mapa**, **bot** ou **tela**. Mostre a lista ao dono e pergunte, em termos do jogo, se cada efeito desejado está correto. Só programe depois da confirmação.
