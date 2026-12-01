@@ -5,6 +5,20 @@ import { codigoConvite, ulid } from './identificadores.js';
 
 export const MAX_SALAS_ABERTAS = 3;
 
+export async function aparelhoConhecido(
+  db: D1Database,
+  sujeito: string,
+  vistoDesde: number,
+): Promise<boolean> {
+  const usuario = await db
+    .prepare(
+      "SELECT id FROM usuarios WHERE provedor = 'aparelho' AND sujeito = ?1 AND visto_em > ?2",
+    )
+    .bind(sujeito, vistoDesde)
+    .first();
+  return usuario !== null;
+}
+
 export async function obterUsuario(
   db: D1Database,
   credencial: Credencial,

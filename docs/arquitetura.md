@@ -80,7 +80,7 @@ Cada partida grava `regras: { id, versao, modulos, opcoes }` e `versaoEsquema`.
 - **Worker** recebe HTTP, valida a identidade e roteia.
 - **Um Durable Object por partida** (`PartidaDO`) é a única autoridade daquela mesa. Processa um comando por vez, o que elimina corridas de revisão. Mantém as conexões WebSocket (com hibernação, para não pagar por mesa parada), o registro de comandos e instantâneos no armazenamento SQLite do próprio objeto, e alarmes para relógio de turno e ausência.
 - **D1** é o catálogo global: usuários, partidas, participantes, resultados e o arquivo das partidas encerradas.
-- **Identidade.** Na fase atual o site inteiro fica atrás do Cloudflare Access com login Google e sessão de 7 dias. O Worker valida o JWT do Access e encontra ou cria o usuário. O assento pertence ao usuário, não ao navegador, então dá para voltar à partida de qualquer aparelho. A validação fica atrás de uma interface (`Identidade`) para trocar por login próprio quando o jogo abrir ao público, já que o plano gratuito do Access cobre 50 pessoas.
+- **Identidade.** O site pode abrir sem login com `IDENTIDADE=aparelho`: uma credencial forte em cookie HttpOnly identifica o navegador, e somente seu SHA-256 fica no catálogo. O assento pertence ao aparelho/navegador; trocar de aparelho ou limpar os dados perde o lugar. Login Google via Cloudflare Access permanece implementado e religável por `IDENTIDADE=access`; configuração ausente ou inválida também exige Access. Nesse modo o assento pertence à conta. As implementações ficam atrás da interface `Identidade`.
 
 ### Modelo de dados (D1)
 
@@ -123,4 +123,5 @@ O estado vivo da partida (instantâneo e registro de comandos) fica no Durable O
 - **Nomes do domínio iguais aos do jogo.** O código herdado usa `concreto` para Pedra, `posto` para Casa, `anomalia` para a cavalaria. O motor novo usa `pedra`, `casa`, `cavalaria`. A tabela de correspondência está em `motor.md`.
 - **Durable Object por partida em vez de D1 com revisão otimista.** Uma autoridade única por mesa simplifica concorrência e permite WebSocket e relógio.
 - **Cloudflare Access agora, login próprio depois.** O Access protege tudo sem código nosso. O limite de 50 pessoas serve ao alfa fechado.
+- **2026-11-30 — Site aberto com identidade por aparelho, por decisão do dono.** O lugar na mesa fica no navegador; login Google preservado e religável por `IDENTIDADE=access`.
 - **Código herdado fica no lugar durante a migração.** O site publicado continua funcionando enquanto o novo é construído.

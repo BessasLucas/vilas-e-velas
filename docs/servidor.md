@@ -9,22 +9,25 @@
 | Worker (`src/worker.ts`) | Autenticar, rotear HTTP, encaminhar WebSocket ao objeto da partida, servir os arquivos estáticos |
 | `PartidaDO` | Autoridade de uma mesa: sala de espera, estado, registro de comandos, conexões, relógio, presença |
 | D1 | Usuários, índice de partidas, participantes, resultados, arquivo de partidas encerradas |
-| `Identidade` | Interface que transforma um pedido em usuário. Implementações: `AccessCloudflare` (produção) e `IdentidadeLocal` (desenvolvimento e testes) |
+| `Identidade` | Interface que transforma um pedido em usuário. Implementações: `AccessCloudflare`, `IdentidadeAparelho` e `IdentidadeLocal` (desenvolvimento e testes) |
 
 ## Identidade
 
-- Produção: o site fica atrás do Cloudflare Access. O Worker valida o cabeçalho `Cf-Access-Jwt-Assertion` contra as chaves públicas de `https://<ACCESS_TEAM_DOMAIN>/cdn-cgi/access/certs`, conferindo assinatura, `aud` (`ACCESS_AUD`), emissor e validade. Pedido sem JWT válido recebe 401, mesmo que tenha passado pelo Access.
-- O usuário é encontrado ou criado em `usuarios` pelo par (provedor, sujeito). O e-mail é guardado para suporte e nunca é enviado a outros jogadores.
-- O assento pertence ao usuário. Voltar à partida de outro aparelho funciona sem código extra.
-- Desenvolvimento: `IdentidadeLocal` aceita um cabeçalho `X-Dev-Usuario` somente quando a variável `AMBIENTE` é `dev` **e** o host do pedido é `localhost`, `127.0.0.1`, `[::1]`, termina em `.localhost` ou termina em `.test`. Fora desses hosts o Worker usa `AccessCloudflare` mesmo em ambiente `dev`.
+- `IDENTIDADE=aparelho` abre o site sem login. `IDENTIDADE=access`, ausente, vazia ou com qualquer outro valor mantém Access: a escolha falha fechada. A variável publicada é configurada pelo dono, sem alterar `wrangler.jsonc`. A proteção externa do Cloudflare Access também deve acompanhar o modo escolhido; o Worker não remove uma política do Access.
+- **Access:** o Worker valida `Cf-Access-Jwt-Assertion` contra as chaves de `https://<ACCESS_TEAM_DOMAIN>/cdn-cgi/access/certs`, conferindo assinatura, `aud` (`ACCESS_AUD`), emissor e validade. Sem JWT válido, todas as rotas, inclusive os arquivos estáticos e o resumo de convite, recebem 401. O usuário é encontrado ou criado pelo par (`access`, `sub`); o e-mail fica guardado para suporte e nunca é enviado a outros jogadores. O assento pertence à conta e pode ser retomado de outro aparelho.
+- **Aparelho:** o primeiro pedido que precisa de identidade gera 32 bytes com `crypto.getRandomValues`. A credencial, em hexadecimal, fica exclusivamente no cookie `__Host-vivelas-aparelho`: `HttpOnly; Secure; SameSite=Lax; Path=/`, sem `Domain`, com `Max-Age=15552000` e `Expires` (180 dias). HTTPS é necessário. Cada uso autenticado renova o cookie e `visto_em`, inclusive na abertura de WebSocket. Após 180 dias sem uso, a credencial também deixa de ser reconhecida no servidor.
+- Em `usuarios`, o aparelho usa `provedor='aparelho'`, `sujeito=SHA-256(credencial)` em hexadecimal e `email=''`. O cookie bruto não vai para D1, corpo HTTP, URL, log, mensagem WebSocket nem pedido interno ao Durable Object. Cookie ausente, desconhecido, expirado, malformado, repetido ou grande demais gera um visitante novo, sujeito ao limite por IP. Um cookie apresentado pelo cliente nunca é cadastrado como nova credencial.
+- Página, arquivos estáticos e `GET /api/partidas/:codigo` são públicos no modo aparelho e não criam usuário nem cookie. Rotas inexistentes e pedidos sem upgrade também não criam identidade. `GET /api/eu`, histórico, alteração de nome, criação de sala e upgrade WebSocket precisam de identidade. Respostas com cookie usam `Cache-Control: no-store`.
+- O visitante começa como `Jogador`. A tela pede e salva o nome por `PATCH /api/eu` antes de criar ou entrar em sala, nos dois modos. No modo aparelho, trocar de navegador/aparelho ou limpar os dados perde o assento; não há transferência para uma conta Access ao alternar a configuração. O cliente usa os mesmos `fetch` e WebSocket na mesma origem, sem ler o cookie nem conhecer o modo.
+- **Desenvolvimento:** `IdentidadeLocal` tem precedência somente com `AMBIENTE=dev` **e** host `localhost`, `127.0.0.1`, `[::1]`, terminado em `.localhost` ou `.test`. Nesse caso aceita `X-Dev-Usuario` e, somente no upgrade WebSocket, `dev_usuario` na URL. Fora desses hosts usa o modo configurado, mesmo em `dev`.
 
 ## D1
 
 ```sql
 CREATE TABLE usuarios (
   id TEXT PRIMARY KEY,                -- ULID
-  provedor TEXT NOT NULL,             -- 'access'
-  sujeito TEXT NOT NULL,              -- 'sub' do JWT
+  provedor TEXT NOT NULL,             -- 'access' | 'aparelho' (ou 'dev' localmente)
+  sujeito TEXT NOT NULL,              -- 'sub' do JWT ou SHA-256 da credencial do aparelho
   email TEXT NOT NULL,
   nome TEXT NOT NULL,                 -- nome de exibição, editável
   criado_em INTEGER NOT NULL,
@@ -70,6 +73,8 @@ CREATE TABLE partida_arquivo (
 
 Migrações em `apps/servidor/migrations/`, numeradas, só para frente. As tabelas herdadas `salas` e `comandos` continuam existindo enquanto o cliente herdado estiver no ar e não são tocadas.
 
+Os aparelhos reaproveitam `usuarios`, sem alterar a migração `0001`. A nova `0002_limite_identidades.sql` deve ser aplicada antes de ativar o modo aparelho; cria apenas `limites_identidades(chave, quantidade, expira_em)` e um índice de expiração. Essa tabela guarda contadores temporários de criação, sem IP bruto. O D1 já disponível permite uma reserva atômica compartilhada entre instâncias do Worker, sem novo binding ou serviço.
+
 ## PartidaDO
 
 Armazenamento SQLite do próprio objeto:
@@ -110,7 +115,7 @@ Regras:
 
 ## API
 
-HTTP (JSON, sempre autenticado):
+HTTP (JSON; resumo de convite público somente no modo aparelho):
 
 | Método e caminho | Função |
 |---|---|
@@ -135,7 +140,11 @@ Servidor → cliente: `bemVindo { assento, sala, visao, acoes, prazos, n }`, `sa
 
 - Tamanho máximo de mensagem de 8 KiB; limite de mensagens por conexão por segundo; no máximo 3 conexões por usuário por partida.
 - Limite de salas abertas por usuário.
-- Todo erro devolvido ao cliente é um código. Detalhes internos só no log.
+- Novas identidades de aparelho: `LIMITE_IDENTIDADES_POR_IP` (padrão **10**) por `JANELA_IDENTIDADES_SEGUNDOS` (padrão **3600**). Configuração ausente ou inválida usa os padrões; os valores devem ser inteiros positivos. O contador usa uma janela fixa alinhada ao relógio, portanto pode haver duas cotas próximas à virada da janela.
+- O IP vem de `CF-Connecting-IP`, preenchido pela Cloudflare. Ausência ou formato inválido compartilha um contador, sem abrir exceção ao limite. A chave persistida é SHA-256 de IP + início + duração da janela. IP bruto nunca entra em `usuarios` nem na tabela do limite. Os contadores vencidos são apagados na próxima tentativa de criar uma identidade; se não houver novas tentativas, permanecem inativos até essa limpeza.
+- Limpeza e reserva do contador executam em um batch D1; o incremento condicional impede exceder a cota sob concorrência. Identidade já conhecida não consome a cota. Excesso recebe HTTP 429 com `limiteIdentidades`, sem criar usuário ou cookie. O cliente apresenta uma frase para aguardar e tentar novamente. Limites por usuário, mensagem e conexão continuam valendo nos dois modos.
+- Mutações HTTP e upgrade WebSocket rejeitam `Origin` diferente da origem da URL. No modo aparelho, `Origin` também é obrigatório: ausente ou `null` recebe 403 (`origemInvalida`) antes de resolver identidade. Access e desenvolvimento local conservam a aceitação de pedidos sem `Origin`.
+- Todo erro devolvido ao cliente é um código. No modo aparelho, falhas internas registram somente o código da falha, sem despejar objetos de erro ou pedidos que possam conter a credencial.
 
 ## Testes obrigatórios
 
@@ -147,3 +156,7 @@ Servidor → cliente: `bemVindo { assento, sala, visao, acoes, prazos, n }`, `sa
 6. Segredo: nenhuma mensagem enviada a um assento contém mão ou cartas de outro, semente do jogo, RNG ou baralho. A semente do mapa é pública; prévia, início e reconexão conservam o mesmo valor.
 7. Reconstrução: apagar o instantâneo e repetir os comandos devolve o mesmo estado.
 8. Identidade: JWT ausente, expirado, com `aud` errado ou assinatura inválida é recusado.
+9. Aparelho: atributos e renovação do cookie, mesmo navegador conserva usuário, navegadores diferentes não compartilham usuário; cookies inválidos ou desconhecidos criam visitante novo.
+10. Página, estáticos e resumo público não criam usuário; modo Access ausente/inválido continua fechado.
+11. WebSocket com cookie e origem correta, recusa de origem ausente/externa, partida completa entre dois aparelhos e reconexão recuperando o assento.
+12. Limite por IP, concorrência, expiração da janela e ausência de IP; cookie fora de corpos HTTP, mensagens e logs, apenas SHA-256 em D1.
