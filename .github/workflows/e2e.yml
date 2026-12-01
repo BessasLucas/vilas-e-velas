@@ -10,9 +10,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  navegador:
+  # Os roteiros jogam partidas inteiras; em fila única passavam de 40 minutos.
+  # Cada parte roda numa máquina própria, e o job "navegador" resume o resultado
+  # (é o nome que a proteção da main exige).
+  roteiros:
+    name: roteiros (${{ matrix.parte }}/10)
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - name: Baixar o repositório
         uses: actions/checkout@v4
@@ -25,17 +33,27 @@ jobs:
         run: npm ci
       - name: Instalar o Chromium
         run: npx playwright install --with-deps chromium
-      - name: Preparar os recursos gráficos
-        run: npm run imagens --workspace @vivelas/web
-      - name: Jogar e verificar a mesa em celular
-        run: npm run test:e2e
+      - name: Jogar e verificar a mesa
+        run: npm run test:e2e -- --fully-parallel --workers=1 --shard=${{ matrix.parte }}/10
       - name: Guardar capturas e rastros do navegador
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mesa-playwright
+          name: mesa-playwright-${{ matrix.parte }}
           path: |
             apps/web/test/referencias/
             apps/web/test/resultados/
             apps/web/test/relatorio/
           retention-days: 14
+
+  navegador:
+    needs: roteiros
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conferir todas as partes
+        run: |
+          if [ "${{ needs.roteiros.result }}" != "success" ]; then
+            echo "::error::Alguma parte dos roteiros de navegador não passou (${{ needs.roteiros.result }})."
+            exit 1
+          fi
