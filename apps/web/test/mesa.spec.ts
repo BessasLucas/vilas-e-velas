@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { jogarAteFim, jogarUmaAcao } from './partida';
+import { jogarAteFim, jogarUmaAcao, observarPartidaPublica } from './partida';
 
 async function semRolagem(page: Page) {
   expect(
@@ -74,8 +74,11 @@ test('ações abrem até 60% da tela, ampliam por arraste e agrupam o banco', as
 test('partida local completa em 375×812 com toque e controles da mesa', async ({ page }) => {
   const erros: string[] = [];
   page.on('pageerror', (erro) => erros.push(erro.message));
+  await observarPartidaPublica(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Jogar neste aparelho', exact: true }).tap();
+  await page.getByLabel('Estilo do arquipélago').selectOption('terraFirme');
+  await page.getByLabel('Código do mapa', { exact: true }).fill('H');
   await page.getByRole('button', { name: /Bando/ }).tap();
   await page.getByRole('button', { name: /Contratos/ }).tap();
   await page.getByRole('button', { name: 'Começar a partida', exact: true }).tap();
@@ -131,6 +134,8 @@ test('todos os controles da mesa têm 44×44 pixels em todas as cenas', async ({
     'recurso',
     'safra',
     'troca',
+    'negociacaoRecusada',
+    'negociacaoAceita',
     'fim',
   ]) {
     await cenario(page, nome);
@@ -169,6 +174,8 @@ test('a página não rola e o comando continua visível em todas as fases', asyn
     'recurso',
     'safra',
     'troca',
+    'negociacaoRecusada',
+    'negociacaoAceita',
     'fim',
   ]) {
     await cenario(page, nome);

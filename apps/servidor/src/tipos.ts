@@ -10,6 +10,8 @@ export interface Env {
   JANELA_IDENTIDADES_SEGUNDOS?: string;
   ACCESS_TEAM_DOMAIN: string;
   ACCESS_AUD: string;
+  /** Só o valor literal ligado autoriza novas configurações de bots difíceis. */
+  BOT_DIFICIL?: string;
 }
 
 export interface Relogio {

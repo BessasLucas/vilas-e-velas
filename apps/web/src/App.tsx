@@ -11,6 +11,7 @@ import { fraseErro, fraseConexao, textos } from './textos/index.js';
 import { TransporteLocal, TransporteOnline } from './transporte/index.js';
 import { lerReferenciaOnline } from './sessao.js';
 import type { ReferenciaOnline } from './sessao.js';
+import type { NivelBot } from '@vivelas/protocolo';
 import { criarPreparacaoSala } from './saguao/preparacao.js';
 
 interface Sessao {
@@ -18,6 +19,7 @@ interface Sessao {
   armazem: Armazem;
   usuarioId: string;
   preencherBots: boolean;
+  nivelBot?: NivelBot;
 }
 const chaveSessao = 'vivelas.web.sessao-online.v1';
 
@@ -55,6 +57,7 @@ function criarSessaoOnline(entrada: EntradaOnline): Sessao {
     armazem: criarArmazem(transporte),
     usuarioId: entrada.usuarioId,
     preencherBots: entrada.preencherBots,
+    ...(entrada.nivelBot ? { nivelBot: entrada.nivelBot } : {}),
   };
 }
 
@@ -123,6 +126,9 @@ export function App() {
           mapa: opcoes.mapa,
           modulos: opcoes.modulos,
           bots: opcoes.vagas - 1,
+          estilo: opcoes.estilo,
+          sementeMapa: opcoes.sementeMapa,
+          niveisBots: opcoes.niveisBots,
         }),
       ),
       usuarioId: '',
@@ -159,7 +165,7 @@ export function App() {
 function PartidaAberta({ sessao, aoSair }: { sessao: Sessao; aoSair: () => void }) {
   const estado = useMesa(sessao.armazem);
   useEffect(() => {
-    const preparar = criarPreparacaoSala(sessao.usuarioId, sessao.preencherBots);
+    const preparar = criarPreparacaoSala(sessao.usuarioId, sessao.preencherBots, sessao.nivelBot);
     const prepararSala = () => {
       if (sessao.tipo !== 'online') return;
       const atual = sessao.armazem.getSnapshot();

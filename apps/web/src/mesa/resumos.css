@@ -1,0 +1,278 @@
+/* Uma única área de toque abre o placar; os indicadores não reduzem os alvos. */
+.resumo-jogadores {
+  position: absolute;
+  z-index: 4;
+  inset: 8px 8px auto;
+  display: grid;
+  grid-template-columns: repeat(var(--jogadores), minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px 8px;
+  min-height: 56px;
+  background: #11271ef2;
+  border-color: #a99b7288;
+  box-shadow: 0 2px 10px #0b211f66;
+  text-align: center;
+}
+.resumo-jogadores:disabled {
+  opacity: 1;
+}
+.resumo-jogador {
+  position: relative;
+  min-width: 0;
+  padding-top: 2px;
+}
+.resumo-jogador.da-vez {
+  box-shadow: inset 0 2px #f5d899;
+}
+.resumo-identidade {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+}
+.resumo-identidade .brasao {
+  width: 22px;
+  height: 25px;
+  flex: none;
+}
+.resumo-identidade .brasao svg {
+  width: 19px;
+  height: 19px;
+}
+.resumo-identidade b {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.resumo-identidade small {
+  margin-left: 3px;
+  font-size: 12px;
+  font-weight: 400;
+}
+.resumo-mao {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 6px;
+  white-space: nowrap;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.resumo-mao small,
+.resumo-vez {
+  font-size: 12px;
+}
+.resumo-vez {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: #f5d899;
+}
+.resumo-ausente {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  font-size: 16px;
+  color: #ffbd98;
+}
+.resumo-jogador.ausente {
+  border-bottom: 1px dashed #ffbd98;
+}
+.mesa .mapa .mapa-controles {
+  top: 84px;
+}
+.mesa .mapa-titulo {
+  top: 88px;
+}
+.mesa .dados-evento {
+  top: 88px;
+}
+.mesa .mapa-aviso {
+  top: 150px;
+}
+
+.estatistica-dados {
+  margin: 0 0 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--linha);
+}
+.estatistica-dados h3,
+.evolucao-pontos h3 {
+  margin-bottom: 4px;
+}
+.estatistica-dados > p {
+  color: var(--suave);
+  margin-bottom: 12px;
+}
+.barras-dados {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+}
+.barras-dados li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.barras-dados li > b {
+  font-size: 14px;
+}
+.trilho-dados {
+  height: 100px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  background: #0f211b;
+  border-bottom: 1px solid #b3b69a;
+}
+.trilho-dados > span {
+  display: block;
+  background: #ecd29c;
+  min-height: 0;
+}
+.estatistica-dados .dados-vazios {
+  margin: 14px 0 0;
+  font-size: 14px;
+}
+.evolucao-pontos > svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.evolucao-pontos svg text {
+  fill: var(--suave);
+  font-size: 14px;
+  font-family: var(--corpo);
+}
+.eixo-pontos {
+  fill: none;
+  stroke: #c0c9b6;
+  stroke-width: 1;
+}
+.legenda-pontos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+.legenda-pontos li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.legenda-pontos .brasao {
+  width: 22px;
+  height: 26px;
+}
+.legenda-pontos .brasao svg {
+  width: 18px;
+  height: 18px;
+}
+.legenda-pontos li > svg {
+  width: 26px;
+  height: 8px;
+}
+.evolucao-pontos > p {
+  font-size: 14px;
+  color: var(--suave);
+  margin: 12px 0;
+}
+.valores-pontos summary {
+  min-height: 44px;
+  padding: 12px;
+  border: 1px solid var(--linha);
+  cursor: pointer;
+}
+.tabela-pontos {
+  max-height: 220px;
+  overflow: auto;
+}
+.tabela-pontos table {
+  width: 100%;
+  font-size: 14px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.tabela-pontos caption {
+  padding-top: 12px;
+}
+.tabela-pontos th,
+.tabela-pontos td {
+  padding: 8px;
+  border-bottom: 1px solid var(--linha);
+  text-align: center;
+}
+
+/* O resumo final rola por dentro; a saída fica ao alcance do polegar. */
+.fim-partida {
+  overflow: hidden;
+  justify-content: flex-start;
+  padding: max(16px, env(safe-area-inset-top)) 20px max(16px, env(safe-area-inset-bottom));
+  gap: 12px;
+}
+.fim-partida > .selo {
+  flex: none;
+  width: 34px;
+  height: 38px;
+}
+.fim-partida h1 {
+  font-size: 30px;
+}
+.fim-resumo {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+}
+.fim-resumo > .placar {
+  margin-bottom: 24px;
+}
+.fim-partida > .primario {
+  flex: none;
+  width: 100%;
+}
+.fim-resumo .diario-final {
+  margin-top: 16px;
+}
+.acoes-fixas:has(.desfazer-construcao) {
+  grid-template-columns: minmax(0, 1fr) 88px 56px;
+}
+.desfazer-construcao {
+  padding-inline: 6px;
+  font-size: 14px;
+}
+
+@media (min-width: 900px), (orientation: landscape) and (min-width: 650px) {
+  .resumo-jogadores {
+    inset: 12px 84px auto 16px;
+    max-width: 640px;
+  }
+  .mesa .mapa .mapa-controles {
+    top: 24px;
+  }
+  .fim-partida {
+    padding: 24px max(24px, calc((100vw - 560px) / 2));
+  }
+}
+@media (max-width: 599px) {
+  .mesa:has(.resumo-jogadores:is([data-quantidade='5'], [data-quantidade='6']))
+    .mapa
+    .mapa-controles {
+    top: 118px;
+  }
+  .resumo-jogadores:is([data-quantidade='5'], [data-quantidade='6']) .resumo-identidade small {
+    display: none;
+  }
+  .resumo-jogadores:is([data-quantidade='5'], [data-quantidade='6']) .resumo-mao > span {
+    flex-basis: 100%;
+  }
+}

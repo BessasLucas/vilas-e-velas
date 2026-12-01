@@ -15,6 +15,18 @@ A arte atual: terrenos, fronteiras, construções, cavalaria, selo, tipografia e
 - `textos/`: toda frase mostrada ao jogador, gerada a partir de códigos de evento e de erro. Único lugar com texto em português.
 - `saguao/`: entrada, criar e entrar em sala, sala de espera, histórico.
 
+## Preparação e resumos — T8
+
+A preparação local e a sala online apresentam seis estilos mais Surpresa, código público em base 36 (uint32) e prévia gerada pelo motor em um Worker separado. Mudanças rápidas cancelam o Worker anterior. A prévia recebe uma semente de jogo independente e descartável; somente a geografia retorna. A partida real usa a mesma semente de mapa, tamanho e estilo, conservando a sorte privada do jogo. Online, a escolha vem de `sala.config.mapa.opcoes.sementeMapa`; só o anfitrião pode alterá-la.
+
+Níveis locais são escolhidos por bot. A sala online usa `niveisBotDisponiveis` do servidor (fotografias antigas assumem Fácil/Normal), exibe Difícil desabilitado e explica a disponibilidade local. Preparação e espera ocupam `100dvh`, com rolagem interna e comando de início fixo; a configuração adicional sobe como folha no celular e ocupa a lateral no computador.
+
+Uma faixa única de toque sobre o mapa mostra brasão, pontos visíveis e totais de recursos/cartas. Abre o placar; vez e desconexão têm sinais além da cor. Diário e placar mostram as onze somas dos dados e o total de rolagens. No fim, o placar usa `pontosFinais`, e o gráfico acrescenta esses valores a `historicoPontos`, sem reescrever as amostras anteriores. Brasões, padrões de linha e tabela textual complementam as cores.
+
+O transporte local mantém somente um instantâneo para desfazer Casa, Cabeçote, Bastião, ligação ou Sentinela. Qualquer nova tentativa de jogada o invalida. A política exige mesma fase/turno/jogador, RNG e cartas intactos e apenas eventos públicos de construção/pontuação conhecidos; vitória ou revelação impedem desfazer. A restauração substitui visão, cursor e diário e limpa animações/escolhas. O canal e o pedido de desfazer são exclusivos do Worker local, sem comando do motor ou mensagem online.
+
+Os avisos explicam custos impagáveis e traduzem `motivo` quando fornecido. Ações omitidas pelo motor não permitem distinguir falta de lugar, peça ou outro impedimento; a tela não inventa essa causa. Os módulos atuais não emitem `motivo` para essas ausências.
+
 ## Tela de jogo no celular (375×812)
 
 ```

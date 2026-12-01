@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
 import type { MensagemCliente, MensagemServidor } from '@vivelas/protocolo';
-import { jogarAteFim, jogarUmaAcao } from './partida';
+import { jogarAteFim, jogarUmaAcao, observarPartidaPublica } from './partida';
 
 type Fotografia = Extract<MensagemServidor, { tipo: 'bemVindo' | 'avanco' }>;
 
@@ -30,15 +30,17 @@ function observarMesa(pagina: Page) {
   };
 }
 
-async function prepararOnline(pagina: Page, navegador: Browser) {
+async function prepararOnline(pagina: Page, navegador: Browser, computador = false) {
   const contextoRival = await navegador.newContext({
-    viewport: { width: 375, height: 812 },
-    isMobile: true,
-    hasTouch: true,
+    viewport: computador ? { width: 1280, height: 800 } : { width: 375, height: 812 },
+    isMobile: !computador,
+    hasTouch: !computador,
     locale: 'pt-BR',
     reducedMotion: 'reduce',
   });
   const rival = await contextoRival.newPage();
+  await observarPartidaPublica(pagina);
+  await observarPartidaPublica(rival);
   const mesa = observarMesa(pagina);
   const mesaRival = observarMesa(rival);
   const sufixo = Date.now().toString(36);
@@ -52,12 +54,20 @@ async function prepararOnline(pagina: Page, navegador: Browser) {
   await pagina.getByRole('button', { name: /Contratos/ }).tap();
   await pagina.getByRole('button', { name: 'Criar sala', exact: true }).tap();
   await expect(pagina.locator('.espera-convite strong')).toBeVisible();
+  // O anfitrião escolhe o mapa pela tela; a sorte privada do jogo continua no servidor.
+  await pagina.getByLabel('Estilo do arquipélago').selectOption('terraFirme');
+  await pagina.getByLabel('Código do mapa', { exact: true }).fill('H');
+  await expect(pagina.locator('.preparacao-desenho')).toHaveAttribute('data-codigo-mapa', 'H');
+  await expect(pagina.getByRole('img', { name: 'Prévia do arquipélago' })).toBeVisible();
   const codigo = (await pagina.locator('.espera-convite strong').innerText()).trim();
   await rival.goto(`http://127.0.0.1:5173/?sala=${codigo}`);
   await rival.getByLabel('Seu nome na mesa').fill(`Bia${sufixo}`);
-  await rival.getByRole('button', { name: 'Entrar na sala', exact: true }).tap();
+  await rival.getByRole('button', { name: 'Entrar na sala', exact: true }).click();
   await expect(pagina.locator('.espera-tripulacao')).toContainText(`Bia${sufixo}`);
   await expect(rival.locator('.espera-tripulacao')).toContainText(`Ana${sufixo}`);
+  await expect(rival.getByLabel('Código do mapa', { exact: true })).toHaveValue('H');
+  await expect(rival.getByLabel('Estilo do arquipélago')).toHaveValue('terraFirme');
+  await expect(rival.getByLabel('Estilo do arquipélago')).toBeDisabled();
   await pagina.getByRole('button', { name: 'Iniciar partida', exact: true }).tap();
   await expect(pagina.locator('.mesa')).toBeVisible();
   await expect(rival.locator('.mesa')).toBeVisible();
@@ -78,6 +88,25 @@ test('partida online inteira em dois aparelhos, da fundação à vitória, pelos
     expect(mesa.fotografia()?.visao?.vencedor).toBe(mesaRival.fotografia()?.visao?.vencedor);
     expect(mesa.recebidas.filter((mensagem) => mensagem.tipo === 'recusa')).toEqual([]);
     expect(mesaRival.recebidas.filter((mensagem) => mensagem.tipo === 'recusa')).toEqual([]);
+    await expect(page.getByRole('button', { name: 'Nova expedição' })).toBeVisible();
+    await expect(rival.getByRole('button', { name: 'Nova expedição' })).toBeVisible();
+  } finally {
+    await contextoRival.close();
+  }
+});
+
+test('partida online entre celular com toque e computador com mouse, da sala à vitória', async ({
+  page,
+  browser,
+}) => {
+  const { rival, contextoRival, mesa, mesaRival } = await prepararOnline(page, browser, true);
+  try {
+    await jogarAteFim([page, rival]);
+    await expect.poll(() => mesa.fotografia()?.visao?.fase).toBe('fim');
+    await expect.poll(() => mesaRival.fotografia()?.visao?.fase).toBe('fim');
+    expect(mesa.fotografia()?.visao?.vencedor).toBe(mesaRival.fotografia()?.visao?.vencedor);
+    expect(mesa.recebidas.filter((m) => m.tipo === 'recusa')).toEqual([]);
+    expect(mesaRival.recebidas.filter((m) => m.tipo === 'recusa')).toEqual([]);
     await expect(page.getByRole('button', { name: 'Nova expedição' })).toBeVisible();
     await expect(rival.getByRole('button', { name: 'Nova expedição' })).toBeVisible();
   } finally {

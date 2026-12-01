@@ -7,6 +7,7 @@ import type { Visao } from '@vivelas/motor';
 import { validarMensagemServidor } from '@vivelas/protocolo';
 import type { MensagemServidor } from '@vivelas/protocolo';
 import { SessaoLocal } from './sessao-local';
+import { gerarPrevia } from '../saguao/previa-geracao';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -14,7 +15,7 @@ afterEach(() => {
 });
 
 describe('autoridade no aparelho', () => {
-  it('projeta o mesmo contrato online, sem sementes nem mão dos rivais', () => {
+  it('projeta o mesmo contrato online, sem semente privada nem mão dos rivais', () => {
     const mensagens: MensagemServidor[] = [];
     const sessao = new SessaoLocal(
       { nome: 'Ana', bots: 1, sementes: { mapa: 17, jogo: 23 } },
@@ -42,7 +43,7 @@ describe('autoridade no aparelho', () => {
         bots: 3,
         estilo: 'passagem',
         niveisBots: { 1: 'facil', 2: 'dificil' },
-        sementes: { mapa: 17, jogo: 23 },
+        sementeMapa: 17,
       },
       ['Bento', 'Marina', 'Tomé'],
       (m) => mensagens.push(m),
@@ -52,6 +53,11 @@ describe('autoridade no aparelho', () => {
     if (inicio?.tipo !== 'bemVindo') throw new Error('fotografiaAusente');
     expect(inicio.visao?.regras.versao).toBe(resolverRegrasAtuais('classico').versao);
     expect(inicio.visao?.mapa.opcoes?.estilo).toBe('passagem');
+    expect(inicio.sala.config.mapa.opcoes?.sementeMapa).toBe(17);
+    expect(inicio.sala.niveisBotDisponiveis).toEqual(['facil', 'normal', 'dificil']);
+    expect(inicio.geografia).toEqual(
+      gerarPrevia({ mapa: 'pequeno', estilo: 'passagem', sementeMapa: 17 }),
+    );
     expect(inicio.sala.assentos.map((a) => a.nivelBot)).toEqual([
       undefined,
       'facil',

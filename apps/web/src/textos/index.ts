@@ -236,6 +236,8 @@ export const frasesErros: Readonly<Record<string, string>> = {
   semAcaoPadrao: 'Escolha uma das opções disponíveis para continuar.',
   comandoDesconhecido: 'Essa ação não é reconhecida nesta edição do jogo.',
   configuracaoInvalida: 'A configuração da sala não é válida. Revise mapa, jogadores e módulos.',
+  botDificilIndisponivel:
+    'Difícil está disponível só em “Jogar neste aparelho” por enquanto. Escolha Fácil ou Normal.',
   sementesInvalidas: 'Não foi possível preparar este mapa. Inicie uma nova partida.',
   quantidadeJogadoresInvalida: 'A sala precisa de dois a quatro jogadores para começar.',
   jogadoresInvalidos: 'A lista de jogadores não é válida. Reabra a sala.',

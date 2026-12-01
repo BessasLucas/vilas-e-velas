@@ -97,10 +97,12 @@ Regras:
 
 - Criar, entrar por código, sair, trocar de assento e de cor, anfitrião expulsar, anfitrião iniciar.
 - Quem sai da sala libera a vaga. Se o anfitrião sai, o mais antigo vira anfitrião; se a sala esvazia, é encerrada.
-- O anfitrião configura mapa, estilo (`mapa.opcoes.estilo`), módulos e relógio; pode preencher vagas com bots e alterar o nível de cada bot nativo pela ação `configurarBot`. O protocolo admite `facil`, `normal` e `dificil`; omissão usa `normal`. Os seletores de estilo e nível na tela ficam para outra tarefa.
+- O anfitrião configura mapa, estilo (`mapa.opcoes.estilo`), módulos e relógio; pode preencher vagas com bots e alterar o nível de cada bot nativo pela ação `configurarBot`. O protocolo admite `facil`, `normal` e `dificil`; omissão usa `normal`. O servidor aceita `dificil` somente com `BOT_DIFICIL="ligado"`. A variável é opcional e desligada por padrão; nenhum arquivo de configuração publicado é alterado para habilitá-la. `preencherBots`/`configurarBot` recusam esse nível com `botDificilIndisponivel` quando desabilitado, sem alteração parcial nem conversão silenciosa. Iniciar uma sala ainda configurada com difícil após desligar a variável também é recusado. Partidas já iniciadas conservam seus níveis.
 - Novas salas usam `resolverRegrasAtuais('classico')` e estilo `sorteado`; partidas existentes preservam a edição gravada. O conteúdo resolve os seis estilos, e o motor executa o sorteio reproduzível.
 - Níveis são metadados dos assentos na sala, persistidos no `meta` do objeto. O motor recebe somente `{id, bot}`; substitutos por ausência/desistência sempre usam nível normal. O adaptador usa `ORCAMENTO_SERVIDOR`, e o transporte local usa `ORCAMENTO_LOCAL`, ambos de `@vivelas/bots`. A estratégia só recebe visão redigida e ações legais.
-- O estilo acompanha a configuração JSON em `partidas.opcoes`; não há alteração de esquema D1.
+- A sala publica `niveisBotDisponiveis` conforme o ambiente atual: fácil/normal ou fácil/normal/difícil. O custo medido do difícil (~500 ms de CPU por decisão) excede o orçamento publicado (~10 ms); a autorização exige decisão explícita de operação. Os testes habilitam a variável somente na configuração do pool, com casos adicionais para ausência e valores diferentes de `ligado`.
+- O anfitrião configura `mapa.opcoes.sementeMapa`, uint32 público. Sem valor inicial, o servidor sorteia; reconfiguração sem valor conserva o mapa. Todos recebem a semente resolvida, junto de tamanho e estilo, no HTTP da sala e em `sala`/`bemVindo`. O início usa exatamente essa semente no motor. A prévia do cliente usa o mesmo gerador, sem controlar a semente privada do jogo. Salas antigas expõem sua semente persistida quando lidas; o RNG privado não muda.
+- Estilo e semente pública acompanham a configuração JSON em `partidas.opcoes`; não há alteração de esquema D1.
 - Limites de jogadores vêm do conjunto de regras.
 
 ### Relógio, presença e abandono
@@ -151,7 +153,7 @@ Servidor → cliente: `bemVindo { assento, sala, visao, acoes, prazos, n }`, `sa
 3. Reenvio do mesmo comando não aplica duas vezes.
 4. Relógio: prazo estourado aplica a ação padrão; três faltas trocam por bot; jogador que volta reassume.
 5. Sala: sair libera vaga, anfitrião é transferido, sala vazia é encerrada.
-6. Segredo: nenhuma mensagem enviada a um assento contém mão, cartas ou sementes de outro.
+6. Segredo: nenhuma mensagem enviada a um assento contém mão ou cartas de outro, semente do jogo, RNG ou baralho. A semente do mapa é pública; prévia, início e reconexão conservam o mesmo valor.
 7. Reconstrução: apagar o instantâneo e repetir os comandos devolve o mesmo estado.
 8. Identidade: JWT ausente, expirado, com `aud` errado ou assinatura inválida é recusado.
 9. Aparelho: atributos e renovação do cookie, mesmo navegador conserva usuário, navegadores diferentes não compartilham usuário; cookies inválidos ou desconhecidos criam visitante novo.

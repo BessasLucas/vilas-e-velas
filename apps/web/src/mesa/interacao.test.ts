@@ -192,11 +192,11 @@ describe('interações da mesa com o DOM e resposta assíncrona', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Recusar' }));
     await act(async () => transporte.responder());
     expect(container.querySelector('.vez')?.textContent).toContain('Bento');
-    expect(container.querySelector('.vez')?.textContent).toContain('negociando uma troca');
+    expect(container.querySelector('.vez')?.textContent).toContain('Aguardando Bento decidir');
     expect(container.querySelector('.barra-mesa .brasao')?.getAttribute('style')).toContain(
       armazem.getSnapshot().sala!.assentos[1]!.cor,
     );
-    expect(screen.getByTestId('acao-principal').textContent).toBe('Vez de Bento');
+    expect(screen.getByTestId('acao-principal').textContent).toBe('Aguardando Bento decidir');
     expect(screen.getByTestId('acao-principal').tagName).toBe('DIV');
     armazem.fechar();
   });

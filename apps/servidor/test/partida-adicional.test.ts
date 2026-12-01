@@ -75,7 +75,7 @@ it('configura mapa, módulos e relógio, atribui aparências, expulsa e troca as
   const config = {
     ...structuredClone(CONFIG_SALA_PADRAO),
     vagas: 2,
-    mapa: { id: 'medio' },
+    mapa: { id: 'medio', opcoes: { sementeMapa: salaBots.config.mapa.opcoes!.sementeMapa! } },
     regras: { ...CONFIG_SALA_PADRAO.regras, modulos: ['contratos'] },
     relogio: { ...CONFIG_SALA_PADRAO.relogio, decisaoMs: 12_345 },
   };

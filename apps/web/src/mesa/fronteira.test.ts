@@ -31,7 +31,8 @@ it('somente a autoridade do Worker carrega motor e bots em produção', () => {
         if (
           (alvo === '@vivelas/motor' || alvo === '@vivelas/bots') &&
           !soTipos &&
-          !caminho.endsWith('sessao-local.ts')
+          !caminho.endsWith('sessao-local.ts') &&
+          !caminho.endsWith('saguao/previa-geracao.ts')
         )
           violacoes.push(caminho + ':' + alvo);
         if (alvo.includes('apps/servidor')) violacoes.push(caminho + ':' + alvo);

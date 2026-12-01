@@ -22,6 +22,10 @@ export const nomesCenarios = [
   'recurso',
   'safra',
   'troca',
+  'negociacaoRecusada',
+  'negociacaoAceita',
+  'negociarRecusas',
+  'negociarAceite',
   'fim',
   'espera',
 ] as const;
@@ -102,10 +106,11 @@ function sala(estado: Estado, espera = false): SalaPublica {
     codigo: 'ABCD234',
     estado: espera ? 'sala' : estado.fase === 'fim' ? 'encerrada' : 'em_jogo',
     anfitriao: usuario,
+    niveisBotDisponiveis: ['facil', 'normal'],
     config: {
       ...CONFIG_SALA_PADRAO,
       regras: estado.regras,
-      mapa: estado.mapa,
+      mapa: { ...estado.mapa, opcoes: { ...estado.mapa.opcoes, sementeMapa: estado.sementeMapa } },
       vagas: 3,
     },
     assentos: nomes.map((nome, assento) => ({
@@ -189,11 +194,33 @@ export function criarCenario(nome: NomeCenario): Cenario {
       eventos,
     );
   }
+  if (nome === 'negociacaoRecusada' || nome === 'negociacaoAceita') {
+    estado = executar(
+      estado,
+      { jogador: 0, tipo: 'proporTroca', oferta: { madeira: 2 }, pedido: { pedra: 1 } },
+      eventos,
+    );
+    for (const jogador of [1, 2])
+      estado = executar(
+        estado,
+        { jogador, tipo: 'responderTroca', aceita: nome === 'negociacaoAceita' && jogador === 1 },
+        eventos,
+      );
+  }
   if (nome === 'fim') {
     estado.turno = 45;
+    estado.modulos.estatisticas.historicoPontos = [
+      [2, 2, 2],
+      [3, 2, 2],
+      [4, 3, 3],
+      [6, 4, 3],
+      [8, 5, 4],
+    ];
     estado.modulos.contratos!.jogadores[0]!.pontos = classicoV1.definicoes.base.pontos.vitoria;
     estado = executar(estado, { jogador: 0, tipo: 'comprarCarta' }, eventos);
   }
+  if (nome === 'acoes' || nome === 'fim')
+    estado.modulos.estatisticas.rolagens = [1, 2, 3, 4, 5, 8, 6, 4, 3, 2, 1];
   return {
     estado,
     assento,
@@ -208,7 +235,7 @@ export class TransporteCenario implements Transporte {
   private ouvintes = new Set<Receber>();
   private conexoes = new Set<(estado: EstadoConexao) => void>();
   private sequencia = 0;
-  constructor(nome: NomeCenario) {
+  constructor(private nome: NomeCenario) {
     this.cenario = criarCenario(nome);
   }
   conectar(): void {
@@ -225,6 +252,7 @@ export class TransporteCenario implements Transporte {
     });
   }
   trocarCenario(nome: NomeCenario): void {
+    this.nome = nome;
     this.cenario = criarCenario(nome);
     // Uma nova fotografia de fase permite testar a interrupção de uma escolha anterior.
     this.publicar(this.cenario.mensagem);
@@ -249,6 +277,35 @@ export class TransporteCenario implements Transporte {
         acoes: mensagem.acoes,
         prazos: mensagem.prazos,
       });
+      // Rivais determinísticos exclusivos desta bancada: a proposta e cada resposta
+      // atravessam aplicar; o roteiro continua enviando a proposta pelos controles.
+      if (
+        comando.tipo === 'proporTroca' &&
+        (this.nome === 'negociarRecusas' || this.nome === 'negociarAceite')
+      ) {
+        for (const jogador of [1, 2]) {
+          const respostas: Evento[] = [];
+          this.cenario.estado = executar(
+            this.cenario.estado,
+            {
+              jogador,
+              tipo: 'responderTroca',
+              aceita: this.nome === 'negociarAceite' && jogador === 1,
+            },
+            respostas,
+          );
+          const resposta = mensagemCenario(this.cenario.estado, this.cenario.assento, respostas);
+          this.publicar({
+            v: 1,
+            tipo: 'avanco',
+            n: resposta.n,
+            eventos: resposta.eventos,
+            visao: resposta.visao!,
+            acoes: resposta.acoes,
+            prazos: resposta.prazos,
+          });
+        }
+      }
     });
     return id;
   }

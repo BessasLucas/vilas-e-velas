@@ -47,7 +47,8 @@ class WorkerNaMemoria implements PortaWorkerLocal {
           );
         });
         this.sessao.iniciar();
-      } else this.sessao.processar(copia.mensagem);
+      } else if (copia.tipo === 'desfazer') this.sessao.desfazer();
+      else this.sessao.processar(copia.mensagem);
     });
   }
   terminate() {

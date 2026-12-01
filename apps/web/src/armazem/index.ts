@@ -37,6 +37,7 @@ export interface EstadoMesa {
   obrigatoria: AcaoLegal | null;
   enviando: boolean;
   ultimoComando: Comando | null;
+  podeDesfazer: boolean;
 }
 
 const escolhasObrigatorias = new Set([
@@ -45,6 +46,8 @@ const escolhasObrigatorias = new Set([
   'roubar',
   'escolherRecurso',
   'responderTroca',
+  'cancelarTroca',
+  'fecharTroca',
   'ativarTerreno',
 ]);
 
@@ -92,6 +95,7 @@ const estadoInicial = (): EstadoMesa => ({
   obrigatoria: null,
   enviando: false,
   ultimoComando: null,
+  podeDesfazer: false,
 });
 
 export function criarArmazem(transporte: Transporte) {
@@ -99,6 +103,7 @@ export function criarArmazem(transporte: Transporte) {
   const ouvintes = new Set<() => void>();
   let cancelarMensagens: (() => void) | null = null;
   let cancelarConexao: (() => void) | null = null;
+  let cancelarLocal: (() => void) | null = null;
   let envio: {
     id: string | null;
     tipo: string;
@@ -232,6 +237,18 @@ export function criarArmazem(transporte: Transporte) {
       if (cancelarMensagens) return;
       cancelarMensagens = transporte.aoReceber(receber);
       cancelarConexao = transporte.aoConexao((conexao) => atualizar({ conexao }));
+      cancelarLocal =
+        transporte.aoAtualizarLocal?.((atualizacao) => {
+          if (atualizacao.tipo === 'desfazerDisponivel') {
+            atualizar({ podeDesfazer: atualizacao.disponivel });
+          } else {
+            // O cursor local retrocede junto do instantâneo; eventos desfeitos não entram no diário.
+            envio = null;
+            estado = { ...estadoInicial(), conexao: estado.conexao, presenca: estado.presenca };
+            receber(atualizacao.fotografia);
+            atualizar({ animacoes: [] });
+          }
+        }) ?? null;
       transporte.conectar();
     },
     enviar(comando: Comando) {
@@ -249,7 +266,13 @@ export function criarArmazem(transporte: Transporte) {
       return proximoEnvio.id;
     },
     enviarSala(acao: AcaoSala) {
+      if (estado.erro) atualizar({ erro: null });
       transporte.enviarSala(acao);
+    },
+    desfazer() {
+      if (!estado.podeDesfazer || estado.enviando || estado.conexao !== 'conectado') return;
+      atualizar({ podeDesfazer: false, enviando: true, escolha: null, erro: null });
+      transporte.desfazer?.();
     },
     desistir() {
       transporte.desistir();
@@ -276,8 +299,10 @@ export function criarArmazem(transporte: Transporte) {
     fechar() {
       cancelarMensagens?.();
       cancelarConexao?.();
+      cancelarLocal?.();
       cancelarMensagens = null;
       cancelarConexao = null;
+      cancelarLocal = null;
       transporte.fechar();
       envio = null;
       estado = estadoInicial();

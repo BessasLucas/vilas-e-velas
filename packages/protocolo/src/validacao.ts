@@ -92,7 +92,10 @@ const regras = (v: unknown): boolean =>
 const estiloMapa = pertence(Object.keys(estilosMapaV1));
 const nivelBot = pertence(['facil', 'normal', 'dificil']);
 const opcoesMapa = (v: unknown): boolean =>
-  registro(v) && jsonRegistro(v) && opcional(v, 'estilo', (x) => x === 'sorteado' || estiloMapa(x));
+  registro(v) &&
+  exato(v, [], ['estilo', 'sementeMapa']) &&
+  opcional(v, 'estilo', (x) => x === 'sorteado' || estiloMapa(x)) &&
+  opcional(v, 'sementeMapa', (x) => inteiro(x) && x <= 0xffffffff);
 const mapa = (v: unknown): boolean =>
   registro(v) && exato(v, ['id'], ['opcoes']) && texto(v.id) && opcional(v, 'opcoes', opcoesMapa);
 const chavesRelogio = ['decisaoMs', 'trocaMs', 'descarteMs', 'pausaMs', 'abandonoMs', 'botMs'];
@@ -244,14 +247,19 @@ const assento = (v: unknown): boolean =>
   inteiro(v.faltas);
 const sala = (v: unknown): boolean =>
   registro(v) &&
-  exato(v, ['id', 'codigo', 'estado', 'anfitriao', 'config', 'assentos', 'pausada']) &&
+  exato(
+    v,
+    ['id', 'codigo', 'estado', 'anfitriao', 'config', 'assentos', 'pausada'],
+    ['niveisBotDisponiveis'],
+  ) &&
   identificador(v.id) &&
   codigo(v.codigo) &&
   estadoSala(v.estado) &&
   identificador(v.anfitriao) &&
   configSala(v.config) &&
   lista(v.assentos, assento) &&
-  booleano(v.pausada);
+  booleano(v.pausada) &&
+  opcional(v, 'niveisBotDisponiveis', (x) => lista(x, nivelBot));
 const resumo = (v: unknown): boolean =>
   registro(v) &&
   exato(v, ['id', 'codigo', 'estado', 'criadaEm', 'iniciadaEm', 'encerradaEm', 'vencedor']) &&

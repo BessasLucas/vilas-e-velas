@@ -2,6 +2,7 @@ import type { EstadoMesa } from '../armazem';
 import { descreverRecursos, nomeElemento, narrarEvento } from '../textos';
 import { mesaTextos as t, nomesCartas, nomesTecnologias, prazoContrato } from '../textos/mesa';
 import { acoesTextos } from '../textos/acoes';
+import { resumosTextos } from '../textos/resumos';
 import { lista, numero, objeto } from './dados';
 import { Brasao } from './Icones';
 
@@ -19,6 +20,9 @@ export function Placar({ estado }: { estado: EstadoMesa }) {
                 {a?.nome ?? t.jogador}
                 {id === estado.assento && <small> · {t.voce}</small>}
               </strong>
+              {estado.visao?.fase === 'fim' && numero(j.pontosFinais) > numero(j.pontos) && (
+                <small>{resumosTextos.revelados(numero(j.pontosFinais) - numero(j.pontos))}</small>
+              )}
               <small>
                 {numero(j.totalRecursos)} {t.recursosRival} · {numero(j.totalCartas)}{' '}
                 {t.cartasRival}

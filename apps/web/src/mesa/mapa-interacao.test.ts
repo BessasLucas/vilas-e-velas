@@ -99,6 +99,15 @@ describe('gestos e fotografia do mapa no DOM', () => {
     expect(estrada.querySelector('.brasao-ligacao')).toBeNull();
     expect(estrada.querySelector('circle')).toBeNull();
     expect(embarcacao.querySelector('circle')).toBeNull();
+    const alturaRota = () => Number(estrada.querySelector('.arte-rota')?.getAttribute('height'));
+    const alturaBarco = () =>
+      Number(embarcacao.querySelector('.arte-barco')?.getAttribute('height'));
+    // As duas peças escalam no mesmo mundo; a rota fica estreita em todos os níveis.
+    expect(alturaRota() / alturaBarco()).toBeLessThan(0.2);
+    for (const nome of ['Aproximar mapa', 'Afastar mapa', 'Ver todo o arquipélago']) {
+      fireEvent.click(screen.getByRole('button', { name: nome }));
+      expect(alturaRota() / alturaBarco()).toBeLessThan(0.2);
+    }
   });
 
   it('destaca toda a aresta legal e mantém uma faixa de toque de 44 pixels', () => {

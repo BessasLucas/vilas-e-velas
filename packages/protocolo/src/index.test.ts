@@ -196,6 +196,59 @@ describe('fronteira do protocolo', () => {
     }
   });
 
+  it('valida a semente pública do mapa como uint32 e rejeita tentativas de configurar o jogo', () => {
+    for (const sementeMapa of [0, 1, 0xffffffff]) {
+      const mapa = { id: 'grande', opcoes: { estilo: 'ilhasIrmas', sementeMapa } };
+      expect(validarCriarSala({ mapa }).ok).toBe(true);
+      expect(
+        validarMensagemCliente({
+          v: 1,
+          tipo: 'sala',
+          acao: 'configurar',
+          config: { ...config, mapa },
+        }).ok,
+      ).toBe(true);
+      expect(validarRespostaSala({ ...sala, config: { ...config, mapa } }).ok).toBe(true);
+    }
+    for (const sementeMapa of [-1, 0x100000000, 0.5, '123', null]) {
+      const mapa = { id: 'medio', opcoes: { estilo: 'sorteado', sementeMapa } };
+      expect(validarCriarSala({ mapa }).ok).toBe(false);
+      expect(
+        validarMensagemCliente({
+          v: 1,
+          tipo: 'sala',
+          acao: 'configurar',
+          config: { ...config, mapa },
+        }).ok,
+      ).toBe(false);
+    }
+    for (const opcoes of [{ sementeJogo: 1 }, { sementes: { jogo: 1 } }, { jogo: 1 }])
+      expect(validarCriarSala({ mapa: { id: 'pequeno', opcoes } }).ok).toBe(false);
+  });
+
+  it('publica e valida os níveis disponíveis, preservando a leitura de salas antigas', () => {
+    expect(validarRespostaSala(sala).ok).toBe(true);
+    for (const niveisBotDisponiveis of [
+      ['facil', 'normal'],
+      ['facil', 'normal', 'dificil'],
+    ]) {
+      expect(validarRespostaSala({ ...sala, niveisBotDisponiveis }).ok).toBe(true);
+      expect(
+        validarMensagemServidor({ ...bemVindo, sala: { ...sala, niveisBotDisponiveis } }).ok,
+      ).toBe(true);
+    }
+    for (const niveisBotDisponiveis of [null, 'normal', ['impossivel'], [1]])
+      expect(validarRespostaSala({ ...sala, niveisBotDisponiveis }).ok).toBe(false);
+    expect(
+      validarMensagemServidor({
+        v: 1,
+        tipo: 'recusa',
+        id: null,
+        erro: { codigo: 'botDificilIndisponivel' },
+      }).ok,
+    ).toBe(true);
+  });
+
   it('valida todos os retornos HTTP e recusa e-mail ou dados adicionais', () => {
     const usuario = { id, nome: 'Ana' };
     const partida = {
@@ -266,11 +319,22 @@ describe('fronteira do protocolo', () => {
     ).toBe(false);
   });
 
-  it('remove ambas as sementes e mantém a geografia apenas no bem-vindo', () => {
+  it('separa a semente pública da visão dinâmica e mantém segredos fora das mensagens', () => {
     expect(projecao.geografia).toEqual(visao(estado, 0).geografia);
     expect(projecao.visao).not.toHaveProperty('geografia');
     expect(projecao.visao).not.toHaveProperty('sementeMapa');
-    expect(JSON.stringify(bemVindo)).not.toMatch(/"(?:sementeMapa|sementes|rng|baralho)":/);
+    const publica = {
+      ...bemVindo,
+      sala: {
+        ...sala,
+        config: {
+          ...config,
+          mapa: { ...config.mapa, opcoes: { ...config.mapa.opcoes, sementeMapa: 17 } },
+        },
+      },
+    };
+    expect(validarMensagemServidor(publica).ok).toBe(true);
+    expect(JSON.stringify(publica)).not.toMatch(/"(?:sementeJogo|sementes|rng|baralho)":/);
     expect(
       validarMensagemServidor({ ...bemVindo, visao: { ...projecao.visao, sementeMapa: 17 } }).ok,
     ).toBe(false);

@@ -18,7 +18,8 @@ import type {
   ResultadoPartida,
   SalaPublica,
 } from '@vivelas/protocolo';
-import type { ConfigLocal, Receber } from './tipos';
+import type { AtualizacaoLocal, ConfigLocal, Receber } from './tipos';
+import { construcaoDesfazivel } from './desfazer';
 
 /** Autoridade local: este módulo só é carregado pelo Worker em produção. */
 export class SessaoLocal {
@@ -32,15 +33,17 @@ export class SessaoLocal {
   private prazos: Prazo[] = [];
   private encerrada = false;
   private sequenciaBot = 0x12345678;
+  private instantaneo: { estado: Estado; eventos: EventoVisivel[]; id?: string } | null = null;
 
   constructor(
     private readonly config: ConfigLocal,
     nomesBots: readonly string[],
     private readonly receber: Receber,
+    private readonly atualizarLocal: (atualizacao: AtualizacaoLocal) => void = () => {},
   ) {
     const quantidade = (config.bots ?? 3) + 1;
     const sementes = config.sementes ?? {
-      mapa: crypto.getRandomValues(new Uint32Array(1))[0]!,
+      mapa: config.sementeMapa ?? crypto.getRandomValues(new Uint32Array(1))[0]!,
       jogo: crypto.getRandomValues(new Uint32Array(1))[0]!,
     };
     const regras = resolverRegrasAtuais('classico');
@@ -63,10 +66,14 @@ export class SessaoLocal {
       estado: 'em_jogo',
       anfitriao: '00000000000000000000000002',
       pausada: false,
+      niveisBotDisponiveis: ['facil', 'normal', 'dificil'],
       config: {
         ...structuredClone(CONFIG_SALA_PADRAO),
         regras: this.estado.regras,
-        mapa: this.estado.mapa,
+        mapa: {
+          ...this.estado.mapa,
+          opcoes: { ...this.estado.mapa.opcoes, sementeMapa: sementes.mapa },
+        },
         vagas: quantidade,
       },
       assentos: this.estado.jogadores.map((jogador) => ({
@@ -85,18 +92,8 @@ export class SessaoLocal {
 
   iniciar(desde = -1): void {
     this.atualizarPrazos();
-    const fotografia = separarVisao(visao(this.estado, 0));
-    this.receber({
-      v: 1,
-      tipo: 'bemVindo',
-      assento: 0,
-      sala: structuredClone(this.sala),
-      ...fotografia,
-      acoes: acoesLegais(this.estado, 0),
-      prazos: structuredClone(this.prazos),
-      n: this.estado.proximoEvento - 1,
-      eventos: this.eventos.filter((evento) => evento.n > desde),
-    });
+    this.receber(this.fotografia(desde));
+    this.atualizarLocal({ tipo: 'desfazerDisponivel', disponivel: this.instantaneo !== null });
     this.receber({
       v: 1,
       tipo: 'presenca',
@@ -106,6 +103,42 @@ export class SessaoLocal {
         bot: assento.bot,
       })),
     });
+    this.agendarBot();
+  }
+
+  private fotografia(desde = -1): Extract<MensagemServidor, { tipo: 'bemVindo' }> {
+    const fotografia = separarVisao(visao(this.estado, 0));
+    return {
+      v: 1,
+      tipo: 'bemVindo',
+      assento: 0,
+      sala: structuredClone(this.sala),
+      ...fotografia,
+      acoes: acoesLegais(this.estado, 0),
+      prazos: structuredClone(this.prazos),
+      n: this.estado.proximoEvento - 1,
+      eventos: this.eventos.filter((evento) => evento.n > desde),
+    };
+  }
+
+  desfazer(): void {
+    if (this.encerrada || !this.instantaneo) return;
+    const anterior = this.instantaneo;
+    this.instantaneo = null;
+    this.estado = anterior.estado;
+    this.eventos = anterior.eventos;
+    if (anterior.id)
+      this.comandos.set(anterior.id, {
+        v: 1,
+        tipo: 'recusa',
+        id: anterior.id,
+        erro: { codigo: 'acaoIndisponivel' },
+      });
+    if (this.temporizador !== null) clearTimeout(this.temporizador);
+    this.temporizador = null;
+    this.atualizarPrazos();
+    this.atualizarLocal({ tipo: 'restaurarLocal', fotografia: this.fotografia() });
+    this.atualizarLocal({ tipo: 'desfazerDisponivel', disponivel: false });
     this.agendarBot();
   }
 
@@ -128,6 +161,9 @@ export class SessaoLocal {
   }
 
   private executar(comando: Comando, id?: string): void {
+    const antes = this.estado;
+    this.instantaneo = null;
+    this.atualizarLocal({ tipo: 'desfazerDisponivel', disponivel: false });
     const resultado = aplicar(this.estado, comando);
     if (!resultado.ok) {
       const mensagem: MensagemServidor = {
@@ -140,9 +176,17 @@ export class SessaoLocal {
       this.receber(mensagem);
       return;
     }
+    if (construcaoDesfazivel(antes, resultado.estado, comando, resultado.eventos)) {
+      this.instantaneo = {
+        estado: structuredClone(antes),
+        eventos: [...this.eventos],
+        ...(id ? { id } : {}),
+      };
+    }
     this.estado = resultado.estado;
     this.atualizarPrazos();
     this.avancar(resultado.eventos, id);
+    this.atualizarLocal({ tipo: 'desfazerDisponivel', disponivel: this.instantaneo !== null });
   }
 
   private avancar(eventos: Evento[], id?: string): void {

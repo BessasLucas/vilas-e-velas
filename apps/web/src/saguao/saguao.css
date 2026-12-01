@@ -458,3 +458,309 @@
     animation: none;
   }
 }
+
+/* Preparação ocupa a tela; só o conteúdo da folha rola. */
+.saguao-local,
+.saguao-criar,
+.saguao-espera {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+.saguao-local .saguao-topo,
+.saguao-criar .saguao-topo,
+.saguao-espera .saguao-topo {
+  flex: 0 0 auto;
+  padding-block: max(8px, env(safe-area-inset-top)) 8px;
+  padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+}
+.saguao-local > .saguao-painel,
+.saguao-criar > .saguao-painel,
+.saguao-espera > .saguao-painel {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  margin-block: 12px 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.preparacao-formulario {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.preparacao-conteudo,
+.espera-conteudo {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 20px;
+}
+.preparacao-conteudo {
+  flex: 1;
+}
+.preparacao-conteudo > .saguao-nome {
+  margin-block: 20px;
+}
+.preparacao-rodape,
+.espera-rodape {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 12px 20px;
+  border-top: 1px solid var(--saguao-linha);
+  background: #172d25;
+}
+.preparacao-rodape .saguao-acao,
+.espera-rodape > button {
+  width: 100%;
+  margin: 0;
+}
+.espera-rodape p {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.espera-rodape p:last-child {
+  margin: 0;
+  font-size: 14px;
+}
+.saguao .preparacao-ajuda {
+  font-size: 14px;
+  line-height: 1.4;
+  color: #dce0cf;
+  margin: 8px 0 0;
+}
+.preparacao-mapa {
+  min-width: 0;
+}
+.preparacao-desenho {
+  width: 100%;
+  aspect-ratio: 1.8;
+  display: grid;
+  place-items: center;
+  border: 1px solid #c4ad754a;
+  border-radius: 4px;
+  margin-top: 14px;
+  overflow: hidden;
+  background: #112c34;
+}
+.preparacao-desenho svg {
+  width: 100%;
+  height: 100%;
+  max-height: 260px;
+  padding: 8px;
+}
+.preparacao-desenho p {
+  text-align: center;
+  padding: 12px;
+  margin: 0;
+}
+.preparacao-codigo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.preparacao-codigo input {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+.preparacao-codigo input[aria-invalid='true'] {
+  border-color: #ffba9d;
+}
+.saguao .preparacao-bots {
+  border-block: 1px solid var(--saguao-linha);
+  padding-block: 12px;
+  gap: 12px;
+}
+.espera-mapa {
+  margin-top: 24px;
+  border-top: 1px solid var(--saguao-linha);
+  padding-top: 20px;
+}
+.espera-tripulacao li {
+  display: block;
+}
+.espera-jogador {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.espera-tripulacao .preparacao-nivel {
+  margin-top: 8px;
+}
+.espera-tripulacao .preparacao-nivel label {
+  grid-template-columns: minmax(0, 1fr) minmax(110px, 1fr);
+  align-items: center;
+  font-size: 12px;
+  gap: 8px;
+}
+.espera-tripulacao .preparacao-nivel .preparacao-ajuda {
+  font-size: 14px;
+}
+.espera-preencher {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.espera-brasao {
+  background: var(--cor-jogador);
+  color: var(--contraste-brasao);
+  border-color: #f6e6be;
+  text-shadow: none;
+}
+.espera-brasao svg {
+  width: 32px;
+  height: 32px;
+}
+.espera-cores button,
+.espera-cores button[aria-pressed='true'],
+.espera-cores button:hover:not(:disabled) {
+  position: relative;
+  flex: 0 0 44px;
+  background: var(--cor-jogador);
+  color: var(--contraste-brasao);
+  border: 2px solid #f6e6be;
+  box-shadow: none;
+}
+.espera-cores button[aria-pressed='true'] {
+  outline: 2px solid #f6e6be;
+  outline-offset: 2px;
+}
+.espera-cores button:disabled {
+  opacity: 1;
+}
+.espera-cores button[data-ocupado='true'] {
+  border-style: dashed;
+}
+.espera-cores button svg {
+  display: block;
+  width: 30px;
+  height: 30px;
+  margin-inline: auto;
+}
+.espera-cor-ocupada {
+  position: absolute;
+  right: 0;
+  bottom: -2px;
+  font-size: 18px;
+  line-height: 1;
+  background: #15261f;
+  color: #fff;
+  border-radius: 2px;
+}
+.saguao .espera-editar {
+  padding: 0;
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 560px;
+  max-height: 90dvh;
+  border: 1px solid #c4ad75;
+  border-radius: 16px 16px 0 0;
+  background: #172d25;
+  color: var(--saguao-texto);
+  overflow: hidden;
+}
+.espera-editar[open] {
+  display: flex;
+  flex-direction: column;
+}
+.espera-editar::backdrop {
+  background: #061412b8;
+}
+.espera-editar > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--saguao-linha);
+}
+.espera-editar h2 {
+  margin: 0;
+}
+.espera-editar > header button {
+  width: 44px;
+  padding: 0;
+  font-size: 24px;
+}
+.espera-editar-conteudo {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 20px 20px;
+}
+.espera-editar > button {
+  flex: 0 0 auto;
+  width: calc(100% - 32px);
+  margin: 12px 16px max(12px, env(safe-area-inset-bottom));
+}
+@media (min-width: 900px) {
+  .saguao-local > .saguao-painel,
+  .saguao-criar > .saguao-painel,
+  .saguao-espera > .saguao-painel {
+    width: min(100% - 64px, 1000px);
+    margin-block: 24px 12px;
+  }
+  .saguao-configuracao:has(> .preparacao-mapa) {
+    grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr);
+    column-gap: 32px;
+  }
+  .saguao-configuracao:has(> .preparacao-mapa) > .preparacao-mapa {
+    grid-column: 1;
+    grid-row: 1 / span 7;
+  }
+  .saguao-configuracao:has(> .preparacao-mapa) > :not(.preparacao-mapa) {
+    grid-column: 2;
+  }
+  .espera-conteudo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 1fr);
+    gap: 32px;
+  }
+  .espera-mapa {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .espera-rodape {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  .espera-rodape > button,
+  .preparacao-rodape .saguao-acao {
+    width: 320px;
+    margin-left: auto;
+  }
+  .espera-rodape p {
+    margin: 0;
+    font-size: 14px;
+  }
+  .saguao .espera-editar {
+    inset: 0 0 0 auto;
+    height: 100dvh;
+    max-height: 100dvh;
+    width: 384px;
+    border-radius: 0;
+  }
+  .espera-editar-conteudo {
+    flex: 1;
+  }
+  .espera-editar .saguao-configuracao:has(> .preparacao-mapa) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .espera-editar .saguao-configuracao:has(> .preparacao-mapa) > * {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}

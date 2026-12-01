@@ -330,7 +330,7 @@ describe('PartidaDO no runtime Workers e SQLite reais', () => {
     for (const cliente of mesa.clientes) {
       for (const mensagem of cliente.historico) {
         const serializado = JSON.stringify(mensagem);
-        for (const segredo of ['"rng":', '"sementes":', '"sementeMapa":', '"baralho":', '"email":'])
+        for (const segredo of ['"rng":', '"sementes":', '"sementeJogo":', '"baralho":', '"email":'])
           expect(serializado).not.toContain(segredo);
       }
     }
