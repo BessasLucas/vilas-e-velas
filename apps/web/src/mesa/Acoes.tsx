@@ -17,6 +17,8 @@ import {
 import { lista, numero, objeto, parametroMapa } from './dados';
 import { Brasao, IconeRecurso } from './Icones';
 import { formularioValido } from './escolhas';
+import { textoCarta, textoTecnologia } from '../textos/cartas';
+import './cartas.css';
 import { acoesDisponiveis } from './escolhas';
 export { formularioValido } from './escolhas';
 import {
@@ -490,6 +492,14 @@ export function FormularioAcao({
     proposta = objeto(objeto(visao.modulos.comercio).proposta);
   const proponente = assentos?.find((p) => p.assento === proposta.de);
   const podeAceitar = acao.alvos?.aceita?.includes(true) ?? false;
+  /** O poder da carta ou da tecnologia, para escolher sabendo o que cada uma faz. */
+  function detalhe(k: string, v: Json): string {
+    const base = resolverRegras(visao.regras).definicoes.base;
+    if (k === 'carta')
+      return textoCarta(String(objeto(lista(eu?.cartas)[Number(v)]).tipo), base).poder;
+    if (k === 'tecnologia') return textoTecnologia(String(v), base).poder;
+    return '';
+  }
   function rotulo(k: string, v: Json) {
     if (k === 'vitima' || k === 'parceiro') return nomes[Number(v)] ?? t.jogador;
     if (k === 'carta') {
@@ -651,7 +661,7 @@ export function FormularioAcao({
                     key={i}
                     type="button"
                     aria-pressed={params[k] === v}
-                    className={params[k] === v ? 'escolhido' : ''}
+                    className={`${params[k] === v ? 'escolhido' : ''} ${detalhe(k, v) ? 'com-detalhe' : ''}`}
                     data-parametro={k}
                     data-valor={JSON.stringify(v)}
                     onClick={() => alterar({ ...params, [k]: v })}
@@ -660,6 +670,7 @@ export function FormularioAcao({
                       <IconeRecurso recurso={String(v)} />
                     )}{' '}
                     {rotulo(k, v)}
+                    {detalhe(k, v) && <small className="opcao-detalhe">{detalhe(k, v)}</small>}
                   </button>
                 ))}
               </div>

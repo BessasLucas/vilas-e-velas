@@ -1,9 +1,10 @@
 import type { EstadoMesa } from '../armazem';
 import { descreverRecursos, nomeElemento, narrarEvento } from '../textos';
-import { mesaTextos as t, nomesCartas, nomesTecnologias, prazoContrato } from '../textos/mesa';
+import { mesaTextos as t, prazoContrato } from '../textos/mesa';
 import { acoesTextos } from '../textos/acoes';
 import { resumosTextos } from '../textos/resumos';
 import { lista, numero, objeto } from './dados';
+import { CartaVisual, cartasDaMao, tecnologiasDaMao } from './Cartas';
 import { Brasao } from './Icones';
 
 export function Placar({ estado }: { estado: EstadoMesa }) {
@@ -55,25 +56,30 @@ export function Diario({ estado }: { estado: EstadoMesa }) {
   );
 }
 export function MaoDetalhada({ estado }: { estado: EstadoMesa }) {
-  const eu = estado.visao?.jogadores.find((j) => j.id === estado.assento);
+  const cartas = cartasDaMao(estado),
+    tecnologias = tecnologiasDaMao(estado);
   return (
     <div className="mao-detalhada">
       <p>{t.seguros}</p>
-      <h3>{t.cartas}</h3>
-      {lista(eu?.cartas).length ? (
-        <ul>
-          {lista(eu?.cartas).map((c, i) => (
-            <li key={i}>{nomesCartas[String(objeto(c).tipo)] ?? t.carta}</li>
+      <h3>{t.cartasDeAcao}</h3>
+      {cartas.length ? (
+        <ul className="cartas-grade">
+          {cartas.map((c) => (
+            <li key={c.indice}>
+              <CartaVisual texto={c.texto} tipo={c.tipo} situacao={c.situacao} pronta={c.pronta} />
+            </li>
           ))}
         </ul>
       ) : (
         <p>{t.cartasVazias}</p>
       )}
       <h3>{t.tecnologias}</h3>
-      {lista(eu?.tecnologias).length ? (
-        <ul>
-          {lista(eu?.tecnologias).map((c, i) => (
-            <li key={i}>{nomesTecnologias[String(c)] ?? nomeElemento(String(c))}</li>
+      {tecnologias.length ? (
+        <ul className="cartas-grade">
+          {tecnologias.map((texto, i) => (
+            <li key={i}>
+              <CartaVisual texto={texto} tipo="tecnologia" />
+            </li>
           ))}
         </ul>
       ) : (
