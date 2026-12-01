@@ -909,26 +909,26 @@ function DesenhoLigacao({
         y1="0"
         y2="0"
         stroke="#13251f"
-        strokeWidth="17"
+        strokeWidth="9"
         strokeLinecap="round"
       />
       <image
         className="arte-rota"
         href={pecaSrc('rota', dono, densidade)}
         x={-comprimento / 2}
-        y="-8"
+        y="-4"
         width={comprimento}
-        height="16"
+        height="8"
         preserveAspectRatio="none"
       />
       <line
         className="filete-jogador"
         x1={-comprimento / 2}
         x2={comprimento / 2}
-        y1="6"
-        y2="6"
+        y1="3"
+        y2="3"
         stroke={cor}
-        strokeWidth="3"
+        strokeWidth="1.5"
         strokeDasharray={[undefined, '9 3', '2 3', '10 3 2 3', '4 3', '12 3 4 3'][dono % 6]}
         strokeLinecap="round"
       />

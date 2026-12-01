@@ -19,10 +19,13 @@ import { Mapa } from './Mapa';
 import type { InformacaoMapa, LugarMapa } from './Mapa';
 import { Custo, FormularioAcao, ListaAcoes, formularioValido } from './Acoes';
 import { Diario, MaoDetalhada, Modulos, Placar } from './Paineis';
+import { EstatisticaDados, GraficoPontos, ResumoJogadores } from './Resumos';
+import { resumosTextos } from '../textos/resumos';
 import { Brasao, IconeRecurso, Marca } from './Icones';
 import { numero, objeto, parametroMapa } from './dados';
 import { iniciarEscolha, selecionarLugar, comandoDaEscolha } from './escolhas';
 import './mesa.css';
+import './resumos.css';
 
 type Painel = '' | 'acoes' | 'placar' | 'historico' | 'mao' | 'lugares' | 'informacao';
 export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void }) {
@@ -71,14 +74,19 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
         p = painel.getBoundingClientRect();
       if (!m.width || !m.height) return;
       const sobrepoe = aberta && p.left < m.right && p.right > m.left && p.top < m.bottom;
+      const resumo = mapa.querySelector('.resumo-jogadores')?.getBoundingClientRect();
+      const topoLivre = resumo && resumo.height ? Math.max(0, resumo.bottom - m.top + 8) : 0;
       const proxima = {
         x: 0,
-        y: 0,
+        y: topoLivre,
         largura: m.width,
-        altura: Math.max(0, (sobrepoe ? Math.max(m.top, p.top) : m.bottom) - m.top),
+        altura: Math.max(0, (sobrepoe ? Math.max(m.top, p.top) : m.bottom) - m.top - topoLivre),
       };
       setAreaLivre((atual) =>
-        atual && atual.largura === proxima.largura && atual.altura === proxima.altura
+        atual &&
+        atual.largura === proxima.largura &&
+        atual.altura === proxima.altura &&
+        atual.y === proxima.y
           ? atual
           : proxima,
       );
@@ -295,6 +303,11 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
         </div>
       )}
       <section ref={palco} className="palco" inert={v.fase === 'fim'}>
+        <ResumoJogadores
+          estado={estado}
+          aoAbrir={() => setPainel('placar')}
+          bloqueado={!!obrigatoria}
+        />
         <Mapa
           assento={estado.assento}
           {...(areaLivre ? { areaLivre } : {})}
@@ -381,10 +394,14 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
         </header>
         <div className="folha-conteudo">
           {painelEfetivo === 'historico' ? (
-            <Diario estado={estado} />
+            <>
+              <EstatisticaDados estado={estado} />
+              <Diario estado={estado} />
+            </>
           ) : painelEfetivo === 'placar' ? (
             <>
               <Placar estado={estado} />
+              <EstatisticaDados estado={estado} />
               <Modulos estado={estado} />
             </>
           ) : painelEfetivo === 'mao' ? (
@@ -530,6 +547,11 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
               {estado.enviando ? t.aguardandoServidor : principal}
             </button>
           )}
+          {estado.podeDesfazer && !estado.enviando && (
+            <button className="desfazer-construcao" onClick={() => armazem.desfazer()}>
+              <span aria-hidden="true">↶</span> {resumosTextos.desfazer}
+            </button>
+          )}
           <button
             className="mais-acoes"
             aria-label={t.mais}
@@ -568,14 +590,18 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
           <Marca />
           <p className="sobrelinha">{t.fim}</p>
           <h1 id="fim-titulo">{ganhou(nomes[v.vencedor ?? 0] ?? t.jogador)}</h1>
-          <Placar estado={estado} />
+          <div className="fim-resumo">
+            <Placar estado={estado} />
+            <GraficoPontos estado={estado} />
+            <details className="diario-final">
+              <summary>{t.historico}</summary>
+              <EstatisticaDados estado={estado} />
+              <Diario estado={estado} />
+            </details>
+          </div>
           <button className="primario" onClick={aoSair}>
             {t.jogarNovamente}
           </button>
-          <details className="diario-final">
-            <summary>{t.historico}</summary>
-            <Diario estado={estado} />
-          </details>
         </section>
       )}
     </main>

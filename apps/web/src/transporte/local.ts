@@ -1,11 +1,11 @@
-import type { MensagemCliente, MensagemServidor } from '@vivelas/protocolo';
+import type { MensagemCliente } from '@vivelas/protocolo';
 import { nomesBots } from '../textos';
 import { TransporteBase } from './base';
-import type { ConfigLocal, PedidoWorker } from './tipos';
+import type { AtualizacaoLocal, ConfigLocal, PedidoWorker, RespostaWorker } from './tipos';
 
 /** Porta mínima; os testes conectam a sessão real sem precisar abrir um Worker. */
 export interface PortaWorkerLocal {
-  onmessage: ((evento: MessageEvent<MensagemServidor>) => void) | null;
+  onmessage: ((evento: MessageEvent<RespostaWorker>) => void) | null;
   onerror: ((evento: ErrorEvent) => void) | null;
   postMessage(pedido: PedidoWorker): void;
   terminate(): void;
@@ -13,6 +13,7 @@ export interface PortaWorkerLocal {
 
 export class TransporteLocal extends TransporteBase {
   private worker: PortaWorkerLocal | null = null;
+  private ouvintesLocais = new Set<(atualizacao: AtualizacaoLocal) => void>();
 
   constructor(
     private readonly config: ConfigLocal,
@@ -26,7 +27,11 @@ export class TransporteLocal extends TransporteBase {
     if (this.worker) return;
     this.mudarConexao('conectando');
     this.worker = this.criarWorker();
-    this.worker.onmessage = (evento: MessageEvent<MensagemServidor>) => {
+    this.worker.onmessage = (evento: MessageEvent<RespostaWorker>) => {
+      if (evento.data.tipo === 'desfazerDisponivel' || evento.data.tipo === 'restaurarLocal') {
+        for (const receber of this.ouvintesLocais) receber(evento.data);
+        return;
+      }
       if (evento.data.tipo === 'bemVindo') this.mudarConexao('conectado');
       this.publicar(evento.data);
     };
@@ -41,6 +46,15 @@ export class TransporteLocal extends TransporteBase {
   protected transmitir(mensagem: MensagemCliente): void {
     const pedido: PedidoWorker = { tipo: 'mensagem', mensagem };
     this.worker?.postMessage(pedido);
+  }
+
+  desfazer(): void {
+    this.worker?.postMessage({ tipo: 'desfazer' });
+  }
+
+  aoAtualizarLocal(receber: (atualizacao: AtualizacaoLocal) => void): () => void {
+    this.ouvintesLocais.add(receber);
+    return () => this.ouvintesLocais.delete(receber);
   }
 
   fechar(): void {

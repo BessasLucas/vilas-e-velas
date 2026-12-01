@@ -102,10 +102,11 @@ function sala(estado: Estado, espera = false): SalaPublica {
     codigo: 'ABCD234',
     estado: espera ? 'sala' : estado.fase === 'fim' ? 'encerrada' : 'em_jogo',
     anfitriao: usuario,
+    niveisBotDisponiveis: ['facil', 'normal'],
     config: {
       ...CONFIG_SALA_PADRAO,
       regras: estado.regras,
-      mapa: estado.mapa,
+      mapa: { ...estado.mapa, opcoes: { ...estado.mapa.opcoes, sementeMapa: estado.sementeMapa } },
       vagas: 3,
     },
     assentos: nomes.map((nome, assento) => ({
@@ -191,9 +192,18 @@ export function criarCenario(nome: NomeCenario): Cenario {
   }
   if (nome === 'fim') {
     estado.turno = 45;
+    estado.modulos.estatisticas.historicoPontos = [
+      [2, 2, 2],
+      [3, 2, 2],
+      [4, 3, 3],
+      [6, 4, 3],
+      [8, 5, 4],
+    ];
     estado.modulos.contratos!.jogadores[0]!.pontos = classicoV1.definicoes.base.pontos.vitoria;
     estado = executar(estado, { jogador: 0, tipo: 'comprarCarta' }, eventos);
   }
+  if (nome === 'acoes' || nome === 'fim')
+    estado.modulos.estatisticas.rolagens = [1, 2, 3, 4, 5, 8, 6, 4, 3, 2, 1];
   return {
     estado,
     assento,

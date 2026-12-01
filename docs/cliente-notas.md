@@ -1,5 +1,19 @@
 # Notas do cliente — T3
 
+## T8 — preparação e recursos da mesa
+
+Implementados estilos, níveis por bot, prévia/código público, estatística, evolução/final revelado, faixa compacta de jogadores, desfazer local e ajustes de cor/rotas/avisos. O mapa é gerado pelo motor em Worker separado; não houve mudança em regras, conteúdo, motor, legado ou `wrangler.jsonc`, nem dependência nova.
+
+O roteiro completo online fixa pela tela Terra Firme e código H (semente de mapa 17); a sorte privada continua independente. Há também roteiro celular com toque × computador com mouse. O jogador do roteiro observa fotografias públicas, escolhe com a estratégia normal e executa intenções exclusivamente nos controles da tela. O limite de 2.500 comandos e a exigência de vitória permanecem.
+
+Os roteiros T8 verificam estilos/níveis, Difícil online desabilitado, igualdade de prévias em duas sessões, estatísticas, final e desfazer, além de dimensões dos controles e ausência de rolagem da página. O roteiro de referências grava preparação, espera/prévia, estatística e resumo final em 375×812 e 1280×800 em `apps/web/test/referencias/`.
+
+Verificação final: `npm run verificar` passou inteiro, com formato, tipos, lint e **536 testes aprovados** (467 Vitest, 3 de imagens, 47 do servidor e 19 herdados). Dois ensaios optativos de medição continuam ignorados na suíte comum. `npm run build:web` passou; o catálogo Playwright reconhece **27 roteiros**. Quatro simulações do jogador do roteiro, com mapa fixo e sementes privadas distintas, chegaram à vitória antes de 2.500 comandos. A regressão de estilo/código enviados antes da confirmação da sala também foi reproduzida e corrigida.
+
+**Navegador e PNG pendentes:** Chromium não foi executado nesta tarefa, conforme a instrução do revisor sobre o sandbox. As capturas existentes não foram apresentadas como novas. Executar `npm run test:e2e` para validar interação, enquadramento, fluidez e gerar as referências. Testes de DOM e geometria não comprovam a aparência real. Também permanece sem causa específica o aviso de ação que o motor omite completamente: expor essa causa exigiria trabalho no motor, fora do limite autorizado nesta tarefa.
+
+---
+
 ## Revisão T3.2 — 30/11/2026
 
 ### Causa confirmada e correção

@@ -1,5 +1,5 @@
 import type { AcaoLegal, Json } from '@vivelas/motor';
-import { nomeRecurso } from './index';
+import { nomeAcao, nomeRecurso } from './index';
 
 export const acoesTextos = {
   construir: 'Construir',
@@ -15,7 +15,11 @@ export const acoesTextos = {
   recebo: 'Recebo',
   escolherEntrega: 'Escolha o recurso que entrega',
   escolherRecebimento: 'Escolha o recurso que recebe',
-  semOpcao: 'Sem opção disponível agora',
+  semOpcao: 'Nenhuma ação deste grupo nesta decisão',
+  antesDosDados: 'Só depois de rolar os dados',
+  antesDaVez: 'Aguarde a sua vez',
+  escolhaPendente: 'Conclua a escolha em andamento',
+  indisponivel: (nome: string) => `${nome} não está disponível nesta decisão`,
   semCarta: 'Nenhuma carta disponível para jogar',
   semContrato: 'Nenhuma entrega disponível agora',
   semPesquisa: 'Nenhuma pesquisa disponível agora',
@@ -69,9 +73,15 @@ export const conviteEscolha = (parametro: string, tipo?: string): string =>
 export function motivoIndisponivel(acao: AcaoLegal, mao: Record<string, Json>): string | null {
   if (acao.motivo) {
     if (['semLugarLivre', 'semAlvos', 'lugarIndisponivel'].includes(acao.motivo))
-      return acoesTextos.semLugar;
+      return `Sem lugar livre para ${nomeConstrucao(acao)}`;
     if (['limitePecas', 'limiteDePecas'].includes(acao.motivo)) return acoesTextos.limitePecas;
-    if (acao.motivo !== 'recursosInsuficientes') return acoesTextos.semOpcao;
+    if (['dadosNaoRolados', 'precisaRolar', 'antesDeRolar'].includes(acao.motivo))
+      return acoesTextos.antesDosDados;
+    if (['naoSuaVez', 'foraDaVez'].includes(acao.motivo)) return acoesTextos.antesDaVez;
+    if (['escolhaPendente', 'decisaoPendente'].includes(acao.motivo))
+      return acoesTextos.escolhaPendente;
+    if (acao.motivo !== 'recursosInsuficientes')
+      return acoesTextos.indisponivel(nomeConstrucao(acao));
   } else if (acao.pagavel !== false) return null;
   // Ouro pode substituir custos de construção: não reproduzimos essa regra para atribuir a falta.
   if (acao.tipo !== 'trocarBanco' && typeof mao.ouro === 'number' && mao.ouro > 0)
@@ -80,5 +90,26 @@ export function motivoIndisponivel(acao: AcaoLegal, mao: Record<string, Json>): 
     const tenho = typeof mao[recurso] === 'number' ? mao[recurso] : 0;
     return custo > tenho ? [`${custo - tenho} ${nomeRecurso(recurso)}`] : [];
   });
-  return faltam.length ? `Falta ${faltam.join(', ')}` : acoesTextos.semRecursos;
+  const totalFaltante = Object.entries(acao.custo ?? {}).reduce(
+    (soma, [recurso, custo]) =>
+      soma + Math.max(0, custo - (typeof mao[recurso] === 'number' ? mao[recurso] : 0)),
+    0,
+  );
+  return faltam.length
+    ? `${totalFaltante === 1 ? 'Falta' : 'Faltam'} ${new Intl.ListFormat('pt-BR').format(faltam)}`
+    : acoesTextos.semRecursos;
+}
+
+function nomeConstrucao(acao: AcaoLegal): string {
+  if (acao.tipo === 'construirLigacao') return acao.alvos?.peca?.[0] === 'barco' ? 'Barco' : 'Rota';
+  return (
+    (
+      {
+        construirCasa: 'Casa',
+        evoluir: 'Cabeçote',
+        fortificar: 'Bastião',
+        recrutar: 'Sentinela',
+      } as Record<string, string>
+    )[acao.tipo] ?? nomeAcao(acao.tipo)
+  );
 }

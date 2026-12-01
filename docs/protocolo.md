@@ -53,12 +53,13 @@ Resumo público retornado por `GET /api/partidas/ABCD234`:
   "anfitriao":"01K00000000000000000000000",
   "config":{
     "regras":{"id":"classico","versao":2,"modulos":[]},
-    "mapa":{"id":"pequeno","opcoes":{"estilo":"sorteado"}},
+    "mapa":{"id":"pequeno","opcoes":{"estilo":"sorteado","sementeMapa":123456}},
     "vagas":2,
     "relogio":{"decisaoMs":90000,"trocaMs":45000,"descarteMs":45000,"pausaMs":1800000,"abandonoMs":604800000,"botMs":250}
   },
   "assentos":[{"assento":0,"usuario":"01K00000000000000000000000","nome":"Ana","cor":"#C53135","brasao":"ancora","bot":false,"desistiu":false,"faltas":0}],
-  "pausada":false
+  "pausada":false,
+  "niveisBotDisponiveis":["facil","normal"]
 }
 ```
 
@@ -94,7 +95,11 @@ Os resumos de `/api/eu` têm a mesma forma dos itens de histórico. `iniciadaEm`
 | `relogio.abandonoMs` | `604800000`, sem humano conectado; maior que `pausaMs`. |
 | `relogio.botMs` | `250`, intervalo entre decisões automáticas. |
 
-Todos os tempos são inteiros positivos. Sementes não são configuráveis pelo cliente e não aparecem em nenhuma mensagem. Bots usam `criarBot` e a interface `decidir(visao, acoes, sorteio)`. Cada assento de bot pode ter `nivelBot: "facil" | "normal" | "dificil"`; a omissão significa `normal`, inclusive para salas antigas. Humanos substituídos por ausência ou desistência sempre usam `normal`. O nível pertence aos metadados da sala, nunca a `ConfigPartida.jogadores` ou ao estado do motor.
+Todos os tempos são inteiros positivos. A semente do mapa é pública; a semente do jogo permanece privada, conforme o contrato abaixo. Bots usam `criarBot` e a interface `decidir(visao, acoes, sorteio)`. Cada assento de bot pode ter `nivelBot: "facil" | "normal" | "dificil"`; a omissão significa `normal`, inclusive para salas antigas. Humanos substituídos por ausência ou desistência sempre usam `normal`. O nível pertence aos metadados da sala, nunca a `ConfigPartida.jogadores` ou ao estado do motor.
+
+`SalaPublica.niveisBotDisponiveis` anuncia os níveis aceitos pelo servidor: normalmente `["facil","normal"]`. `dificil` só entra na lista quando a variável de ambiente `BOT_DIFICIL` é exatamente `"ligado"`; a omissão ou qualquer outro valor o desabilita. `preencherBots` e `configurarBot` com esse nível desabilitado recebem `botDificilIndisponivel`, sem alterar assentos nem converter o nível. Iniciar uma sala que ainda contém bot difícil após desligar a variável também é recusado. O campo de capacidade é opcional na leitura de fotografias antigas; clientes devem assumir fácil/normal quando ausente. Respostas atuais sempre o incluem, inclusive nas salas já persistidas.
+
+`ConfigSala.mapa.opcoes.sementeMapa` é a opção pública do mapa: inteiro sem sinal de 32 bits (`0` a `4294967295`). Pode ser enviado na criação ou na configuração completa pelo anfitrião; valores inválidos são recusados. Quando ausente na criação, o servidor sorteia; quando ausente numa reconfiguração, conserva a semente atual. A configuração publicada sempre a inclui. Salas antigas passam a expor sua semente de mapa já persistida, sem regenerar o tabuleiro. O código curto da interface é essa semente em base 36; mesmo código, tamanho e estilo, na mesma versão do gerador, produzem a mesma geografia. O servidor usa esse valor como `Sementes.mapa` ao iniciar. `Sementes.jogo` é sorteada independentemente com `crypto` e nunca aceita configuração do cliente nem aparece em mensagens ou respostas HTTP. O motor continua gerando a prévia e o mapa jogado. Nenhum esquema de estado, regra ou tabela D1 mudou.
 
 `mapa.opcoes.estilo` aceita `sorteado`, `marAberto`, `terraFirme`, `ilhasIrmas`, `cordilheira`, `passagem` e `sertao`. O motor resolve o sorteio com a semente do mapa; a visão e a geografia identificam o estilo efetivo. Sem estilo explícito, a edição 1 conserva `marAberto` e a edição 2 usa `sorteado`. Valores desconhecidos são recusados na fronteira. `geografia.estilo` é opcional na leitura para permitir fotografias antigas.
 
@@ -133,7 +138,7 @@ Reconfiguração completa pelo anfitrião:
 {"v":1,"tipo":"bemVindo","assento":null,"sala":{"id":"01K00000000000000000000001","codigo":"ABCD234","estado":"encerrada","anfitriao":"01K00000000000000000000000","config":{"regras":{"id":"classico","versao":2,"modulos":[]},"mapa":{"id":"pequeno","opcoes":{"estilo":"sorteado"}},"vagas":2,"relogio":{"decisaoMs":90000,"trocaMs":45000,"descarteMs":45000,"pausaMs":1800000,"abandonoMs":604800000,"botMs":250}},"assentos":[],"pausada":false},"geografia":null,"visao":null,"acoes":[],"prazos":[],"n":-1,"eventos":[]}
 ```
 
-Em jogo, `geografia` contém exatamente a geografia liberada pelo motor (`formato`, `estilo`, `terrenos`, `mares`, `vertices`, `arestas`, `entrepostos`). Ela é enviada em `bemVindo` ao iniciar a partida e em cada reconexão. `visao` usa `VisaoDinamica`: a visão do motor sem `geografia` e sem `sementeMapa`. Embora a semente do mapa seja pública no contrato do motor, o transporte T2 omite ambas as sementes conforme a restrição desta tarefa.
+Em jogo, `geografia` contém exatamente a geografia liberada pelo motor (`formato`, `estilo`, `terrenos`, `mares`, `vertices`, `arestas`, `entrepostos`). Ela é enviada em `bemVindo` ao iniciar a partida e em cada reconexão. `visao` usa `VisaoDinamica`: a visão do motor sem `geografia` e sem `sementeMapa`. A semente pública chega em `sala.config.mapa.opcoes.sementeMapa`; a semente do jogo nunca é transmitida. A opção pública também pode acompanhar `visao.mapa.opcoes`, sem expor RNG ou sorteios privados.
 
 `avanco` carrega os novos eventos, a visão dinâmica atual, as ações do destinatário e os prazos. Não há geografia nesses quadros. A visão dinâmica é uma fotografia substituível; não exige aplicar diferenças de objetos nem reconstruir o estado a partir dos eventos. Metadados pequenos de regras/mapa continuam na fotografia para identificar a edição. Exemplo reduzido de valores, com todos os campos do envelope e da visão:
 
@@ -199,6 +204,7 @@ Entradas HTTP e quadros WebSocket têm no máximo 8 KiB UTF-8; quadros binários
 | `salaLotada` | Nenhuma vaga disponível. |
 | `somenteAnfitriao` | Operação restrita ao anfitrião. |
 | `semAssento` | A conta ainda não está sentada. |
+| `botDificilIndisponivel` | Bot difícil desabilitado neste servidor. Manter o nível escolhido visível e oferecer outro nível; nunca degradar silenciosamente. |
 | `assentoInvalido` | Assento inexistente ou fora da capacidade. |
 | `assentoOcupado` | Destino ocupado ou redução de vagas descartaria alguém. |
 | `corInvalida` | Cor fora da lista do servidor. |

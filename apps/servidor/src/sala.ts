@@ -1,7 +1,7 @@
 /** Guarda sala de espera, configuração e assentos; nunca aplica comandos em jogo ou acessa D1. */
 import { BRASOES_ASSENTOS, CORES_ASSENTOS, resolverRegras } from '@vivelas/conteudo';
 import { criarPartida } from '@vivelas/motor';
-import type { AssentoPublico, ConfigSala, MensagemCliente } from '@vivelas/protocolo';
+import type { AssentoPublico, ConfigSala, MensagemCliente, NivelBot } from '@vivelas/protocolo';
 import { carregarEstado, guardarInstantaneo, guardarMeta } from './armazenamento.js';
 import {
   anexo,
@@ -14,24 +14,46 @@ import {
 import type { CriacaoPartida, MetaPartida, UsuarioMesa } from './partida-modelo.js';
 import { assentoDoUsuario, FalhaPartida, falhar, numeroFinal } from './partida-modelo.js';
 import { atualizarBot, atualizarPrazos } from './relogio.js';
-import type { Relogio } from './tipos.js';
+import type { Env, Relogio } from './tipos.js';
 
-type ContextoSala = { ctx: DurableObjectState; relogio: Relogio };
+type AmbienteBots = Pick<Env, 'BOT_DIFICIL'>;
+type ContextoSala = { ctx: DurableObjectState; relogio: Relogio; env: AmbienteBots };
 
-export function criarMetaPartida(criacao: CriacaoPartida, agora: number): MetaPartida {
+export function niveisBotDisponiveis(env: AmbienteBots): NivelBot[] {
+  return env.BOT_DIFICIL === 'ligado' ? ['facil', 'normal', 'dificil'] : ['facil', 'normal'];
+}
+
+/** Também completa salas anteriores à publicação da semente, sem mudar seu mapa. */
+export function atualizarOpcoesPublicas(meta: MetaPartida, env: AmbienteBots): void {
+  meta.sala.niveisBotDisponiveis = niveisBotDisponiveis(env);
+  meta.sala.config.mapa.opcoes = {
+    ...meta.sala.config.mapa.opcoes,
+    sementeMapa: meta.sementes.mapa,
+  };
+}
+
+export function criarMetaPartida(
+  criacao: CriacaoPartida,
+  agora: number,
+  env: AmbienteBots = {},
+): MetaPartida {
   validarConfig(criacao.config);
   const sorteio = crypto.getRandomValues(new Uint32Array(2));
-  return {
+  const sementeMapa = criacao.config.mapa.opcoes?.sementeMapa;
+  const meta: MetaPartida = {
     sala: {
       id: criacao.id,
       codigo: criacao.codigo,
       estado: 'sala',
       anfitriao: criacao.usuario.id,
-      config: criacao.config,
+      config: structuredClone(criacao.config),
       assentos: [criarAssento(0, criacao.usuario)],
       pausada: false,
     },
-    sementes: { mapa: sorteio[0]!, jogo: sorteio[1]! },
+    sementes: {
+      mapa: typeof sementeMapa === 'number' ? sementeMapa : sorteio[0]!,
+      jogo: sorteio[1]!,
+    },
     configMotor: null,
     prazos: [],
     semHumanosDesde: agora,
@@ -43,6 +65,8 @@ export function criarMetaPartida(criacao: CriacaoPartida, agora: number): MetaPa
     catalogoPendente: true,
     proximoBotEm: null,
   };
+  atualizarOpcoesPublicas(meta, env);
+  return meta;
 }
 
 function criarAssento(assento: number, usuario: UsuarioMesa | null): AssentoPublico {
@@ -107,6 +131,7 @@ export function acaoSala(
 ): void {
   if (meta.sala.estado !== 'sala') falhar('salaFechada');
   const sala = meta.sala;
+  atualizarOpcoesPublicas(meta, contexto.env);
   const atual = assentoDoUsuario(meta, usuario.id);
   if (
     ['expulsar', 'configurar', 'configurarBot', 'preencherBots', 'iniciar'].includes(
@@ -115,6 +140,12 @@ export function acaoSala(
     sala.anfitriao !== usuario.id
   )
     falhar('somenteAnfitriao');
+  if (
+    (mensagem.acao === 'preencherBots' || mensagem.acao === 'configurarBot') &&
+    mensagem.nivel === 'dificil' &&
+    contexto.env.BOT_DIFICIL !== 'ligado'
+  )
+    falhar('botDificilIndisponivel');
   switch (mensagem.acao) {
     case 'entrar': {
       if (atual) break;
@@ -162,6 +193,9 @@ export function acaoSala(
       if (sala.assentos.some((assento) => assento.assento >= mensagem.config.vagas))
         falhar('assentoOcupado');
       sala.config = mensagem.config;
+      if (typeof mensagem.config.mapa.opcoes?.sementeMapa === 'number')
+        meta.sementes.mapa = mensagem.config.mapa.opcoes.sementeMapa;
+      atualizarOpcoesPublicas(meta, contexto.env);
       break;
     case 'configurarBot': {
       const bot = sala.assentos.find((assento) => assento.assento === mensagem.assento);
@@ -182,6 +216,11 @@ export function acaoSala(
       }
       break;
     case 'iniciar': {
+      if (
+        contexto.env.BOT_DIFICIL !== 'ligado' &&
+        sala.assentos.some((assento) => assento.bot && assento.nivelBot === 'dificil')
+      )
+        falhar('botDificilIndisponivel');
       const regras = resolverRegras(sala.config.regras);
       if (sala.assentos.length < regras.minJogadores || sala.assentos.length > regras.maxJogadores)
         falhar('quantidadeJogadoresInvalida');

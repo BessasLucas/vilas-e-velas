@@ -179,13 +179,21 @@ export function ListaAcoes({
         (acao) => acao.tipo === item.tipo && (!item.peca || acao.alvos?.peca?.includes(item.peca)),
       )
     )
-      construcao.push({ chave: item.chave, nome: item.nome, motivo: a.semOpcao });
+      construcao.push({
+        chave: item.chave,
+        nome: item.nome,
+        motivo: visao?.fase === 'rolar' ? a.antesDosDados : a.indisponivel(item.nome),
+      });
   }
   const grupoCartas = porTipos(cartas);
   if (!acoes.some((acao) => acao.tipo === 'jogarCarta'))
     grupoCartas.push({ chave: 'jogarCarta', nome: nomeAcao('jogarCarta'), motivo: a.semCarta });
   if (!acoes.some((acao) => acao.tipo === 'comprarCarta'))
-    grupoCartas.push({ chave: 'comprarCarta', nome: nomeAcao('comprarCarta'), motivo: a.semOpcao });
+    grupoCartas.push({
+      chave: 'comprarCarta',
+      nome: nomeAcao('comprarCarta'),
+      motivo: visao?.fase === 'rolar' ? a.antesDosDados : a.indisponivel(nomeAcao('comprarCarta')),
+    });
   const grupoPesquisa = porTipos(pesquisa);
   if (!grupoPesquisa.length)
     grupoPesquisa.push({ chave: 'pesquisar', nome: nomeAcao('pesquisar'), motivo: a.semPesquisa });

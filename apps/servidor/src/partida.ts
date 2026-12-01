@@ -29,7 +29,7 @@ import {
   respostaErro,
 } from './partida-modelo.js';
 import { atualizarBot, processarAlarme } from './relogio.js';
-import { acaoSala, criarMetaPartida } from './sala.js';
+import { acaoSala, atualizarOpcoesPublicas, criarMetaPartida } from './sala.js';
 import type { Env, Relogio } from './tipos.js';
 
 export { LIMITES_PARTIDA } from './conexoes.js';
@@ -59,7 +59,9 @@ export class PartidaDO extends DurableObject<Env> {
   }
 
   public carregarMeta(): MetaPartida | null {
-    return carregarMeta(this.ctx);
+    const meta = carregarMeta(this.ctx);
+    if (meta) atualizarOpcoesPublicas(meta, this.env);
+    return meta;
   }
 
   public carregarEstado() {
@@ -72,15 +74,15 @@ export class PartidaDO extends DurableObject<Env> {
         const caminho = new URL(request.url).pathname;
         if (caminho === '/inicializar' && request.method === 'POST') {
           const criacao = await request.json<CriacaoPartida>();
-          let meta = carregarMeta(this.ctx);
+          let meta = this.carregarMeta();
           if (!meta) {
-            meta = criarMetaPartida(criacao, this.relogio.agora());
+            meta = criarMetaPartida(criacao, this.relogio.agora(), this.env);
             guardarMeta(this.ctx, meta);
           }
           await finalizarEntrada(this.contexto(), meta);
           return Response.json({ id: meta.sala.id, codigo: meta.sala.codigo });
         }
-        const meta = carregarMeta(this.ctx);
+        const meta = this.carregarMeta();
         if (!meta) return respostaErro('partidaNaoEncontrada', 404);
         if (caminho === '/resumo' && request.method === 'GET') return Response.json(meta.sala);
         if (caminho !== '/ws' || request.method !== 'GET')
@@ -157,7 +159,7 @@ export class PartidaDO extends DurableObject<Env> {
           return;
         }
         const mensagem = validacao.valor;
-        const meta = carregarMeta(this.ctx);
+        const meta = this.carregarMeta();
         if (!meta) falhar('partidaNaoEncontrada');
         if (mensagem.tipo === 'ping') {
           enviar(ws, { v: VERSAO_PROTOCOLO, tipo: 'pong' });
@@ -218,7 +220,7 @@ export class PartidaDO extends DurableObject<Env> {
       } catch {
         /* A outra ponta já pode ter encerrado. */
       }
-      const meta = carregarMeta(this.ctx);
+      const meta = this.carregarMeta();
       if (!meta) return;
       atualizarPresenca(this.contexto(), meta);
       guardarMeta(this.ctx, meta);
@@ -229,7 +231,7 @@ export class PartidaDO extends DurableObject<Env> {
 
   override alarm(): Promise<void> {
     return this.emSerie(async () => {
-      const meta = carregarMeta(this.ctx);
+      const meta = this.carregarMeta();
       if (!meta) return;
       try {
         processarAlarme(

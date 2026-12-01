@@ -1,10 +1,12 @@
+import type { EstiloMapa } from '@vivelas/conteudo';
+import type { NivelBot } from '@vivelas/protocolo';
 import { resolverRegrasAtuais } from '@vivelas/conteudo';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import type { RespostaCriarSala, RespostaEu, ResumoPartida } from '@vivelas/protocolo';
 import { validarNome } from '@vivelas/protocolo';
 import { fraseErro, nomeLocalPadrao, textos } from '../textos/index.js';
-import { Configuracao, preferenciasIniciais } from './Configuracao.js';
+import { Configuracao, novasPreferencias } from './Configuracao.js';
 import { criarApi, FalhaApi, identidadeDesenvolvimento, lerConvite } from './api.js';
 import { arte } from '../mesa/arte.js';
 import './saguao.css';
@@ -12,6 +14,9 @@ import './saguao.css';
 export interface OpcoesLocal {
   nome: string;
   mapa: string;
+  estilo: EstiloMapa | 'sorteado';
+  sementeMapa: number;
+  niveisBots: Partial<Record<number, NivelBot>>;
   modulos: string[];
   vagas: number;
 }
@@ -19,6 +24,7 @@ export interface EntradaOnline {
   sala: RespostaCriarSala;
   identidadeDev?: string;
   preencherBots: boolean;
+  nivelBot?: NivelBot;
   usuarioId: string;
 }
 export interface SaguaoProps {
@@ -33,7 +39,7 @@ export function Saguao({ onLocal, onOnline }: SaguaoProps) {
   );
   const [nome, setNome] = useState(nomeLocalPadrao);
   const [convite, setConvite] = useState(conviteInicial);
-  const [preferencias, setPreferencias] = useState(preferenciasIniciais);
+  const [preferencias, setPreferencias] = useState(novasPreferencias);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');
   const [conta, setConta] = useState<RespostaEu | null>(null);
@@ -73,6 +79,7 @@ export function Saguao({ onLocal, onOnline }: SaguaoProps) {
       sala,
       ...(identidadeDev ? { identidadeDev } : {}),
       preencherBots,
+      nivelBot: preferencias.nivelBot,
       usuarioId: eu.usuario.id,
     });
   }
@@ -86,6 +93,9 @@ export function Saguao({ onLocal, onOnline }: SaguaoProps) {
     onLocal({
       nome: validado.valor,
       mapa: preferencias.mapa,
+      estilo: preferencias.estilo,
+      sementeMapa: preferencias.sementeMapa,
+      niveisBots: preferencias.niveisBots,
       modulos: preferencias.modulos,
       vagas: preferencias.vagas,
     });
@@ -97,7 +107,10 @@ export function Saguao({ onLocal, onOnline }: SaguaoProps) {
       try {
         const regras = resolverRegrasAtuais('classico');
         const sala = await api.criar({
-          mapa: { id: preferencias.mapa, opcoes: { estilo: 'sorteado' } },
+          mapa: {
+            id: preferencias.mapa,
+            opcoes: { estilo: preferencias.estilo, sementeMapa: preferencias.sementeMapa },
+          },
           regras: { id: regras.id, versao: regras.versao, modulos: preferencias.modulos },
           vagas: preferencias.vagas,
           relogio: { decisaoMs: preferencias.decisaoMs },
@@ -188,15 +201,19 @@ export function Saguao({ onLocal, onOnline }: SaguaoProps) {
       ) : (
         <section className="saguao-painel" aria-busy={ocupado}>
           {pagina === 'local' && (
-            <form onSubmit={iniciarLocal}>
-              <p className="saguao-sobrelinha">{textos.local}</p>
-              <h1>{textos.configurar}</h1>
-              <p>{textos.localDescricao}</p>
-              {campoNome}
-              <Configuracao valor={preferencias} alterar={setPreferencias} local />
-              <button className="primario saguao-acao" type="submit">
-                {textos.iniciarLocal}
-              </button>
+            <form id="preparacao-local" className="preparacao-formulario" onSubmit={iniciarLocal}>
+              <div className="preparacao-conteudo">
+                <p className="saguao-sobrelinha">{textos.local}</p>
+                <h1>{textos.configurar}</h1>
+                <p>{textos.localDescricao}</p>
+                {campoNome}
+                <Configuracao valor={preferencias} alterar={setPreferencias} local />
+              </div>
+              <div className="preparacao-rodape">
+                <button className="primario saguao-acao" type="submit">
+                  {textos.iniciarLocal}
+                </button>
+              </div>
             </form>
           )}
           {pagina === 'online' && (
@@ -236,14 +253,18 @@ export function Saguao({ onLocal, onOnline }: SaguaoProps) {
             </>
           )}
           {pagina === 'criar' && (
-            <form onSubmit={criarSala}>
-              <p className="saguao-sobrelinha">{textos.online}</p>
-              <h1>{textos.criar}</h1>
-              {import.meta.env.DEV && campoNome}
-              <Configuracao valor={preferencias} alterar={setPreferencias} />
-              <button className="primario saguao-acao" type="submit" disabled={ocupado}>
-                {ocupado ? textos.aguardando : textos.criar}
-              </button>
+            <form id="preparacao-online" className="preparacao-formulario" onSubmit={criarSala}>
+              <div className="preparacao-conteudo">
+                <p className="saguao-sobrelinha">{textos.online}</p>
+                <h1>{textos.criar}</h1>
+                {import.meta.env.DEV && campoNome}
+                <Configuracao valor={preferencias} alterar={setPreferencias} />
+              </div>
+              <div className="preparacao-rodape">
+                <button className="primario saguao-acao" type="submit" disabled={ocupado}>
+                  {ocupado ? textos.aguardando : textos.criar}
+                </button>
+              </div>
             </form>
           )}
           {pagina === 'historico' && (

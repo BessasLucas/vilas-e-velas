@@ -7,8 +7,11 @@ globalThis.onmessage = (evento: MessageEvent<PedidoWorker>) => {
   if (pedido.tipo === 'iniciar') {
     sessao?.fechar();
     try {
-      sessao = new SessaoLocal(pedido.config, pedido.nomesBots, (mensagem) =>
-        globalThis.postMessage(mensagem),
+      sessao = new SessaoLocal(
+        pedido.config,
+        pedido.nomesBots,
+        (mensagem) => globalThis.postMessage(mensagem),
+        (atualizacao) => globalThis.postMessage(atualizacao),
       );
       sessao.iniciar();
     } catch {
@@ -19,5 +22,6 @@ globalThis.onmessage = (evento: MessageEvent<PedidoWorker>) => {
         erro: { codigo: 'configuracaoInvalida' },
       });
     }
-  } else sessao?.processar(pedido.mensagem);
+  } else if (pedido.tipo === 'desfazer') sessao?.desfazer();
+  else sessao?.processar(pedido.mensagem);
 };

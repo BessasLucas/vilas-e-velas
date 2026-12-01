@@ -1,7 +1,17 @@
-import { nomeElemento, textos } from '../textos/index.js';
+import type { EstiloMapa } from '@vivelas/conteudo';
+import type { NivelBot as Nivel } from '@vivelas/protocolo';
+import { PreviaMapa } from './PreviaMapa.js';
+import { NivelBot, niveisLocais } from './NivelBot.js';
+import { sortearSementeMapa } from './codigo-mapa.js';
+import { textosPreparacao as t } from '../textos/preparacao.js';
+import { nomesBots, nomeElemento, textos } from '../textos/index.js';
 
 export interface PreferenciasSala {
   mapa: string;
+  estilo: EstiloMapa | 'sorteado';
+  sementeMapa: number;
+  nivelBot: Nivel;
+  niveisBots: Partial<Record<number, Nivel>>;
   modulos: string[];
   vagas: number;
   decisaoMs: number;
@@ -9,20 +19,34 @@ export interface PreferenciasSala {
 }
 export const preferenciasIniciais: PreferenciasSala = {
   mapa: 'pequeno',
+  estilo: 'sorteado',
+  sementeMapa: 0,
+  nivelBot: 'normal',
+  niveisBots: {},
   modulos: [],
   vagas: 3,
   decisaoMs: 90_000,
   preencherBots: false,
 };
 
+export function novasPreferencias(): PreferenciasSala {
+  return { ...preferenciasIniciais, sementeMapa: sortearSementeMapa() };
+}
+
 export function Configuracao({
   valor,
   alterar,
   local = false,
+  mostrarMapa = true,
+  niveisDisponiveis,
+  aoValidarMapa,
 }: {
   valor: PreferenciasSala;
   alterar: (valor: PreferenciasSala) => void;
   local?: boolean;
+  mostrarMapa?: boolean;
+  niveisDisponiveis?: readonly Nivel[];
+  aoValidarMapa?: (valido: boolean) => void;
 }) {
   const mudarModulo = (modulo: string) =>
     alterar({
@@ -33,6 +57,15 @@ export function Configuracao({
     });
   return (
     <div className="saguao-configuracao">
+      {mostrarMapa && (
+        <PreviaMapa
+          mapa={valor.mapa}
+          estilo={valor.estilo}
+          sementeMapa={valor.sementeMapa}
+          alterar={(mapa) => alterar({ ...valor, ...mapa })}
+          {...(aoValidarMapa ? { aoValidar: aoValidarMapa } : {})}
+        />
+      )}
       <label>
         {textos.mapa}
         <select
@@ -59,6 +92,26 @@ export function Configuracao({
           ))}
         </select>
       </label>
+      {local && (
+        <fieldset className="preparacao-bots">
+          <legend>{textos.presentes}</legend>
+          {Array.from({ length: valor.vagas - 1 }, (_, indice) => {
+            const assento = indice + 1,
+              nome = nomesBots[indice] ?? textos.assento(assento);
+            return (
+              <NivelBot
+                key={assento}
+                rotulo={t.nivelBot(nome)}
+                valor={valor.niveisBots[assento] ?? 'normal'}
+                disponiveis={niveisLocais}
+                alterar={(nivel) =>
+                  alterar({ ...valor, niveisBots: { ...valor.niveisBots, [assento]: nivel } })
+                }
+              />
+            );
+          })}
+        </fieldset>
+      )}
       {!local && (
         <label>
           {textos.relogio}
@@ -100,15 +153,25 @@ export function Configuracao({
         </button>
       </fieldset>
       {!local && (
-        <button
-          type="button"
-          className="saguao-modulo"
-          aria-pressed={valor.preencherBots}
-          onClick={() => alterar({ ...valor, preencherBots: !valor.preencherBots })}
-        >
-          <span aria-hidden="true">{valor.preencherBots ? '✓' : '+'}</span>
-          <span>{textos.preencherBots}</span>
-        </button>
+        <>
+          <button
+            type="button"
+            className="saguao-modulo"
+            aria-pressed={valor.preencherBots}
+            onClick={() => alterar({ ...valor, preencherBots: !valor.preencherBots })}
+          >
+            <span aria-hidden="true">{valor.preencherBots ? '✓' : '+'}</span>
+            <span>{textos.preencherBots}</span>
+          </button>
+          {valor.preencherBots && (
+            <NivelBot
+              rotulo={t.nivel}
+              valor={valor.nivelBot}
+              alterar={(nivelBot) => alterar({ ...valor, nivelBot })}
+              {...(niveisDisponiveis ? { disponiveis: niveisDisponiveis } : {})}
+            />
+          )}
+        </>
       )}
     </div>
   );

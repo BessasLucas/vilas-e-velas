@@ -1,5 +1,103 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import type { AcaoLegal, Comando, Visao } from '@vivelas/motor';
+import { validarMensagemServidor } from '@vivelas/protocolo';
+import type { MensagemServidor } from '@vivelas/protocolo';
+import { nomeRecurso } from '../src/textos';
+import { rotuloEscolha } from '../src/textos/acoes';
+import { criarJogadorDoRoteiro } from './jogador-roteiro';
+
+interface FotografiaPublica {
+  visao: Visao | null;
+  geografia: Visao['geografia'] | null;
+  acoes: AcaoLegal[];
+  n: number;
+  assento: number | null;
+  sementeMapa: number;
+  decidir: ReturnType<typeof criarJogadorDoRoteiro>;
+}
+const fotografias = new WeakMap<Page, FotografiaPublica>();
+const dispositivos = new WeakMap<Page, boolean>();
+
+/** Respeita a modalidade do contexto: toque no celular, clique no computador. */
+async function acionar(controle: Locator): Promise<void> {
+  const pagina = controle.page();
+  let toque = dispositivos.get(pagina);
+  if (toque === undefined) {
+    toque = await pagina.evaluate(() => navigator.maxTouchPoints > 0);
+    dispositivos.set(pagina, toque);
+  }
+  if (toque) await controle.tap();
+  else await controle.click();
+}
+
+/**
+ * Observa apenas mensagens que o cliente já recebeu. Não lê configuração enviada
+ * ao Worker, estado do motor, sementes privadas nem chama métodos do aplicativo.
+ * Deve ser instalado antes de navegar para a partida.
+ */
+export async function observarPartidaPublica(pagina: Page): Promise<void> {
+  if (fotografias.has(pagina)) return;
+  const foto: FotografiaPublica = {
+    visao: null,
+    geografia: null,
+    acoes: [],
+    n: -1,
+    assento: null,
+    sementeMapa: 0,
+    decidir: criarJogadorDoRoteiro(),
+  };
+  fotografias.set(pagina, foto);
+  const receber = (entrada: unknown) => {
+    const validada = validarMensagemServidor(entrada);
+    if (!validada.ok) return;
+    const mensagem = validada.valor;
+    if (mensagem.tipo === 'bemVindo') {
+      foto.assento = mensagem.assento;
+      foto.geografia = mensagem.geografia;
+      const semente = mensagem.sala.config.mapa.opcoes?.sementeMapa;
+      foto.sementeMapa = typeof semente === 'number' ? semente : 0;
+    }
+    if (mensagem.tipo !== 'bemVindo' && mensagem.tipo !== 'avanco') return;
+    if (mensagem.tipo === 'avanco' && mensagem.n < foto.n) return;
+    foto.n = mensagem.n;
+    foto.acoes = mensagem.acoes;
+    foto.visao =
+      mensagem.visao && foto.geografia
+        ? { ...mensagem.visao, geografia: foto.geografia, sementeMapa: foto.sementeMapa }
+        : null;
+  };
+  pagina.on('websocket', (socket) =>
+    socket.on('framereceived', (quadro) => {
+      try {
+        receber(JSON.parse(String(quadro.payload)));
+      } catch {
+        /* Não é um quadro JSON. */
+      }
+    }),
+  );
+  await pagina.exposeBinding('__observarMensagemPublica', (_origem, mensagem: MensagemServidor) =>
+    receber(mensagem),
+  );
+  await pagina.addInitScript(() => {
+    const WorkerOriginal = window.Worker;
+    const janela = window as typeof window & {
+      __observarMensagemPublica: (mensagem: unknown) => Promise<void>;
+    };
+    window.Worker = class extends WorkerOriginal {
+      constructor(url: string | URL, opcoes?: WorkerOptions) {
+        super(url, opcoes);
+        this.addEventListener('message', (evento: MessageEvent<unknown>) => {
+          if (!evento.data || typeof evento.data !== 'object' || !('tipo' in evento.data)) return;
+          if (evento.data.tipo === 'bemVindo' || evento.data.tipo === 'avanco')
+            void janela.__observarMensagemPublica(evento.data).catch(() => undefined);
+          else if (evento.data.tipo === 'restaurarLocal' && 'fotografia' in evento.data)
+            void janela.__observarMensagemPublica(evento.data.fotografia).catch(() => undefined);
+        });
+      }
+    };
+  });
+}
 
 interface Memoria {
   escolhas: number;
@@ -155,7 +253,7 @@ async function abrirLista(pagina: Page): Promise<void> {
   const botao = await primeiroVisivel(
     pagina.getByRole('button', { name: 'Escolher pela lista', exact: true }),
   );
-  if (botao) await botao.tap();
+  if (botao) await acionar(botao);
 }
 
 async function escolherLugar(pagina: Page, valores: unknown[]): Promise<unknown> {
@@ -243,11 +341,12 @@ async function preencherDescarte(pagina: Page): Promise<void> {
         return saldo(b) - saldo(a);
       })[0];
     if (!escolhida) throw new Error(`Descarte sem controle disponível: ${progresso}`);
-    await formulario
-      .locator('.quantidade')
-      .nth(escolhida.indice)
-      .getByRole('button', { name: /^Aumentar / })
-      .tap();
+    await acionar(
+      formulario
+        .locator('.quantidade')
+        .nth(escolhida.indice)
+        .getByRole('button', { name: /^Aumentar / }),
+    );
   }
 }
 
@@ -275,7 +374,13 @@ async function preencherFormulario(
         .filter((opcao) => opcao.valor),
     );
     const valores = opcoes.map((opcao) => JSON.parse(opcao.valor) as unknown);
-    const escolhido = await escolherLugar(pagina, valores);
+    const rotulo = await select.getAttribute('aria-label');
+    const parametro = Object.keys(preferidos).find(
+      (chave) =>
+        rotulo === rotuloEscolha(chave) ||
+        valores.some((valor) => JSON.stringify(valor) === JSON.stringify(preferidos[chave])),
+    );
+    const escolhido = parametro ? preferidos[parametro] : await escolherLugar(pagina, valores);
     await select.selectOption(JSON.stringify(escolhido));
   }
   const parametros = await formulario
@@ -313,7 +418,7 @@ async function preencherFormulario(
     const indice = opcoes.findIndex(
       (opcao) => JSON.stringify(opcao.valor) === JSON.stringify(escolhido),
     );
-    if (indice >= 0) await botoes.nth(indice).tap();
+    if (indice >= 0) await acionar(botoes.nth(indice));
   }
 }
 
@@ -364,7 +469,7 @@ async function confirmar(pagina: Page, controle?: Locator): Promise<boolean> {
   const principal = controle ?? pagina.getByTestId('acao-principal');
   if (!(await principal.isEnabled())) return false;
   const evento = await pagina.locator('.mesa').getAttribute('data-evento');
-  await principal.tap();
+  await acionar(principal);
   await expect
     .poll(
       async () => {
@@ -403,6 +508,7 @@ async function executarUmaAcao(pagina: Page): Promise<boolean> {
   if (rotulo === 'Aguardando confirmação da jogada…' || (await pagina.locator('.conexao').count()))
     return false;
   if (rotulo === 'Explorar e planejar' || rotulo.startsWith('Vez de ')) return false;
+  if (fotografias.get(pagina)?.visao) return executarComFotografia(pagina);
   if (rotulo === 'Escolha Aceitar ou Recusar')
     return confirmar(pagina, pagina.getByRole('button', { name: 'Recusar', exact: true }));
   if (rotulo === 'Rolar os dados') {
@@ -411,14 +517,14 @@ async function executarUmaAcao(pagina: Page): Promise<boolean> {
   }
   if (rotulo === 'Encerrar turno') {
     const abrir = pagina.getByRole('button', { name: 'Abrir ações', exact: true });
-    if ((await abrir.getAttribute('aria-expanded')) !== 'true') await abrir.tap();
+    if ((await abrir.getAttribute('aria-expanded')) !== 'true') await acionar(abrir);
     const plano = escolherPlano(
       await acoesVisiveis(pagina),
       await maoVisivel(pagina),
       memoria(pagina),
     );
     if (!plano) return confirmar(pagina);
-    await pagina.locator('.lista-acoes [data-acao]').nth(plano.acao.indice).tap();
+    await acionar(pagina.locator('.lista-acoes [data-acao]').nth(plano.acao.indice));
     await preencherFormulario(pagina, plano.preferidos);
     if (plano.acao.tipo === 'construirLigacao') {
       const select = pagina.locator('#formulario-acao select');
@@ -439,6 +545,159 @@ async function executarUmaAcao(pagina: Page): Promise<boolean> {
   }
   await preencherFormulario(pagina);
   return confirmar(pagina);
+}
+
+async function preencherQuantidades(pagina: Page, comando: Comando): Promise<void> {
+  const campos =
+    comando.tipo === 'descartar'
+      ? ['recursos']
+      : comando.tipo === 'proporTroca'
+        ? ['oferta', 'pedido']
+        : [];
+  for (const [indice, campo] of campos.entries()) {
+    const valores = comando[campo] as Record<string, number>;
+    const formulario = pagina.locator('#formulario-acao .quantidades').nth(indice);
+    for (const linha of await formulario.locator('.quantidade').all()) {
+      const nome = (await linha.locator('span').first().innerText()).trim();
+      const alvo = valores[chavesRecursos[nome] ?? ''] ?? 0;
+      const atual = Number(await linha.locator('output').innerText());
+      const botao = linha.getByRole('button', { name: alvo > atual ? /^Aumentar / : /^Diminuir / });
+      for (let passo = 0; passo < Math.abs(alvo - atual); passo++) await acionar(botao);
+    }
+  }
+}
+
+async function escolherAcaoDoComando(pagina: Page, comando: Comando): Promise<void> {
+  const abrir = pagina.getByRole('button', { name: 'Abrir ações', exact: true });
+  if ((await abrir.getAttribute('aria-expanded')) !== 'true') await acionar(abrir);
+  const voltar = pagina.getByRole('button', { name: 'Voltar às ações', exact: true });
+  if (await voltar.isVisible()) await acionar(voltar);
+  if (comando.tipo === 'trocarBanco') {
+    await acionar(pagina.getByRole('button', { name: 'Banco e entrepostos', exact: false }));
+    await acionar(
+      pagina
+        .locator('.recursos-banco')
+        .first()
+        .getByRole('button', { name: new RegExp(`^${nomeRecurso(String(comando.dar))}`) }),
+    );
+    await acionar(
+      pagina
+        .locator('.recursos-banco')
+        .nth(1)
+        .getByRole('button', { name: nomeRecurso(String(comando.receber)), exact: true }),
+    );
+    return;
+  }
+  if (comando.tipo === 'entregarContrato')
+    await acionar(
+      pagina
+        .getByRole('button', { name: 'Contratos', exact: false })
+        .filter({ hasText: /^Contratos/ })
+        .first(),
+    );
+  const botoes = pagina.locator(`button[data-acao="${comando.tipo}"]`);
+  for (const botao of await botoes.all()) {
+    if (!(await botao.isEnabled())) continue;
+    const alvos = JSON.parse((await botao.getAttribute('data-detalhe')) ?? '{}') as Record<
+      string,
+      unknown[]
+    >;
+    if (
+      !Object.entries(alvos).every(([chave, valores]) =>
+        valores.some((valor) => JSON.stringify(valor) === JSON.stringify(comando[chave])),
+      )
+    )
+      continue;
+    await acionar(botao);
+    return;
+  }
+  throw new Error(`A ação pública não possui controle correspondente: ${JSON.stringify(comando)}`);
+}
+
+async function executarComFotografia(pagina: Page): Promise<boolean> {
+  const mesa = pagina.locator('.mesa');
+  await expect
+    .poll(async () => fotografias.get(pagina)?.n === Number(await mesa.getAttribute('data-evento')))
+    .toBe(true);
+  const foto = fotografias.get(pagina)!;
+  if (
+    !foto.visao ||
+    foto.assento === null ||
+    !foto.acoes.some((a) => a.pagavel !== false && !a.motivo)
+  )
+    return false;
+  const comercio = foto.visao.modulos.comercio;
+  if (
+    foto.visao.fase === 'troca' &&
+    comercio &&
+    typeof comercio === 'object' &&
+    !Array.isArray(comercio)
+  ) {
+    const proposta = comercio.proposta;
+    if (
+      proposta &&
+      typeof proposta === 'object' &&
+      !Array.isArray(proposta) &&
+      proposta.de === foto.assento
+    ) {
+      const respostas = proposta.respostas;
+      if (
+        respostas &&
+        typeof respostas === 'object' &&
+        !Array.isArray(respostas) &&
+        Object.entries(respostas).some(
+          ([id, resposta]) => Number(id) !== foto.assento && resposta === null,
+        )
+      )
+        return false;
+    }
+  }
+  const comando = foto.decidir(foto.visao, foto.acoes);
+  if (comando.tipo === 'padrao')
+    throw new Error('O roteiro deve escolher uma intenção explícita oferecida pela tela.');
+  if (comando.tipo === 'responderTroca')
+    return confirmar(
+      pagina,
+      pagina.getByRole('button', { name: comando.aceita ? 'Aceitar' : 'Recusar', exact: true }),
+    );
+  if (comando.tipo !== 'rolar' && comando.tipo !== 'encerrarTurno') {
+    const pendencia = JSON.parse((await mesa.getAttribute('data-pendencia')) ?? '{}') as {
+      obrigatoria?: { tipo: string };
+    };
+    if (pendencia.obrigatoria?.tipo !== comando.tipo && foto.visao.fase !== 'preparacao')
+      await escolherAcaoDoComando(pagina, comando);
+    await abrirLista(pagina);
+    const formulario = pagina.locator('#formulario-acao');
+    await expect(formulario).toBeVisible();
+    await preencherQuantidades(pagina, comando);
+    for (const [parametro, valor] of Object.entries(comando)) {
+      if (['tipo', 'jogador', 'recursos', 'oferta', 'pedido'].includes(parametro)) continue;
+      const select = formulario.getByRole('combobox', {
+        name: rotuloEscolha(parametro, comando.tipo),
+        exact: true,
+      });
+      if (await select.count()) {
+        await select.selectOption(JSON.stringify(valor));
+        continue;
+      }
+      const botoes = formulario.locator(`button[data-parametro="${parametro}"]`);
+      for (const botao of await botoes.all()) {
+        if ((await botao.getAttribute('data-valor')) === JSON.stringify(valor)) {
+          await acionar(botao);
+          break;
+        }
+      }
+    }
+  }
+  const confirmou = await confirmar(pagina);
+  if (!confirmou)
+    throw new Error(`O formulário não habilitou a intenção escolhida: ${JSON.stringify(comando)}`);
+  const enviado = JSON.parse((await mesa.getAttribute('data-ultimo-comando')) ?? 'null') as unknown;
+  expect(
+    enviado,
+    'Os controles devem enviar exatamente a intenção escolhida pela estratégia pública.',
+  ).toEqual(comando);
+  return confirmou;
 }
 
 async function verificarSemRolagem(pagina: Page): Promise<void> {

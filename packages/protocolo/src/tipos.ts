@@ -59,13 +59,15 @@ export interface SalaPublica {
   config: ConfigSala;
   assentos: AssentoPublico[];
   pausada: boolean;
+  /** Ausente em fotografias antigas; servidores atuais sempre anunciam sua capacidade. */
+  niveisBotDisponiveis?: NivelBot[];
 }
 export interface Prazo {
   jogador: number;
   tipo: string;
   venceEm: number;
 }
-/** Geografia é estável; nenhuma semente atravessa a fronteira de transporte. */
+/** Geografia é estável; a semente pública do mapa viaja na configuração da sala. */
 export type VisaoDinamica = Omit<Visao, 'geografia' | 'sementeMapa'>;
 export type AcaoSala =
   | { acao: 'entrar' | 'sair' | 'iniciar' }

@@ -12,6 +12,8 @@ export default defineConfig({
         compatibilityDate: '2026-08-15',
         bindings: {
           AMBIENTE: 'dev',
+          // O teste de nível difícil usa autorização explícita; os casos desligados a removem.
+          BOT_DIFICIL: 'ligado',
           TEST_MIGRATIONS: await readD1Migrations('./migrations'),
         },
       },
