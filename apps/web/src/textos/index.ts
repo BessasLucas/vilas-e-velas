@@ -158,6 +158,20 @@ type Dados = Record<string, unknown>;
 type Nome = (id: unknown) => string;
 type Narrador = (dados: Dados, nome: Nome) => string;
 
+/** "Sorteio da ordem: Ana 9, Bento 6, Clara 9. Empate; de novo: Ana 4, Clara 11. Clara começa." */
+function narrarSorteio(d: Dados, n: Nome): string {
+  const rodadas = Array.isArray(d.rodadas) ? (d.rodadas as Dados[][]) : [];
+  const partes = rodadas.map(
+    (rodada, i) =>
+      `${i === 0 ? 'Sorteio da ordem' : 'Empate; de novo'}: ${rodada
+        .map((r) => {
+          const dados = Array.isArray(r.dados) ? (r.dados as number[]) : [];
+          return `${n(r.jogador)} ${dados.reduce((a, b) => a + b, 0)}`;
+        })
+        .join(', ')}.`,
+  );
+  return `${partes.join(' ')} ${n(d.primeiro)} começa, e a vez segue a ordem da mesa.`.trim();
+}
 /** "Ana", "Ana e Bento", "Ana, Bento e Clara". */
 function juntar(nomes: string[]): string {
   return nomes.length < 2 ? (nomes[0] ?? '') : `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}`;
@@ -201,6 +215,7 @@ const premiosSinal: Readonly<Record<string, (premio: unknown) => string>> = {
 };
 export const frasesEventos: Record<TipoEvento, Narrador> = {
   preparacaoIniciada: (d) => `A fundação começou. Cada jogador prepara suas ${d.casas} Casas.`,
+  ordemSorteada: narrarSorteio,
   casaFundada: (d, n) => `${n(d.jogador)} fundou uma Casa.`,
   ligacaoConstruida: (d, n) =>
     `${n(d.jogador)} construiu ${d.peca === 'barco' ? 'um Barco' : 'uma Rota'}.`,

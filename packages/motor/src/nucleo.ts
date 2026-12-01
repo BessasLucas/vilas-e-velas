@@ -185,7 +185,7 @@ export function criarPartida(config: ConfigPartida, sementes: Sementes): Estado 
     modulos: [...conjunto.modulos, ...conjunto.expansoes.filter((id) => habilitados.has(id))],
   };
   const estado: Estado = {
-    versaoEsquema: 2,
+    versaoEsquema: 3,
     regras,
     mapa: { ...copiar(config.mapa), opcoes: { ...copiar(config.mapa.opcoes ?? {}), estilo } },
     sementeMapa: sementes.mapa >>> 0,

@@ -102,6 +102,38 @@ describe('catálogo de frases do cliente', () => {
     expect(nomeRecurso('pedra')).toBe('Pedra');
   });
 
+  it('narra o sorteio da ordem, com os empates', () => {
+    const nomes = { 0: 'Ana', 1: 'Bento', 2: 'Clara' };
+    const sorteio = (rodadas: unknown, primeiro: number) =>
+      narrarEvento(
+        {
+          n: 1,
+          tipo: 'ordemSorteada',
+          turno: 0,
+          autor: null,
+          dados: { rodadas, primeiro },
+        } as never,
+        nomes,
+      );
+    expect(
+      sorteio(
+        [
+          [
+            { jogador: 0, dados: [4, 5] },
+            { jogador: 1, dados: [1, 5] },
+            { jogador: 2, dados: [6, 3] },
+          ],
+          [
+            { jogador: 0, dados: [2, 2] },
+            { jogador: 2, dados: [5, 6] },
+          ],
+        ],
+        2,
+      ),
+    ).toBe(
+      'Sorteio da ordem: Ana 9, Bento 6, Clara 9. Empate; de novo: Ana 4, Clara 11. Clara começa, e a vez segue a ordem da mesa.',
+    );
+  });
   // Jogadores viam um Cabeçote sumir e Ouro aparecer sem saber por quê:
   // a narração precisa dizer quem perdeu, quem ganhou e de onde veio.
   const nomes = { 0: 'Ana', 1: 'Bento', 2: 'Clara' };

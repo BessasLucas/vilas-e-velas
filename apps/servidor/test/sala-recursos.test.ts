@@ -167,14 +167,18 @@ it('só anfitrião altera semente pública; todos recebem a mesma prévia, retom
   expect(mesa.cliente.geografia).toEqual(previa);
   expect(convidado.geografia).toEqual(previa);
   expect(segunda.cliente.geografia).toEqual(previa);
-  mesa.cliente.enviar({
+  // Quem começa é sorteado: funda quem estiver na vez, e o outro recebe o avanço.
+  const [fundador, outro] = mesa.cliente.acoes.length
+    ? [mesa.cliente, convidado]
+    : [convidado, mesa.cliente];
+  fundador.enviar({
     v: 1,
     tipo: 'comando',
     id: 'fundacao-publica',
-    comando: { jogador: 0, tipo: 'padrao' },
+    comando: { jogador: fundador.assento!, tipo: 'padrao' },
   });
-  await mesa.cliente.receber('avanco', (m) => m.id === 'fundacao-publica');
-  await convidado.receber('avanco');
+  await fundador.receber('avanco', (m) => m.id === 'fundacao-publica');
+  await outro.receber('avanco');
   const retomada = await convidado.sincronizar();
   expect(retomada.sala.config.mapa.opcoes?.sementeMapa).toBe(987654321);
   for (const cliente of [mesa.cliente, convidado, segunda.cliente]) {
