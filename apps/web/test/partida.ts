@@ -804,8 +804,10 @@ export async function jogarAteFim(paginas: Page[]): Promise<void> {
 }
 
 async function executarAteFim(paginas: Page[]): Promise<void> {
-  test.setTimeout(16 * 60_000);
-  const prazo = Date.now() + 15 * 60_000;
+  // As máquinas da automação são bem mais lentas que um computador de mesa.
+  const minutos = process.env.CI ? 30 : 15;
+  test.setTimeout((minutos + 1) * 60_000);
+  const prazo = Date.now() + minutos * 60_000;
   let comandos = 0;
   while (Date.now() < prazo && comandos < 2500) {
     const estados = await Promise.all(paginas.map(diagnosticoMesa));
