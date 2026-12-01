@@ -66,5 +66,39 @@
       },
       "observability": { "enabled": true },
     },
+    // O jogo de verdade, em vivelas.com.br. Publicação manual, por decisão do dono:
+    //   npm run build:web && npx wrangler deploy --env producao   (dentro de apps/servidor)
+    // Banco e partidas separados do beta: publicar no beta nunca mexe em partida daqui.
+    "producao": {
+      "name": "vivelas-mesa-producao",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [{ "pattern": "vivelas.com.br", "custom_domain": true }],
+      "vars": {
+        "AMBIENTE": "producao",
+        "IDENTIDADE": "aparelho",
+        "LIMITE_IDENTIDADES_POR_IP": "40",
+        "ACCESS_TEAM_DOMAIN": "vivelas.cloudflareaccess.com",
+        "ACCESS_AUD": "",
+      },
+      "durable_objects": {
+        "bindings": [{ "name": "PARTIDA", "class_name": "PartidaDO" }],
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "vivelas-producao",
+          "database_id": "fc610fea-62c9-49db-aed3-1263ab043ae8",
+          "migrations_dir": "migrations",
+        },
+      ],
+      "assets": {
+        "directory": "../web/dist",
+        "binding": "ASSETS",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": true,
+      },
+      "observability": { "enabled": true },
+    },
   },
 }
