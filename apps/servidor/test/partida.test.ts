@@ -10,6 +10,7 @@ import { aplicar, criarPartida, eventosVisiveis, visao } from '@vivelas/motor';
 import type { Comando, ConfigPartida, Estado, Evento, Sementes } from '@vivelas/motor';
 import { separarVisao, VERSAO_PROTOCOLO } from '@vivelas/protocolo';
 import type { PedidoCriarSala, RespostaCriarSala } from '@vivelas/protocolo';
+import { assentoZeroComeca } from './ordem.js';
 import { LIMITES_PARTIDA } from '../src/partida.js';
 import type { MetaPartida } from '../src/partida.js';
 import { Cliente } from './cliente.js';
@@ -68,6 +69,7 @@ async function criarMesa(quantidade = 2, iniciar = true, config: PedidoCriarSala
     }
   }
   if (iniciar) {
+    await assentoZeroComeca(stub);
     clientes[0]!.enviar({ v, tipo: 'sala', acao: 'iniciar' });
     await Promise.all(clientes.map((c) => c.receber('bemVindo', (m) => m.visao !== null)));
   }

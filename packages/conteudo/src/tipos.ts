@@ -70,7 +70,11 @@ export interface DefinicoesBase {
   limiteMao: number;
   divisorDescarte: number;
   dados: { quantidade: number; faces: number; cavalaria: number };
-  preparacao: { casas: number; recursosPorTerreno: number };
+  /**
+   * `sorteioOrdem` (edição 3 em diante): antes da fundação cada jogador rola os dados; a maior
+   * soma começa e a ordem segue a da mesa a partir dele. Empatados no topo rolam de novo.
+   */
+  preparacao: { casas: number; recursosPorTerreno: number; sorteioOrdem?: boolean };
   producao: { casa: number; cabecote: number; bastiao: number };
   pepita: number;
   mutirao: number;

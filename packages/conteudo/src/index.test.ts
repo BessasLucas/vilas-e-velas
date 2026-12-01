@@ -82,12 +82,12 @@ describe('conteúdo versionado', () => {
       expect(() => resolverMapa({ id })).toThrow('mapaDesconhecido');
       expect(() => resolverRegras({ id, versao: 1 })).toThrow('regrasDesconhecidas');
     }
-    expect(() => resolverRegras({ id: 'classico', versao: 3 })).toThrow('regrasDesconhecidas');
+    expect(() => resolverRegras({ id: 'classico', versao: 4 })).toThrow('regrasDesconhecidas');
     expect(() => resolverMapa({ id: 'medio', versao: 2 })).toThrow('mapaDesconhecido');
   });
   it('resolve a edição atual e mantém os quatro custos publicados de cada versão isolados', () => {
     const atual = resolverRegrasAtuais('classico');
-    expect(atual.versao).toBe(2);
+    expect(atual.versao).toBe(3);
     expect(atual.definicoes.base.tecnologias).toEqual({
       engenharia: { custo: { pedra: 2, barro: 3 } },
       abrigos: { custo: { barro: 2, feno: 2, ovelha: 1 } },
@@ -105,6 +105,26 @@ describe('conteúdo versionado', () => {
       resolverRegrasAtuais('classico').definicoes.base.tecnologias.engenharia.custo.barro,
     ).toBe(3);
     expect(() => resolverRegrasAtuais('__proto__')).toThrow('regrasDesconhecidas');
+  });
+  it('a edição 3 só liga o sorteio da ordem e preserva as edições 1 e 2', () => {
+    const v2 = resolverRegras({ id: 'classico', versao: 2 });
+    const v3 = resolverRegras({ id: 'classico', versao: 3 });
+    expect(v3.definicoes.base.preparacao).toEqual({
+      ...v2.definicoes.base.preparacao,
+      sorteioOrdem: true,
+    });
+    expect({
+      ...v3,
+      versao: 2,
+      definicoes: {
+        ...v3.definicoes,
+        base: { ...v3.definicoes.base, preparacao: v2.definicoes.base.preparacao },
+      },
+    }).toEqual(v2);
+    expect(v2.definicoes.base.preparacao.sorteioOrdem).toBeUndefined();
+    expect(
+      resolverRegras({ id: 'classico', versao: 1 }).definicoes.base.preparacao.sorteioOrdem,
+    ).toBeUndefined();
   });
   it('mantém estilos como dados isolados e recusa nomes desconhecidos', () => {
     expect(Object.keys(estilosMapaV1)).toEqual([

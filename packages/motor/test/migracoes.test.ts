@@ -20,7 +20,7 @@ const etapas: Migracao[] = [
 ];
 
 describe('migrações de esquema', () => {
-  it('esquema 2 atual é identidade de valor e devolve dados isolados', () => {
+  it('esquema 3 atual é identidade de valor e devolve dados isolados', () => {
     const estado = criarPartida(
       {
         regras: { id: 'classico', versao: 1, modulos: [] },
@@ -54,8 +54,9 @@ describe('migrações de esquema', () => {
     };
     congelar(fixture.estado);
     const migrado = migrar(fixture.estado);
-    expect(migrado.versaoEsquema).toBe(2);
+    expect(migrado.versaoEsquema).toBe(3);
     expect(migrado.regras.versao).toBe(1);
+    expect(migrado.modulos.preparacao.sorteio).toBeNull();
     expect(migrado.geografia).toEqual({
       ...(fixture.estado.geografia as object),
       estilo: 'marAberto',
@@ -86,6 +87,50 @@ describe('migrações de esquema', () => {
     expect(aplicar(migrado, comando)).toEqual(aplicar(repetido, comando));
     expect(migrar(migrado)).toEqual(migrado);
     expect(JSON.stringify(fixture.estado)).toBe(antes);
+  });
+
+  it('esquema 2 vira 3 sem sorteio: o primeiro assento continua começando', () => {
+    const atual = criarPartida(
+      {
+        regras: { id: 'classico', versao: 2, modulos: ['bando'] },
+        mapa: { id: 'pequeno' },
+        jogadores: [{ id: 0 }, { id: 1 }, { id: 2 }],
+      },
+      { mapa: 5, jogo: 9 },
+    );
+    expect(atual.versaoEsquema).toBe(3);
+    expect(atual.modulos.preparacao.sorteio).toBeNull();
+    const { sorteio: _sorteio, ...preparacao } = atual.modulos.preparacao;
+    void _sorteio;
+    const esquema2 = Object.freeze({
+      ...atual,
+      versaoEsquema: 2,
+      modulos: { ...atual.modulos, preparacao },
+    });
+    const migrado = migrar(esquema2);
+    expect(migrado).toEqual(atual);
+    expect(esquema2.versaoEsquema).toBe(2);
+    expect(() => migrar({ ...atual, modulos: { ...atual.modulos, preparacao } })).toThrow(
+      'estadoInvalido',
+    );
+  });
+
+  it('esquema 3 recusa sorteio onde a edição não sorteia e falta de sorteio onde sorteia', () => {
+    const config = (versao: number) => ({
+      regras: { id: 'classico', versao, modulos: [] },
+      mapa: { id: 'pequeno' },
+      jogadores: [{ id: 0 }, { id: 1 }],
+    });
+    const com = criarPartida(config(3), { mapa: 5, jogo: 9 });
+    const sem = criarPartida(config(2), { mapa: 5, jogo: 9 });
+    expect(migrar(com)).toEqual(com);
+    const preparar = (estado: typeof com, sorteio: unknown) => ({
+      ...estado,
+      modulos: { ...estado.modulos, preparacao: { ...estado.modulos.preparacao, sorteio } },
+    });
+    expect(() => migrar(preparar(com, null))).toThrow('estadoInvalido');
+    expect(() => migrar(preparar(sem, com.modulos.preparacao.sorteio))).toThrow('estadoInvalido');
+    expect(() => migrar(preparar(com, { rodadas: [], primeiro: 7 }))).toThrow('estadoInvalido');
   });
 
   it('exemplo fictício aplica 1 → 2 → 3 em ordem e preserva a entrada', () => {

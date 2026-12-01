@@ -25,8 +25,9 @@ function preparar() {
   const armazem = criarArmazem(transporte);
   armazem.conectar();
   let inicio: Extract<MensagemServidor, { tipo: 'bemVindo' }> | undefined;
+  // Semente em que Ana (assento 0) vence o sorteio da ordem e funda a primeira Casa.
   const sessao = new SessaoLocal(
-    { nome: 'Ana', bots: 1, sementes: { mapa: 17, jogo: 23 } },
+    { nome: 'Ana', bots: 1, sementes: { mapa: 17, jogo: 24 } },
     ['Bento'],
     (mensagem) => {
       if (mensagem.tipo === 'bemVindo') {
