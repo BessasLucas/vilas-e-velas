@@ -1,5 +1,6 @@
 # Configuração local de cada pessoa (tem caminhos do computador)
 .claude/*
+!.claude/settings.json
 !.claude/skills/
 !.claude/skills/**
 

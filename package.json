@@ -3,18 +3,25 @@
   "version": "1.0.0",
   "private": true,
   "description": "Arquipélagos de São Telmo, com partidas locais e salas online.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BessasLucas/vilas-e-velas.git"
+  },
   "workspaces": [
     "packages/*",
     "apps/*"
   ],
   "scripts": {
+    "prepare": "node scripts/instalar-ganchos.mjs",
+    "sincronia": "node scripts/sincronia.mjs",
+    "test:fluxo": "node --test scripts/sincronia.test.mjs scripts/ganchos.test.mjs",
     "formatar": "prettier --write packages/ apps/ .prettierrc.json",
     "formato": "prettier --check packages/ apps/ .prettierrc.json",
     "tipos": "tsc --build",
     "lint": "eslint .",
     "test:novo": "vitest run && npm run test:imagens --workspace @vivelas/web && npm run test --workspace @vivelas/servidor",
     "test:legado": "node --test online/*.test.* testes/*.test.cjs",
-    "test": "npm run test:novo && npm run test:legado",
+    "test": "npm run test:novo && npm run test:legado && npm run test:fluxo",
     "verificar": "npm run formato && npm run tipos && npm run lint && npm test",
     "build": "node scripts/build.mjs",
     "dev": "npm run build && node scripts/servidor.mjs",
