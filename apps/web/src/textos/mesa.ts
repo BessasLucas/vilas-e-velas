@@ -50,7 +50,7 @@ export const mesaTextos = {
   informacao: 'Sobre este lugar',
   terreno: 'Terreno',
   mar: 'Mar',
-  entreposto: 'Entreposto',
+  entreposto: 'Porto',
   construcao: 'Construção',
   recursos: 'Sua mão',
   cartas: 'Suas cartas',
@@ -236,6 +236,9 @@ export const confirmarAcao = (nome: string): string => `Confirmar ${nome}`;
 export const tituloAcao = (acao: AcaoLegal, nome: string): string =>
   acao.alvos?.peca?.length === 1 ? (nomesPecas[String(acao.alvos.peca[0])] ?? nome) : nome;
 export const contadorRecurso = (nome: string, n: number): string => `${nome}: ${n}`;
+/** O que um porto faz, ao tocar nele no mapa. */
+export const descricaoPorto = (recurso: string, taxa: number): string =>
+  `Quem tem Casa ou Cabeçote neste porto troca ${taxa} ${recurso} por 1 recurso à escolha.`;
 export const prazoContrato = (n: number): string => `${n} ${n === 1 ? 'rodada' : 'rodadas'}`;
 export const premioContrato = (pontos: number, ouro: number): string =>
   [

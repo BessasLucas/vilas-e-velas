@@ -22,12 +22,13 @@ import { combinacoesNumero } from './medalhoes';
 import { lugaresDisponiveis } from './escolhas';
 import {
   mesaTextos as t,
+  descricaoPorto,
   nomesTerrenos,
   descreverLugar,
   territorioDescricao,
 } from '../textos/mesa';
 import { nomeRecurso, nomeElemento } from '../textos';
-import { FormaRecurso, SimboloBrasao, nomesBrasoes } from './Icones';
+import { DesenhoPorto, FormaRecurso, SimboloBrasao, nomesBrasoes } from './Icones';
 import './mapa.css';
 
 export interface LugarMapa {
@@ -338,7 +339,10 @@ export function Mapa({
       (p) => Math.hypot(p.x - mundo.x, p.y * 0.72 - mundo.y) < 25 / c.escala,
     );
     if (porto) {
-      aoInformar({ titulo: t.entreposto, descricao: nomeRecurso(porto.recurso) });
+      aoInformar({
+        titulo: `${t.entreposto} de ${nomeRecurso(porto.recurso)}`,
+        descricao: descricaoPorto(nomeRecurso(porto.recurso), taxaPorto),
+      });
       return;
     }
     const vertice = Object.values(g.vertices).find(
@@ -471,6 +475,10 @@ export function Mapa({
   const densidade = densidadeImagem(116 * camera.escala, 128, globalThis.devicePixelRatio || 1);
   const dados = useMemo(
     () => resolverRegras(visao.regras).definicoes.base.dados,
+    [visao.regras.id, visao.regras.versao],
+  );
+  const taxaPorto = useMemo(
+    () => resolverRegras(visao.regras).definicoes.base.taxas.entreposto,
     [visao.regras.id, visao.regras.versao],
   );
   const numerosFortes = useMemo(() => resolverMapa(visao.mapa).numerosFortes, [visao.mapa.id]);
@@ -677,9 +685,9 @@ export function Mapa({
             key={p.id}
             transform={`translate(${p.x * camera.escala + camera.x} ${p.y * 0.72 * camera.escala + camera.y}) scale(${Math.min(1, camera.escala / escalaDeTrabalho)})`}
             className="porto"
+            data-porto={p.id}
           >
-            <path d="M-13-13H13V13H-13Z" />
-            <text y="5">⚓</text>
+            <DesenhoPorto recurso={p.recurso} taxa={taxaPorto} />
           </g>
         ))}
         <g transform={`translate(${camera.x} ${camera.y}) scale(${camera.escala})`}>

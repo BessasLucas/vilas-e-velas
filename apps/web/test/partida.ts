@@ -605,7 +605,7 @@ async function escolherAcaoDoComando(pagina: Page, comando: Comando): Promise<vo
   const voltar = pagina.getByRole('button', { name: 'Voltar às ações', exact: true });
   if (await voltar.isVisible()) await acionar(voltar);
   if (comando.tipo === 'trocarBanco') {
-    await acionar(pagina.getByRole('button', { name: 'Banco e entrepostos', exact: false }));
+    await acionar(pagina.getByRole('button', { name: 'Banco e portos', exact: false }));
     await acionar(
       pagina
         .locator('.recursos-banco')

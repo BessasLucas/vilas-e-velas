@@ -44,6 +44,34 @@ export function FormaRecurso({ recurso }: { recurso: string }) {
     </g>
   );
 }
+/**
+ * Porto do mapa: uma boia na cor do recurso, com a miniatura dele no centro, a âncora
+ * embaixo e a taxa no laço. Cada recurso tem o seu, e dá para reconhecê-lo de longe.
+ */
+export function DesenhoPorto({ recurso, taxa }: { recurso: string; taxa: number }) {
+  const cor = coresRecursos[recurso] ?? '#e8d4a8';
+  return (
+    <g className="desenho-porto" data-recurso={recurso}>
+      <circle r="17" className="porto-sombra" />
+      <circle r="15.5" className="porto-boia" stroke={cor} />
+      <circle r="12" className="porto-miolo" />
+      <g transform="translate(0 -1.5) scale(0.82)">
+        <FormaRecurso recurso={recurso} />
+      </g>
+      <path
+        className="porto-ancora"
+        d="M0 9.5V16.5M-3.6 14.2Q0 18.6 3.6 14.2M-1.6 11H1.6"
+        stroke={cor}
+      />
+      <g transform="translate(13 -12)">
+        <rect x="-9" y="-6" width="18" height="12" rx="6" fill={cor} className="porto-taxa" />
+        <text y="3.6" className="porto-taxa-texto">
+          {taxa}:1
+        </text>
+      </g>
+    </g>
+  );
+}
 export function IconeRecurso({ recurso }: { recurso: string }) {
   return (
     <svg className="icone-recurso" viewBox="-12 -12 24 24" aria-hidden="true">

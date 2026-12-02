@@ -52,7 +52,7 @@ test('ações abrem até 60% da tela, ampliam por arraste e agrupam o banco', as
   await page.mouse.up();
   await expect(folha).toHaveClass(/ampliada/);
   expect((await folha.boundingBox())!.height).toBeGreaterThan(812 * 0.6);
-  await page.getByRole('button', { name: 'Banco e entrepostos', exact: false }).tap();
+  await page.getByRole('button', { name: 'Banco e portos', exact: false }).tap();
   await expect(page.locator('.seletor-banco')).toBeVisible();
   await page
     .locator('.recursos-banco')
