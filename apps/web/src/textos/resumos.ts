@@ -31,4 +31,12 @@ export const resumosTextos = {
   desfazer: 'Desfazer',
   ultimosDados: (quem: string, dados: number[], soma: number) =>
     `Últimos dados: ${quem} rolou ${dados.join(' e ')}, soma ${soma}`,
+  ordemSorteada: 'Ordem sorteada nos dados',
+  posicao: (n: number) => `${n}º`,
+  quemComeca: (nome: string, soma: number) =>
+    `${nome} tirou mais (${soma}) e começa. Depois, a vez segue a ordem da mesa.`,
+  dadosDeCada: (lista: string) => `Dados: ${lista}.`,
+  desempate: (nomes: string[], resultado: string) =>
+    `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)} empataram no topo e rolaram de novo: ${resultado}.`,
+  posicaoNaMesa: (nome: string, posicao: number) => `${posicao}º a jogar: ${nome}`,
 };
