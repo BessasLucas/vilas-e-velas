@@ -7,6 +7,7 @@ import { TransporteCenario } from '../../test/cenarios';
 import {
   EstatisticaDados,
   GraficoPontos,
+  OrdemSorteada,
   ResumoJogadores,
   UltimosDados,
   seriePontos,
@@ -190,5 +191,67 @@ describe('últimos dados no topo da mesa', () => {
     estado.visao!.modulos.producao = { dados: null, ultimaProducao: null };
     const { container } = render(createElement(UltimosDados, { estado }));
     expect(container.querySelector('.ultimos-dados')).toBeNull();
+  });
+});
+
+describe('ordem sorteada à vista na fundação', () => {
+  it('mostra a posição, os dados e o desempate até a fundação acabar', () => {
+    const estado = estadoMesa();
+    const visao = estado.visao!;
+    const nomes = Object.fromEntries((estado.sala?.assentos ?? []).map((a) => [a.assento, a.nome]));
+    visao.fase = 'preparacao';
+    visao.modulos.preparacao = {
+      etapa: 'casa',
+      indice: 0,
+      ultimaCasa: null,
+      ordem: [1, 2, 0, 0, 2, 1],
+      sorteio: {
+        primeiro: 1,
+        rodadas: [
+          [
+            { jogador: 0, dados: [3, 6] },
+            { jogador: 1, dados: [5, 4] },
+            { jogador: 2, dados: [3, 1] },
+          ],
+          [
+            { jogador: 0, dados: [2, 1] },
+            { jogador: 1, dados: [4, 6] },
+          ],
+        ],
+      },
+    };
+    const { container, rerender } = render(createElement(OrdemSorteada, { estado }));
+    const itens = [...container.querySelectorAll('.ordem-sorteada li')];
+    expect(itens.map((li) => li.getAttribute('data-jogador'))).toEqual(['1', '2', '0']);
+    expect(itens[0]!.getAttribute('aria-label')).toBe(
+      `1º a jogar: ${estado.assento === 1 ? 'Você' : nomes[1]}`,
+    );
+    expect(container.querySelector('.ordem-vencedor')!.textContent).toBe(
+      `${nomes[1]} tirou mais (10) e começa. Depois, a vez segue a ordem da mesa.`,
+    );
+    expect(itens[2]!.classList.contains('eu')).toBe(estado.assento === 0);
+    const linhas = [...container.querySelectorAll('.ordem-sorteada p')].map((p) => p.textContent);
+    const eu = (id: number) => (id === estado.assento ? 'Você' : nomes[id]);
+    expect(linhas[1]).toBe(`Dados: ${eu(0)} 9, ${eu(1)} 9, ${eu(2)} 4.`);
+    expect(linhas[2]).toBe(
+      `${eu(0)} e ${eu(1)} empataram no topo e rolaram de novo: ${eu(0)} 3, ${eu(1)} 10.`,
+    );
+    visao.fase = 'rolar';
+    rerender(createElement(OrdemSorteada, { estado: { ...estado, visao: { ...visao } } }));
+    expect(container.querySelector('.ordem-sorteada')).toBeNull();
+  });
+
+  it('não aparece em partidas de edições sem sorteio', () => {
+    const estado = estadoMesa();
+    estado.visao!.fase = 'preparacao';
+    estado.visao!.modulos.preparacao = {
+      etapa: 'casa',
+      indice: 0,
+      ultimaCasa: null,
+      ordem: [0, 1, 1, 0],
+      sorteio: null,
+    };
+    const { container } = render(createElement(OrdemSorteada, { estado }));
+    expect(container.querySelector('.ordem-sorteada')).toBeNull();
   });
 });

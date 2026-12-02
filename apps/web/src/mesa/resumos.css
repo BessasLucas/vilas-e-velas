@@ -276,3 +276,55 @@
     flex-basis: 100%;
   }
 }
+
+/* Ordem sorteada nos dados: à vista no topo da folha durante a fundação. */
+.ordem-sorteada {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 66px;
+  z-index: 2;
+  padding: 8px 10px;
+  border: 1px solid #c9b07a;
+  border-radius: 8px;
+  background: #142b24f2;
+  box-shadow: 0 3px 14px #0a191844;
+  font-size: 14px;
+  pointer-events: none;
+}
+.ordem-sorteada > strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--destaque);
+}
+.ordem-sorteada ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ordem-sorteada li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ordem-sorteada li.eu span {
+  font-weight: 700;
+}
+.ordem-sorteada .brasao {
+  width: 18px;
+  height: 20px;
+}
+.ordem-sorteada small {
+  color: var(--suave);
+}
+.ordem-sorteada p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--suave);
+}
