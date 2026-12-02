@@ -313,14 +313,31 @@ body:has(.mesa) {
 .porto {
   pointer-events: none;
 }
-.porto path {
-  fill: #243c37;
-  stroke: #cdbb8d;
+.porto .porto-sombra {
+  fill: #0a1914;
+  opacity: 0.45;
+  transform: translate(1.5px, 2px);
 }
-.porto text {
-  fill: #ffe7af;
+.porto .porto-boia {
+  fill: #183630;
+  stroke-width: 3;
+}
+.porto .porto-miolo {
+  fill: #10261f;
+}
+.porto .porto-ancora {
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.porto .porto-taxa {
+  stroke: #10261f;
+  stroke-width: 1.5;
+}
+.porto .porto-taxa-texto {
+  fill: #10261f;
   text-anchor: middle;
-  font-size: 20px;
+  font: 800 10px var(--corpo);
 }
 .marca-jogador {
   font: 700 19px var(--serif);

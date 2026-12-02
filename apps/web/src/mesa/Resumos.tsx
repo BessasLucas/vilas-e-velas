@@ -80,6 +80,76 @@ export function UltimosDados({ estado }: { estado: EstadoMesa }) {
  * A ordem sorteada nos dados, à vista durante toda a fundação. Sem isso os bots fundam em
  * segundos, a frase do sorteio some da narração e parece que o jogador sempre começa.
  */
+/** Todas as rolagens que a mesa recebeu, da mais recente para a mais antiga. */
+export function historicoDados(estado: EstadoMesa) {
+  return [...estado.eventos]
+    .filter((e) => e.tipo === 'dadosRolados')
+    .reverse()
+    .map((e) => {
+      const dados = lista(objeto(e.dados).dados).map(numero);
+      return {
+        n: e.n,
+        turno: e.turno,
+        jogador: numero(objeto(e.dados).jogador),
+        dados,
+        soma: dados.reduce((a, b) => a + b, 0),
+      };
+    });
+}
+
+/**
+ * Placar dos dados sobre o mapa: a rolagem atual em destaque, de quem foi, e as rolagens
+ * das rodadas anteriores, para ninguém perder o número que saiu.
+ */
+export function PlacarDados({ estado }: { estado: EstadoMesa }) {
+  const atual = ultimaRolagem(estado);
+  if (!atual) return null;
+  const anteriores = historicoDados(estado)
+    .filter((r, i) => i > 0 || r.turno !== estado.visao?.turno || atual.anterior)
+    .slice(atual.anterior ? 1 : 0, (atual.anterior ? 1 : 0) + 6);
+  const assento = (id: number | null) => estado.sala?.assentos.find((a) => a.assento === id);
+  const nome = (id: number | null) =>
+    id === estado.assento ? mesaTextos.voce : (assento(id)?.nome ?? mesaTextos.jogador);
+  return (
+    <section
+      className="placar-dados"
+      aria-label={t.placarDados}
+      data-anterior={atual.anterior || undefined}
+      data-soma={atual.soma}
+    >
+      <div
+        className="placar-atual"
+        role="img"
+        aria-label={t.rolouAgora(nome(atual.jogador), atual.dados, atual.soma)}
+      >
+        <span className="placar-dados-faces" aria-hidden="true">
+          {atual.dados.map((d, i) => (
+            <i key={i}>{facesDado[d] ?? d}</i>
+          ))}
+        </span>
+        <b aria-hidden="true">{atual.soma}</b>
+        <small aria-hidden="true" style={{ borderColor: assento(atual.jogador)?.cor ?? '#ecd29c' }}>
+          {nome(atual.jogador)}
+        </small>
+      </div>
+      {anteriores.length > 0 && (
+        <ol className="placar-historico">
+          {anteriores.map((r) => (
+            <li
+              key={r.n}
+              data-soma={r.soma}
+              style={{ borderColor: assento(r.jogador)?.cor ?? '#ecd29c' }}
+              aria-label={t.rolagemAnterior(nome(r.jogador), r.soma, r.turno)}
+            >
+              {r.soma}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
 export function OrdemSorteada({ estado }: { estado: EstadoMesa }) {
   const visao = estado.visao;
   const preparacao = objeto(visao?.modulos.preparacao);

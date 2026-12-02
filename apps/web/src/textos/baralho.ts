@@ -43,7 +43,7 @@ const usoPesquisa: Record<string, string> = {
   engenharia:
     'Vale para suas próximas construções. As regras de conexão e os limites de peças continuam valendo.',
   abrigos: 'Vale também quando a cavalaria real estiver sobre um dos seus terrenos.',
-  mercado: 'A taxa do entreposto específico continua disponível quando você o controla.',
+  mercado: 'A taxa do porto específico continua disponível quando você tem construção nele.',
 };
 
 export function detalhesDevelop(tipo: string, passiva: boolean): string[] {

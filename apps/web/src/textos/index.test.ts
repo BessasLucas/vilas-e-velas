@@ -201,7 +201,7 @@ describe('catálogo de frases do cliente', () => {
         contrato: { premio: { pontos: 1, ouro: 2 } },
         substituto: {},
       }),
-    ).toBe('Clara entregou um contrato no Entreposto e ganhou 1 ponto e 2 Ouro.');
+    ).toBe('Clara entregou um contrato no Porto e ganhou 1 ponto e 2 Ouro.');
   });
 
   it('não pede descarte quando ninguém precisa descartar e não acusa quem não cancelou', () => {

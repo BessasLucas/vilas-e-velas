@@ -352,3 +352,100 @@
 .resumo-origem .em-risco {
   text-decoration: underline dotted #f0b46a;
 }
+
+/* Placar dos dados sobre o mapa: rolagem atual grande e as anteriores em fila. */
+.placar-dados {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  pointer-events: none;
+}
+.placar-atual {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 8px;
+  border: 1px solid #c9b07a;
+  border-radius: 10px;
+  background: #142b24f2;
+  box-shadow: 0 3px 14px #0a191866;
+  color: var(--texto);
+}
+.placar-dados-faces i {
+  font-style: normal;
+  font-size: 34px;
+  line-height: 1;
+  color: #f8f2e1;
+}
+.placar-atual b {
+  font: 800 26px / 1 var(--corpo);
+  color: var(--destaque);
+  font-variant-numeric: tabular-nums;
+}
+.placar-dados[data-soma='7'] .placar-atual b {
+  color: #ff9d8a;
+}
+.placar-atual small {
+  max-width: 76px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-left: 6px;
+  border-left: 3px solid;
+  font-size: 12px;
+  color: var(--suave);
+}
+.placar-dados[data-anterior] .placar-atual {
+  opacity: 0.6;
+}
+.placar-historico {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.placar-historico li {
+  min-width: 26px;
+  padding: 2px 4px;
+  border: 1px solid;
+  border-bottom-width: 3px;
+  border-radius: 6px;
+  background: #142b24e6;
+  color: #e9e5d1;
+  font: 700 13px / 1.2 var(--corpo);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.placar-historico li[data-soma='7'] {
+  color: #ff9d8a;
+}
+.palco:has(.placar-dados) .narracao {
+  max-width: calc(100% - 220px);
+}
+@media (max-width: 600px) {
+  .placar-dados {
+    right: 5px;
+    bottom: 5px;
+  }
+  .placar-dados-faces i {
+    font-size: 26px;
+  }
+  .placar-atual b {
+    font-size: 20px;
+  }
+  .placar-atual small {
+    display: none;
+  }
+  .placar-historico li:nth-child(n + 5) {
+    display: none;
+  }
+  .palco:has(.placar-dados) .narracao {
+    max-width: calc(100% - 140px);
+  }
+}

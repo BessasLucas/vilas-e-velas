@@ -36,7 +36,7 @@ export const nomes: Readonly<Record<string, string>> = {
   rota: 'Rota',
   barco: 'Barco',
   cavalaria: 'Cavalaria real',
-  entreposto: 'Entreposto',
+  entreposto: 'Porto',
   sentinela: 'Sentinela',
   pedreira: 'Pedreira',
   barreiro: 'Barreiro',
@@ -288,7 +288,7 @@ export const frasesEventos: Record<TipoEvento, Narrador> = {
         : '',
       typeof premio.ouro === 'number' && premio.ouro > 0 ? `${premio.ouro} Ouro` : '',
     ].filter(Boolean);
-    return `${n(d.jogador)} entregou um contrato no Entreposto${partes.length ? ` e ganhou ${partes.join(' e ')}` : ''}.`;
+    return `${n(d.jogador)} entregou um contrato no Porto${partes.length ? ` e ganhou ${partes.join(' e ')}` : ''}.`;
   },
   prazosContratosReduzidos: () => 'Uma rodada terminou. Os prazos dos contratos diminuíram.',
   contratosVencidos: () => 'Os contratos vencidos deram lugar a novas encomendas.',
@@ -393,7 +393,7 @@ export const textos = {
   bando: 'Bando',
   bandoDescricao: 'Sentinelas e a defesa do arquipélago.',
   contratos: 'Contratos',
-  contratosDescricao: 'Encomendas e recompensas nos Entrepostos.',
+  contratosDescricao: 'Encomendas e recompensas nos Portos.',
   relogio: 'Tempo por decisão',
   rapido: 'Rápido · 45 s',
   tranquilo: 'Tranquilo · 90 s',
