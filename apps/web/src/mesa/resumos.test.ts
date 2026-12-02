@@ -8,11 +8,13 @@ import {
   EstatisticaDados,
   GraficoPontos,
   OrdemSorteada,
+  PlacarDados,
   ResumoJogadores,
   UltimosDados,
   seriePontos,
 } from './Resumos';
 import { Placar } from './Paineis';
+import { DesenhoPorto } from './Icones';
 import { motivoIndisponivel } from '../textos/acoes';
 
 afterEach(cleanup);
@@ -253,5 +255,55 @@ describe('ordem sorteada à vista na fundação', () => {
     };
     const { container } = render(createElement(OrdemSorteada, { estado }));
     expect(container.querySelector('.ordem-sorteada')).toBeNull();
+  });
+});
+
+describe('placar dos dados de cada rodada', () => {
+  it('mostra a rolagem atual grande e as anteriores em fila, mais recente primeiro', () => {
+    const estado = estadoMesa();
+    const visao = estado.visao!;
+    visao.turno = 6;
+    visao.modulos.producao = { dados: [3, 4], ultimaProducao: null };
+    const rolagem = (n: number, turno: number, jogador: number, dados: number[]) => ({
+      n,
+      tipo: 'dadosRolados' as const,
+      turno,
+      autor: jogador,
+      dados: { jogador, dados, soma: dados[0]! + dados[1]! },
+    });
+    estado.eventos = [
+      rolagem(10, 3, 0, [1, 1]),
+      rolagem(20, 4, 1, [6, 6]),
+      rolagem(30, 5, 2, [2, 5]),
+      rolagem(40, 6, 0, [3, 4]),
+    ];
+    const { container } = render(createElement(PlacarDados, { estado }));
+    expect(container.querySelector('.placar-dados-faces')!.textContent).toBe('⚂⚃');
+    expect(container.querySelector('.placar-atual b')!.textContent).toBe('7');
+    const historico = [...container.querySelectorAll('.placar-historico li')];
+    expect(historico.map((li) => li.textContent)).toEqual(['7', '12', '2']);
+    expect(historico[0]!.getAttribute('aria-label')).toMatch(/^Turno 5: .* tirou 7$/);
+  });
+
+  it('não aparece antes da primeira rolagem', () => {
+    const estado = estadoMesa();
+    estado.eventos = [];
+    estado.visao!.modulos.producao = { dados: null, ultimaProducao: null };
+    const { container } = render(createElement(PlacarDados, { estado }));
+    expect(container.querySelector('.placar-dados')).toBeNull();
+  });
+});
+
+describe('porto com a miniatura do recurso', () => {
+  it('cada recurso tem a sua boia, com o ícone dele e a taxa', () => {
+    for (const recurso of ['pedra', 'barro', 'feno', 'madeira', 'ovelha']) {
+      const { container, unmount } = render(
+        createElement('svg', null, createElement(DesenhoPorto, { recurso, taxa: 2 })),
+      );
+      expect(container.querySelector('.desenho-porto')!.getAttribute('data-recurso')).toBe(recurso);
+      expect(container.querySelector('.desenho-porto [data-recurso]')).not.toBeNull();
+      expect(container.querySelector('.porto-taxa-texto')!.textContent).toBe('2:1');
+      unmount();
+    }
   });
 });

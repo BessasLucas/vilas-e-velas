@@ -115,7 +115,7 @@ describe('ações agrupadas e comércio', () => {
       'Cartas',
       'Pesquisa',
     ]);
-    expect(screen.getAllByRole('button', { name: /Banco e entrepostos/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /Banco e portos/ })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /Trocar no banco/ })).toBeNull();
     const construir = screen.getByRole('region', { name: 'Construir' });
     const botoes = within(construir).getAllByRole('button');
@@ -147,7 +147,7 @@ describe('ações agrupadas e comércio', () => {
     const banco = props.acoes.find(
       (acao) => acao.tipo === 'trocarBanco' && acao.alvos?.dar?.[0] === 'pedra',
     )!;
-    fireEvent.click(screen.getByRole('button', { name: /Banco e entrepostos/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Banco e portos/ }));
     const entrega = screen.getByRole('group', { name: 'Escolha o recurso que entrega' });
     expect(within(entrega).getAllByRole('button')).toHaveLength(
       props.acoes.filter((acao) => acao.tipo === 'trocarBanco').length,

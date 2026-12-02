@@ -24,6 +24,7 @@ import {
   EstatisticaDados,
   GraficoPontos,
   OrdemSorteada,
+  PlacarDados,
   ResumoJogadores,
   UltimosDados,
 } from './Resumos';
@@ -521,6 +522,7 @@ export function Mesa({
           }}
         />
         <OrdemSorteada estado={estado} />
+        <PlacarDados estado={estado} />
         <button
           className="narracao"
           disabled={!!obrigatoria}
