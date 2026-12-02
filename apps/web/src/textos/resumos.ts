@@ -31,6 +31,11 @@ export const resumosTextos = {
   desfazer: 'Desfazer',
   ultimosDados: (quem: string, dados: number[], soma: number) =>
     `Últimos dados: ${quem} rolou ${dados.join(' e ')}, soma ${soma}`,
+  placarDados: 'Dados de cada rodada',
+  rolouAgora: (quem: string, dados: number[], soma: number) =>
+    `${quem} rolou ${dados.join(' e ')}: ${soma}`,
+  rolagemAnterior: (quem: string, soma: number, turno: number) =>
+    `Turno ${turno}: ${quem} tirou ${soma}`,
   ordemSorteada: 'Ordem sorteada nos dados',
   posicao: (n: number) => `${n}º`,
   quemComeca: (nome: string, soma: number) =>

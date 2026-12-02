@@ -8,7 +8,7 @@ export const acoesTextos = {
   cartas: 'Cartas',
   pesquisa: 'Pesquisa',
   decisao: 'Decisão em andamento',
-  banco: 'Banco e entrepostos',
+  banco: 'Banco e portos',
   contratos: 'Contratos',
   voltar: 'Voltar às ações',
   entrego: 'Entrego',
