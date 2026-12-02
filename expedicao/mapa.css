@@ -92,13 +92,13 @@
 #tabuleiro.mv-wide .mv-verge-outline {display:inline;stroke:#191e19;stroke-width:4.8px;opacity:.86}
 #tabuleiro.mv-wide .mv-verge {display:inline;stroke:var(--mv-road-color);stroke-width:3px}
 
-/* Only the king's present sector has an outline and a woven ground mark. */
+/* One simple wooden pawn replaces occupation scenery and territory overlays. */
 #tabuleiro .mv-occupation, #tabuleiro .mv-occupation * {pointer-events:none}
-#tabuleiro .mv-royal-ground {fill:#342236;fill-opacity:.30}
-#tabuleiro .mv-royal-weave {fill:url(#mv-royal-weave);opacity:.26}
-#tabuleiro .mv-royal-edge,#tabuleiro .mv-royal-stitch {fill:none;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-#tabuleiro .mv-royal-edge {stroke:#28212c;stroke-width:3.6px}
-#tabuleiro .mv-royal-stitch {stroke:#e9d9aa;stroke-width:1.45px;stroke-dasharray:6 3}
+#tabuleiro .mv-pawn {transform:scale(var(--mv-pawn-scale,1));transform-origin:0 0;filter:drop-shadow(0 1px 1px #0b1717a8)}
+#tabuleiro .mv-pawn-shadow {fill:#12221c;opacity:.35}
+#tabuleiro .mv-pawn-body {fill:#513b2b;stroke:#f1dfbb;stroke-width:1.1;stroke-linejoin:round}
+#tabuleiro .mv-pawn-base {fill:#382d26;stroke:#f1dfbb;stroke-width:1.1}
+#tabuleiro .mv-pawn-light {fill:none;stroke:#b5996b;stroke-width:1.2;stroke-linecap:round;opacity:.85}
 #tabuleiro .mv-numbers {pointer-events:none}
 #tabuleiro .mv-numbers .mv-label, #tabuleiro .mv-numbers .mv-label * {pointer-events:none}
 #tabuleiro .mv-numbers .mv-operable,#tabuleiro .mv-numbers .mv-operable .mv-number-plate,#tabuleiro .mv-numbers .mv-operable .mv-value {pointer-events:all;cursor:pointer}
@@ -121,14 +121,9 @@
 #tabuleiro .mv-label.mv-yield .mv-number-plate {fill:#edce87;stroke:#fff3c6;fill-opacity:1}
 #tabuleiro .mv-yield .mv-value,#tabuleiro .mv-yield.mv-frequent .mv-value {fill:#292513}
 #tabuleiro .mv-yield .mv-number-icon {color:#443e22}
-#tabuleiro .mv-label.mv-blocked .mv-number-plate {fill:#302434;stroke:#f6e1b1;stroke-width:1.6;stroke-dasharray:3 1.6}
+#tabuleiro .mv-label.mv-blocked .mv-number-plate {stroke:#e5d4ad;stroke-width:1.2}
 #tabuleiro .mv-label.mv-blocked .mv-value {fill:#fff2cd}
-#tabuleiro .mv-number-crown {fill:#ead39a;stroke:#372431;stroke-width:1.35;stroke-linejoin:round;paint-order:stroke}
-#tabuleiro.mv-wide .mv-royal-ground {fill:#622047;fill-opacity:.46}
-#tabuleiro.mv-wide .mv-royal-edge {stroke:#43203c;stroke-width:4.6px}
-#tabuleiro.mv-wide .mv-royal-stitch {stroke:#ffda83;stroke-width:2px;stroke-dasharray:7 2}
-#tabuleiro.mv-wide .mv-label.mv-blocked .mv-number-plate {fill:#672746;fill-opacity:1;stroke:#ffdc85;stroke-width:2;stroke-dasharray:none}
-#tabuleiro.mv-wide .mv-label.mv-blocked .mv-number-crown {fill:#ffdc85}
+
 #tabuleiro.mv-compact-numbers .mv-label .mv-value {font-size:16px;letter-spacing:-.55px}
 #tabuleiro.mv-micro-numbers .mv-label .mv-value {font-size:14.5px}
 #tabuleiro .mv-sector-target:focus-visible .mv-area {stroke:#fff0bc;stroke-width:2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
@@ -144,4 +139,3 @@
 .mv-frame-shadow {stroke:#132522;stroke-width:5.5px}
 .mv-frame-gilt {stroke:#c6a870;stroke-width:2px}
 .mv-loading-terrain #vivelas-malha {visibility:hidden}
-#miniatura .mini-tabuleiro {fill:none;stroke:#e0c798;stroke-width:.8px;vector-effect:non-scaling-stroke;pointer-events:none}

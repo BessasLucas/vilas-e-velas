@@ -1,0 +1,192 @@
+/* São Telmo's deck: all labels, symbols and quantities are live HTML. */
+#mao {display:block;min-width:0;min-height:0;padding:7px 16px 12px;background:linear-gradient(120deg,#24342b,#14251f 70%);border-top:1px solid #b7a06b6b;color:#f5ecd5;box-shadow:inset 0 1px #ead39b12;}
+.deck-toolbar {display:flex;align-items:center;gap:14px;min-height:44px;margin-bottom:5px;}
+#mao .mao-dono {display:grid;flex:none;gap:0 7px;grid-template-columns:auto minmax(0,1fr);}
+#mao .mao-dono b {min-width:0;overflow:hidden;text-overflow:ellipsis;font:normal 19px var(--serif);}
+#mao .mao-dono small {display:block;font-size:11px;color:#c1c5b2;}
+.deck-hint {font-size:11px;color:#c1c5b2;margin-left:auto;}
+#mao .deck-toggle {min-height:44px;min-width:44px;padding:8px 10px;border:1px solid #b6a77c65;color:#ede1bf;background:transparent;font-size:12px;}
+#mao .primario {width:auto;min-width:130px;min-height:44px;padding:10px 14px;margin:0;font-size:12px;}
+.deck-content {width:100%;max-width:590px;margin:0;}
+.deck-resources {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;min-width:0;}
+.deck-card {position:relative;isolation:isolate;display:block;flex:none;min-width:44px;min-height:44px;overflow:hidden;padding:0;border:1px solid #c9af7b;border-radius:5px;background:#eadcb8;color:#2a3027;text-align:center;box-shadow:0 2px 0 #091a15,0 3px 8px #08140f55;touch-action:manipulation;transition:transform .16s ease,border-color .16s ease;}
+.deck-card::after {content:"";pointer-events:none;position:absolute;inset:3px;border:1px solid #f9edcc70;border-radius:2px;z-index:2;}
+.deck-card:hover:not(:disabled) {background:#eadcb8;border-color:#fff0c4;transform:translateY(-1px);}
+.deck-card:focus-visible {outline:3px solid #ffe7ad;outline-offset:2px;}
+.deck-art {display:block;width:100%;height:100%;object-fit:cover;}
+.deck-card .deck-art {position:absolute;inset:0;z-index:-1;}
+.deck-resource {width:100%;height:116px;border-bottom:4px solid var(--recurso);}
+.deck-name {display:block;font:600 14px/1.12 var(--serif);color:#283428;letter-spacing:-.015em;}
+.deck-resource>.deck-name {position:absolute;bottom:0;inset-inline:0;padding:6px 1px;background:#f1e6c9;}
+.deck-count {position:absolute;top:4px;left:4px;right:4px;display:flex;align-items:center;justify-content:space-between;gap:2px;padding:3px 5px;border:1px solid #e3d2a355;border-radius:3px;background:#14251ff5;color:#fff7dd;box-shadow:0 1px 5px #0c191b66;}
+.deck-count svg {width:21px;height:21px;}
+.deck-count b {font:700 22px/1 var(--titulo);font-variant-numeric:tabular-nums;}
+.deck-empty .deck-art {filter:saturate(.45);}
+.deck-empty .deck-count {color:#dddccf;}
+.deck-passive {border-color:#e2c083;}
+.deck-no-cards {margin:auto 0;padding:18px;color:#e0d3b1;font:normal 19px var(--serif);}
+
+:is(#mao,#cartas-acao,#consulta-carta) button {-webkit-tap-highlight-color:transparent;}
+
+/* Cards stay in a private, on-demand collection. Native dialogs contain focus. */
+#cartas-acao {width:min(1060px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);margin:auto;padding:20px;border:1px solid #bfa270;border-radius:8px;background:#1d3027;color:#f3e6c6;box-shadow:0 24px 100px #0009;overflow:hidden;}
+#cartas-acao::backdrop,#consulta-carta::backdrop {background:#071812c4;backdrop-filter:blur(2px);}
+.cartas-topo {display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:16px;}
+.cartas-topo h2 {margin:0;font:normal 28px/1.1 var(--serif);}
+.cartas-topo h2 span {color:#c6af7c;font-size:20px;}
+.cartas-topo p {margin:7px 0 0;color:#bac6b4;font-size:13px;}
+.cartas-topo button {flex:none;min-height:44px;min-width:44px;padding:8px 12px;color:#f2e1bd;background:#2c4434;border:1px solid #b7a16c80;}
+.deck-action-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,180px));justify-content:center;gap:16px;overflow:auto;max-height:calc(100dvh - 160px);padding:5px 5px 10px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a38c59 #12241e;}
+#cartas-acao .deck-action {width:100%;height:auto;min-height:280px;display:grid;grid-template-rows:34px 120px auto 26px;padding:5px;gap:0;background:#efe3c3;color:#26392c;border:1px solid #d4bb86;border-radius:7px;text-align:left;}
+#cartas-acao .deck-action .deck-art {position:static;z-index:auto;width:100%;height:120px;object-position:center 38%;border:1px solid #b9a277;}
+.deck-action-title {padding:5px 3px;font:600 20px/1.1 var(--serif);white-space:nowrap;letter-spacing:-.03em;}
+.deck-effect {display:block;padding:9px 5px 3px;font:14px/1.3 var(--serif);}
+.deck-card-state {align-self:end;margin:0 4px;padding-top:5px;border-top:1px solid #b4a47b70;font:600 11px/1.2 var(--corpo);color:#365b3a;}
+.deck-new .deck-card-state,.deck-waiting .deck-card-state {color:#785d34;}
+#cartas-acao .deck-passive {background:#eee0b9;}
+.deck-no-cards {grid-column:1/-1;min-height:110px;text-align:center;}
+#consulta-carta {margin:auto;padding:6px;width:min(318px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);overflow:auto;border:1px solid #d3b881;border-radius:9px;background:#e1cea3;color:#2b342b;box-shadow:0 24px 100px #0009;overscroll-behavior:contain;}
+.consulta-layout {background:#f0e5c8;border:1px solid #b19b70;}
+.consulta-cabecalho {padding:11px 12px 9px;}
+.consulta-tipo {margin:0 0 4px;font:700 9px/1.4 var(--titulo);letter-spacing:.13em;text-transform:uppercase;color:#75613d;}
+.consulta-cabecalho h2 {display:flex;align-items:center;gap:8px;margin:0;font:600 27px/1.1 var(--serif);letter-spacing:-.035em;}
+.consulta-cabecalho h2 .rv-icone {width:28px;height:28px;background:#263a30;border-radius:50%;padding:3px;}
+.consulta-pintura {height:194px;margin:0 5px;border:1px solid #ac966d;overflow:hidden;}
+.consulta-pintura .deck-art {object-position:center 38%;}
+.consulta-texto {padding:12px 14px 0;}
+.consulta-efeito {margin:0;font:500 17px/1.35 var(--serif);}
+.consulta-estado {margin:10px 0 0;padding:7px 9px;background:#ded7bd;border-left:2px solid #9c8053;font:12px/1.35 var(--corpo);}
+.consulta-estado.deck-ready {background:#dce2cc;border-color:#496d4a;}
+.consulta-detalhes {margin:2px 0 0;font:13px/1.45 var(--corpo);}
+.consulta-detalhes summary {min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:#5d604c;}
+.consulta-detalhes summary::before {content:'+';font-size:18px;}
+.consulta-detalhes[open] summary::before {content:'−';}
+.consulta-detalhes summary:focus-visible {outline:2px solid #365e40;outline-offset:-2px;}
+.consulta-detalhes p {margin:0 0 12px;}
+.consulta-botoes {position:sticky;bottom:-6px;display:flex;gap:7px;padding:9px 4px max(5px,env(safe-area-inset-bottom));background:#e1cea3;z-index:3;}
+.consulta-botoes button {flex:1;min-height:44px;min-width:44px;padding:8px 5px;border:1px solid #9d957c;border-radius:4px;background:#f0e5c8;color:#314332;font-size:13px;}
+.consulta-botoes button.primario {padding:8px 5px;font-size:13px;background:#2b4c39;color:#fff3d2;border-color:#2b4c39;}
+.consulta-botoes button.primario:hover:not(:disabled) {background:#3c5e46;}
+.consulta-botoes button.primario:disabled {background:#d7d4c3;color:#646957;border-color:#b9b8a5;opacity:1;}
+.consulta-botoes button:focus-visible {outline-color:#365e40;}
+#mao .deck-toggle {display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;}
+.deck-toggle b {display:grid;place-items:center;min-width:23px;height:23px;border-radius:3px;background:#ead6a9;color:#293b2c;font:700 14px var(--titulo);}
+@media(min-width:1001px) {
+  #mao {display:flex;align-items:center;gap:24px;}
+  .deck-content {order:0;flex:0 1 54%;}
+  .deck-toolbar {order:1;flex:1;flex-wrap:wrap;justify-content:flex-end;margin:0;gap:10px;}
+  #mao .mao-dono {margin-right:auto;}
+  .deck-hint {display:none;}
+}
+
+@media(min-width:1600px) and (min-height:900px) {
+  #mao {padding:8px 24px 15px;}
+  .deck-resource {height:153px;}
+  .deck-name {font-size:16px;}
+  .deck-count b {font-size:25px;}
+  .deck-count svg {width:24px;height:24px;}
+}
+@media(min-width:1001px) and (max-height:800px) {
+  #mao {padding-top:3px;padding-bottom:6px;}
+  .deck-resource {height:106px;}
+  .deck-toolbar {margin-bottom:2px;}
+}
+@media(max-width:1200px) and (min-width:1001px) {
+  .deck-hint {display:none;}
+  #mao .deck-toggle {margin-left:auto;}
+  .deck-resources {gap:4px;}
+  .deck-count {left:2px;right:2px;padding:3px;}
+}
+/* On touch layouts, retain a usable map and a scrollable command panel. */
+@media(max-width:1000px) {
+  #partida {height:100dvh;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:48px minmax(160px,1fr) auto minmax(105px,17dvh);grid-template-areas:"cabine" "palco" "mao" "charter";}
+  #charter {min-height:0;overflow-y:auto;border:0;border-top:1px solid var(--linha);display:block;}
+  #postal {display:none;}
+  #painel {display:block;padding:10px 14px;}
+  #painel .agora {min-height:0;margin-bottom:10px;padding-bottom:9px;}
+  #painel .dica-agora {font-size:13px;margin:4px 0;}
+  #palco {height:100%;min-height:0;}
+  #mao {padding:3px max(8px,env(safe-area-inset-right)) 5px max(8px,env(safe-area-inset-left));}
+  #mao .mao-dono {display:grid;}
+  #mao .mao-dono b {font-size:17px;}
+  #mao .mao-dono small {font-size:10px;}
+  .deck-toolbar {gap:7px;margin-bottom:3px;}
+  .deck-hint {display:none;}
+  #mao .deck-toggle {margin-left:auto;font-size:11px;padding:6px 8px;}
+  #mao .primario {font-size:11px;min-width:100px;padding:8px;}
+  .deck-resources {gap:5px;}
+  .deck-resource {height:49px;min-height:49px;border-bottom-width:3px;}
+  .deck-resource .deck-count {top:2px;left:2px;right:2px;padding:1px 3px;border:none;}
+  .deck-count b {font-size:19px;}
+  .deck-count svg {width:20px;height:20px;}
+  .deck-resource>.deck-name {font-size:11px;padding:3px 0 2px;}
+  .deck-no-cards {padding:8px;font-size:14px;}
+  #charter {padding-bottom:env(safe-area-inset-bottom);}
+  .map-controles button {height:44px;min-width:44px;}
+  #narrador {bottom:65px;}
+  #numeros-jogador {padding:3px 8px;}
+  #numeros-titulo {font-size:11px;}
+  #numeros-opcoes button {min-width:34px;height:36px;}
+  #charter button {min-height:44px;}
+}
+@media(min-width:600px) and (max-width:1000px) {
+  .deck-resource {height:110px;}
+  .deck-resource .deck-count {padding:3px;}
+  .deck-resource>.deck-name {font-size:13px;padding:5px 0;}
+  .deck-toolbar {margin-bottom:5px;}
+}
+@media(max-width:599px) {
+  #cartas-acao {width:calc(100% - 16px);max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - env(safe-area-inset-bottom));padding:12px 8px;}
+  .cartas-topo {gap:8px;margin:0 4px 10px;}
+  .cartas-topo h2 {font-size:23px;}
+  .cartas-topo p {font-size:11px;max-width:170px;}
+  .cartas-topo button {width:95px;padding:6px;font-size:12px;}
+  .deck-action-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-height:calc(100dvh - 140px);}
+  #cartas-acao .deck-action {height:auto;min-height:270px;grid-template-rows:31px 100px auto 27px;}
+  #cartas-acao .deck-action .deck-art {height:100px;}
+  .deck-action-title {font-size:18px;}
+  .deck-effect {padding:8px 4px 2px;font-size:14px;}
+  .deck-card-state {font-size:10px;}
+  #mao .mao-dono {min-width:0;flex:1;}
+  #mao .mao-dono small {font-size:9px;}
+  #mao .deck-toggle {margin-left:0;padding:7px;gap:5px;font-size:11px;}
+  #mao .primario {min-width:92px;padding:8px 6px;}
+}
+@media(max-width:370px) {
+  #mao .mao-dono small {font-size:9px;}
+  #mao .mao-dono b {font-size:16px;}
+  #mao .deck-toggle {font-size:10px;padding:5px;}
+  #mao .primario {min-width:92px;font-size:10px;}
+  .deck-toolbar {gap:5px;}
+}
+@media(prefers-reduced-motion:reduce) {.deck-card {transition:none;}}
+/* Mouse, touch and pen share the same comfortable interaction targets. */
+#partida button:not(.deck-card) {min-height:44px;min-width:44px;}
+#numeros-opcoes button {min-width:44px;height:44px;}
+
+/* The collection has one face per type; missing cards remain fully readable. */
+#cartas-acao {width:min(1220px,calc(100% - 24px));}
+.deck-action-title {display:flex;align-items:center;justify-content:space-between;gap:4px;}
+.deck-action-count {display:grid;place-items:center;flex:none;min-width:23px;height:23px;padding:0 4px;border:1px solid #b8a375;border-radius:3px;background:#2a4232;color:#fff3d3;font:700 14px/1 var(--titulo);font-variant-numeric:tabular-nums;}
+.deck-empty,#cartas-acao .deck-missing {filter:grayscale(1);}
+#cartas-acao .deck-missing .deck-card-state {color:#4b4b4b;}
+@media(max-width:599px) {
+  #cartas-acao {width:calc(100% - 16px);}
+  .deck-action-title {font-size:17px;padding-inline:2px;}
+  .deck-action-count {min-width:20px;height:21px;font-size:12px;}
+}
+
+/* Research uses the same card stock, with a permanent effect and an explicit cost. */
+#cartas-acao .deck-research {min-height:312px;grid-template-rows:34px 120px auto 33px 26px;}
+.deck-research-cost {display:flex;align-items:center;justify-content:space-between;gap:5px;margin:2px 4px;font-size:10px;}
+.deck-research-cost .chip,.consulta-custo .chip {background:#263a30;color:#fff2d5;border:1px solid #566548;padding:2px 4px;}
+.deck-research-cost .chip .ico {width:18px;height:18px;}
+.deck-researched .deck-card-state {color:#31583b;}
+.consulta-custo {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 0;font-size:12px;}
+.consulta-custo .chip .ico {width:20px;height:20px;}
+.consulta-custo .chip.falta {border-color:#9c623f;}
+.research-open {display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:12px;background:#2b4435;color:#f1dfb7;border:1px solid #b49a6380;font-size:13px;}
+.research-open b {font-variant-numeric:tabular-nums;}
+@media(max-width:599px) {
+  #cartas-acao .deck-research {min-height:298px;grid-template-rows:31px 100px auto 34px 27px;}
+}

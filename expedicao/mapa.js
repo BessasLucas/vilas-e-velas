@@ -95,6 +95,7 @@
     state.svg.style.setProperty("--mv-caption",clamp(1.18/scale,.39,1.4).toFixed(3));
     state.svg.style.setProperty("--mv-point",clamp(1.05/scale,.16,1.55).toFixed(3));
     state.svg.style.setProperty("--mv-flag",clamp(1.05/scale,.17,.92).toFixed(3));
+    state.svg.style.setProperty("--mv-pawn-scale",(1/scale).toFixed(5));
     // Near the ground buildings keep their world dimensions. At map scale,
     // preserve enough screen pixels for roofs, battlements and sails to read.
     state.svg.style.setProperty("--mv-estate-scale",Math.max(1,(w<550?.65:.79)/scale).toFixed(3));
@@ -172,11 +173,6 @@
     const gravel=element("image");gravel.setAttribute("width","500");gravel.setAttribute("height","159");
     gravel.setAttribute("href",new URL("estrada.webp",asset).href);
     pattern.append(gravel);defs.append(pattern);
-    const hatch=element("pattern");
-    hatch.id="mv-royal-weave";hatch.setAttribute("patternUnits","userSpaceOnUse");
-    hatch.setAttribute("width","9");hatch.setAttribute("height","9");
-    hatch.innerHTML='<path d="M-1 8L8 -1M1 10L10 1" fill="none" stroke="#f1ddbe" stroke-width=".83"/>';
-    defs.append(hatch);
     const grid=element("g");
     grid.id="vivelas-malha";grid.setAttribute("aria-hidden","true");
     grid.setAttribute("pointer-events","none");
@@ -349,18 +345,12 @@
       lines+'<path class="mv-frame-shadow" d="'+frame+'"/><path class="mv-frame-gilt" id="mv-board-frame" d="'+frame+'"/>';
   }
 
-  const crownPath="M-7 -3L-3 0L0 -5L3 0L7 -3L5 4H-5ZM-5 6H5";
-  function occupiedSector(s,points) {
-    // The royal boundary sits above the shared terrain seams.
-    const p=point(s), localPoints=s.vertices.map(id=>{
-      const v=points[id];return cast(v.x-p.x)+","+cast(v.y-p.y);
-    }).join(" ");
-    const camp=window.OcupacaoReal?.desenhar(s) || sprite("exercito",-21,-26,46,46);
+  function occupiedSector(s) {
+    const p=point(s);
+    // A single board-game pawn marks the blocked sector. It never intercepts
+    // clicks: the unchanged sector target beneath it owns selection and labels.
     return '<g class="mv-occupation" data-setor="'+s.id+'" '+pos(p.x,p.y)+' aria-hidden="true" pointer-events="none">'+
-      '<polygon class="mv-royal-ground" points="'+localPoints+'"/>'+
-      '<polygon class="mv-royal-weave" points="'+localPoints+'"/>'+
-      '<polygon class="mv-royal-edge" points="'+localPoints+'"/><polygon class="mv-royal-stitch" points="'+localPoints+'"/>'+
-      '<g class="mv-camp-art">'+camp+'</g></g>';
+      window.OcupacaoReal.desenhar(s)+'</g>';
   }
 
   function sectorLabel(s,ctx,blocked,own,protectedHere,protectedFocus,legal,title) {
@@ -373,14 +363,13 @@
     if(yielded) classes.push("mv-yield");
     if(legal) classes.push("mv-ready");
     const chances=ProbabilidadeDados.combinacoes(n);
-    const glyph=n||!blocked?icon(s.tipo,0,0,.83):"";
+    const glyph=icon(s.tipo,0,0,.83);
     return '<g class="'+classes.join(" ")+'" data-setor="'+s.id+'" data-setor-numero="'+s.id+'"'+
       (n?' data-cifra="'+n+'" data-chances="'+chances+'"':"")+(protectedFocus?' data-protegido-foco="true"':"")+
       ' data-dica="setor:'+s.id+'" aria-hidden="true"><title>'+esc(title)+'</title>'+
       '<g class="mv-medal"><rect class="mv-choice" rx="6"/><rect class="mv-number-plate" rx="4"/>'+
       (n?'<text class="mv-value" dominant-baseline="central" text-anchor="middle">'+n+'</text>':"")+
       (glyph?'<g class="mv-number-icon"><circle class="mv-symbol-well" r="9.5"/>'+glyph+'</g>':"")+
-      (blocked?'<path class="mv-number-crown" d="'+crownPath+'"/>':"")+
       (n?'<g class="mv-probability">'+ProbabilidadeDados.pontos(n)+'</g>':"")+
       (own?'<path class="mv-own-number" stroke="'+color(ctx.jogo.jogadores[ctx.foco]?.cor)+'" d="M0 -3.2V3.2"/>':"")+
       '</g></g>';
@@ -404,6 +393,8 @@
       const k=scale*(o.estate?estateScale:1);
       return {x:o.x*scale,y:o.y*scale-o.h*k*.44,hw:o.w*k*.42,hh:o.h*k*.41};
     });
+    const blocked=state.badges.find(b=>b.blocked);
+    if(blocked) blocks.push({x:blocked.s.x*scale,y:blocked.s.y*squash*scale-13,hw:11,hh:15});
     const occupants=[];
     // Reserve every cell's default number position before displacing a label.
     // This keeps the nearest neighbor legible even if it is processed later.
@@ -411,18 +402,14 @@
       const digits=String(b.s.numero||"").length, wide=digits>1;
       b.w=compact?(digits?(wide?31:26)-(micro?6:0):17):(digits?(wide?60:52):26);
       b.h=compact?(micro?17:21):(digits?33:23);
-      if(b.blocked) {
-        if(compact&&digits)b.h+=9;
-        if(!compact&&digits)b.w+=15;
-      }
-      b.base=b.blocked?[-12,17]:[0,0];
+      b.base=b.blocked?[0,15/scale]:[0,0];
       const r={x:b.s.x*scale+b.base[0]*scale,y:b.s.y*squash*scale+b.base[1]*scale,hw:b.w/2,hh:b.h/2};
       b.reserved=r;occupants.push(r);
     }
     for(const b of state.badges) {
       const {s,node,w,h,reserved,base}=b;
       const naturalX=s.x*scale,naturalY=s.y*squash*scale;
-      const offsets=b.blocked?[base,[-19,15],[-9,22],[-21,9],[5,19],[11,20],[-16,6]] :
+      const offsets=b.blocked?[base,[-10/scale,17/scale],[10/scale,17/scale],[0,24/scale]] :
         [base,[0,9],[-10,5],[10,5],[0,-10],[-17,8],[17,8],[-12,-9],[12,-9],[0,17],[-24,0],[24,0],[0,-17]];
       let cost=Infinity, chosen=base;
       for(const [dx,dy] of offsets){
@@ -439,17 +426,14 @@
         rect.setAttribute("x",-w/2-extra);rect.setAttribute("y",-h/2-extra);
         rect.setAttribute("width",w+2*extra);rect.setAttribute("height",h+2*extra);
       }
-      const stackedCrown=compact&&b.blocked&&s.numero;
-      const numberX=compact?(micro?-4:-5):(b.blocked?-1:-8);
-      const numberY=stackedCrown?2.7:-2;
+      const numberX=compact?(micro?-4:-5):-8;
+      const numberY=-2;
       const n=node.querySelector(".mv-value");if(n){n.setAttribute("x",numberX);n.setAttribute("y",numberY);}
       const iconX=s.numero?w/2-(compact?(micro?5:6):10.7):0;
       const iconScale=compact?(micro?.53:.65):1;
-      node.querySelector(".mv-number-icon")?.setAttribute("transform","translate("+iconX+" "+(stackedCrown?3:0)+") scale("+iconScale+")");
-      const crownX=compact||!s.numero?0:-w/2+9;
-      node.querySelector(".mv-number-crown")?.setAttribute("transform","translate("+crownX+" "+(stackedCrown?-h/2+5:0)+") scale("+((compact&&s.numero)?.8:1)+")");
+      node.querySelector(".mv-number-icon")?.setAttribute("transform","translate("+iconX+" 0) scale("+iconScale+")");
       node.querySelector(".mv-probability")?.setAttribute("transform","translate("+(compact?0:numberX)+" "+(h/2-3)+")");
-      node.querySelector(".mv-own-number")?.setAttribute("transform","translate("+(-w/2+1.4)+" "+(stackedCrown?2:0)+")");
+      node.querySelector(".mv-own-number")?.setAttribute("transform","translate("+(-w/2+1.4)+" 0)");
     }
     highlightNumbers(state);
   }
@@ -471,11 +455,11 @@
         ? buildings.filter(v=>Regras.temTecnologia(jogo.jogadores[v.dono],"escudos")) : [];
       const protectedFocus=shielded.some(v=>v.dono===ctx.foco);
       const title=names[s.tipo]+(s.numero?" · Produção no "+s.numero+" · "+ProbabilidadeDados.descricao(s.numero):". Sem produção")+
-        (blocked?" · Setor ocupado pelo exército real."+(s.numero?shielded.length?" Apenas construções com Abrigos produzem.":" Produção bloqueada.":""):"")+
+        (blocked?" · Terreno ocupado pelo ladrão, marcado com um peão."+(s.numero?shielded.length?" Apenas construções com Abrigos produzem.":" Produção bloqueada.":""):"")+
         (own?" · Você tem uma construção neste setor.":"");
       sectors.push('<g class="mv-sector-target" data-setor="'+s.id+'" '+target("setor",s.id,legal,neutral,"setor:"+s.id,title,true)+
         '><title>'+esc(title)+'</title><polygon class="mv-area" points="'+shape(s)+'"/></g>');
-      if(blocked) occupancy.push(occupiedSector(s,translated));
+      if(blocked) occupancy.push(occupiedSector(s));
       numberMarkup.push(sectorLabel(s,ctx,blocked,own,shielded.length>0,protectedFocus,legal,title));
       badgeData.push({s,blocked,own,operable:legal||neutral});
     }
@@ -543,8 +527,8 @@
     // During inspection, a visible building owns the click on its roof. During
     // placement, the legal targets must remain reachable above every piece.
     const targets=hit.join("");
-    state.marks.innerHTML=sectors.join("")+occupancy.join("")+(neutral?targets:"")+ports.join("")+roads.join("")+
-      settlements.sort((a,b)=>a.y-b.y).map(s=>s.svg).join("")+labels.join("")+
+    state.marks.innerHTML=sectors.join("")+(neutral?targets:"")+ports.join("")+roads.join("")+
+      settlements.sort((a,b)=>a.y-b.y).map(s=>s.svg).join("")+labels.join("")+occupancy.join("")+
       '<g class="mv-numbers">'+numberMarkup.join("")+'</g>'+(neutral?"":targets)+plans.join("");
     state.badges=badgeData;state.numberObstacles=obstacles;
     const nodes=state.marks.querySelectorAll(".mv-numbers > .mv-label");
@@ -628,7 +612,7 @@
       state.full=bounds(all,40);
       state.home=bounds(all.filter(v=>v.setores.length),55);
       drawGrid(state);
-      initialView(state);
+      fit(state);
       state.terrain.removeAttribute("href");
       loadLandscape(state);
     }

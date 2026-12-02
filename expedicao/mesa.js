@@ -9,7 +9,6 @@
   };
   const names = ['do Farol','dos Corvos','de São Telmo','das Brumas','da Vigia','do Salgueiro','do Poente','das Garças','da Coroa','das Marés','do Vento','da Atalaia','do Estreito'];
   const islands = ['Vigia','Santa Clara','Farol','Corvo','Penedo','Andorinha','São Telmo','Boa Esperança','Candeia','Alvorada','Ponta Alta'];
-  const waters = ['Costa dos Alísios','Ilhas do Poente','Mar de São Telmo','Costa das Brumas','Ilhas da Vigia','Enseadas do Sul','Costa de Salgueiro','Mar das Garças','Ilhas da Coroa'];
   const frontierNames = {'barro-deserto':'Planície das gretas','barro-feno':'Vala do moinho','barro-madeira':'Ponte dos carvoeiros','barro-mar':'Foz da argila','barro-ovelha':'Vau do rebanho','barro-pedra':'Ravina da olaria','deserto-feno':'Último rego','deserto-madeira':'Leito dos tamarindos','deserto-mar':'Porto das dunas','deserto-ovelha':'Vereda do poço','deserto-pedra':'Garganta de pedra','feno-madeira':'Orla dos ceifeiros','feno-mar':'Cais dos celeiros','feno-ovelha':'Porteira da campina','feno-pedra':'Escada dos canteiros','madeira-mar':'Estaleiro da enseada','madeira-ovelha':'Clareira do aprisco','madeira-pedra':'Passagem das escoras','mar-ovelha':'Prado das marés','mar-pedra':'Ancoradouro da falésia','ovelha-pedra':'Passo dos pastores'};
   const directions = ['Leste','Sudeste','Sudoeste','Oeste','Noroeste','Nordeste'];
   const button = (name,handler,cls='') => {
@@ -19,7 +18,7 @@
   const api=()=>window.VilasEVelas;
   const world=()=>api()?.jogo;
   const info=t=>data[t]||data.mar;
-  const pic=(t,locked=false)=>'assets/'+info(t)[0]+(locked?'-ocupado':'')+'.webp';
+  const pic=t=>'assets/'+info(t)[0]+'.webp';
   const district=(g,s)=>info(s.tipo)[2]+' '+names[(g.semente%names.length+s.id)%names.length];
   const isle=(g,s)=>(s.ilhota?'Ilhota':'Ilha')+' '+islands[(g.semente%islands.length+s.ilha)%islands.length];
   const seaName=(g,m)=>'Canal '+names[(g.semente%names.length+(m?.id||0))%names.length];
@@ -32,10 +31,10 @@
   const manual=[
     ['Funde a primeira vila','Escolha um ponto de terra e ligue a Casa a uma estrada ou a um barco na costa. Cada jogador funda duas Casas. Na segunda volta, a ordem se inverte.'],
     ['Leia o terreno','Cada hexágono de terra tem um recurso ou deserto. Você constrói casas nos vértices e liga seus lados com estradas ou barcos. Uma Casa recebe 1 recurso e um Cabeçote recebe 2 quando a soma do terreno sai nos dados.'],
-    ['Chances nos dados','Cada ponto embaixo do número vale uma das 36 combinações dos dois dados. O 2 e o 12 têm um ponto cada. O 6 e o 8 têm cinco e são as somas de produção mais prováveis. O 7 tem seis combinações e chama a cavalaria. Em Meus números, toque numa soma para localizar seus terrenos.'],
+    ['Chances nos dados','Cada ponto embaixo do número vale uma das 36 combinações dos dois dados. O 2 e o 12 têm um ponto cada. O 6 e o 8 têm cinco e são as somas de produção mais prováveis. O 7 tem seis combinações e move o ladrão. Em Meus números, toque numa soma para localizar seus terrenos.'],
     ['Jogue sua rodada','Role os dados, faça suas construções e trocas e encerre o turno. Os recursos produzidos vão para todos os donos de construções vizinhas ao terreno sorteado.'],
     ['Controle as passagens','Estradas precisam de terra e barcos precisam de água. Na costa, escolha uma das duas ligações. Para passar de uma rota terrestre para uma marítima, construa uma Casa na junção.'],
-    ['A cavalaria do rei','Quando os dados somam 7, quem tem mais de sete recursos descarta metade. Quem rolou escolhe outro terreno para a cavalaria e pode roubar um recurso de um rival presente. A área marcada com a coroa continua ocupada até o rei partir. Só quem tem Abrigos recebe produção desse terreno.'],
+    ['O ladrão','Quando os dados somam 7, quem tem mais de sete recursos descarta metade. Quem rolou escolhe outro terreno para o ladrão e pode roubar um recurso de um rival presente. O peão marca o terreno bloqueado até o ladrão mudar de lugar. Só quem tem Abrigos recebe produção desse terreno.'],
     ['Vença a disputa','O primeiro a chegar a 12 pontos na sua vez vence. Casas, Cabeçotes, novas ilhas, a maior rede e cartas de Relíquia contribuem para a vitória. Os módulos Bando e Contratos adicionam outras disputas.']
   ];
   for(const [title,body] of manual)$('regras-texto').append(el('h3',title),el('p',body));
@@ -52,13 +51,17 @@
   let selection=null, focusPlace=null, previousGame=null, visiting=false, sound=false;
   function visitMode(value){
     visiting=value;window.MapaVivo?.setInspect(value);
-    $('map-inspect').setAttribute('aria-pressed',String(value));
-    $('map-inspect').textContent=value?'Voltar a jogar':'Visitar';
   }
-  $('map-inspect').onclick=()=>visitMode(!visiting);
   $('ajustes').onclick=()=>$('preparar').showModal();
   $('pronto-config').onclick=()=>$('preparar').close();
   $('guia').onclick=()=>$('manual').showModal();
+  // Number shortcuts now live in the guide. Let numeros.js select the terrain
+  // first, then return to the map without changing its camera or page scroll.
+  document.addEventListener('click',e=>{
+    const numero=e.target.closest('#numeros-opcoes button');
+    if(!numero||numero.disabled||!$('manual').open)return;
+    $('manual').close();$('tabuleiro').focus({preventScroll:true});
+  });
   document.querySelectorAll('[data-fechar]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
   for(const sheet of [$('preparar'),$('manual'),visita])sheet.addEventListener('click',e=>{
     if(e.target!==sheet)return;
@@ -77,7 +80,87 @@
   function scoreboard(open){$('placar').hidden=!open;$('ver-placar').setAttribute('aria-expanded',String(open));}
   $('ver-placar').onclick=()=>scoreboard($('placar').hidden);
   document.addEventListener('click',e=>{if(!e.target.closest('#placar,#ver-placar'))scoreboard(false);});
-  $('mesa-menu').onclick=()=>api()?.voltarAoInicio();
+  // Local settings and online departure are separate choices. Keep both dialogs
+  // outside the game render tree so polling never replaces a focused control.
+  const configuracoes=document.createElement('dialog');
+  configuracoes.id='mesa-configuracoes';configuracoes.className='mesa-configuracoes';
+  configuracoes.setAttribute('aria-labelledby','mesa-configuracoes-titulo');
+  configuracoes.innerHTML='<h2 id="mesa-configuracoes-titulo">Configurações</h2><p>Gerencie a partida neste aparelho.</p><div id="mesa-ritmo"></div><div class="mesa-opcoes"><button type="button" id="mesa-sair">Sair</button><button type="button" id="mesa-reiniciar" class="mesa-perigo">Reiniciar partida</button></div><div class="mesa-dialogo-acoes"><button type="button" id="mesa-configuracoes-voltar">Voltar ao jogo</button></div>';
+  const confirmacao=document.createElement('dialog');
+  confirmacao.id='mesa-confirmacao';confirmacao.className='mesa-confirmacao';
+  confirmacao.setAttribute('aria-labelledby','mesa-confirmacao-titulo');
+  confirmacao.setAttribute('aria-describedby','mesa-confirmacao-texto');
+  confirmacao.innerHTML='<h2 id="mesa-confirmacao-titulo"></h2><p id="mesa-confirmacao-texto"></p><div class="mesa-dialogo-acoes"><button type="button" id="mesa-confirmacao-cancelar">Cancelar</button><button type="button" id="mesa-confirmacao-confirmar" class="primario"></button></div>';
+  document.body.append(configuracoes,confirmacao);
+  let menuSessao=null,confirmacaoPendente=null,origemConfirmacao=null;
+  const sessaoDoMenuValida=()=>menuSessao&&world()===menuSessao.jogo&&!!api()?.online===menuSessao.online;
+  function atualizarMenu(){
+    const online=!!api()?.online,menu=$('mesa-menu');
+    const nome=online?'Sair':'Configurações';
+    let texto=menu.querySelector('.mesa-menu-text');
+    if(!texto){texto=el('span','');texto.className='mesa-menu-text';menu.replaceChildren(texto);}
+    texto.textContent=nome;menu.setAttribute('aria-label',nome);menu.title=nome;
+    menu.dataset.online=String(online);menu.setAttribute('aria-haspopup','dialog');
+    menu.setAttribute('aria-controls',online?'mesa-confirmacao':'mesa-configuracoes');
+    menu.setAttribute('aria-expanded',String(online?confirmacao.open:configuracoes.open));
+    if(menuSessao&&!sessaoDoMenuValida())fecharMenu(false);
+  }
+  function fecharMenu(devolverFoco=true){
+    confirmacaoPendente=null;origemConfirmacao=null;menuSessao=null;
+    if(confirmacao.open)confirmacao.close();
+    if(configuracoes.open)configuracoes.close();
+    $('mesa-menu').setAttribute('aria-expanded','false');
+    if(devolverFoco&&world())$('mesa-menu').focus({preventScroll:true});
+  }
+  function cancelarConfirmacao(){
+    const origem=origemConfirmacao;
+    confirmacaoPendente=null;origemConfirmacao=null;
+    if(confirmacao.open)confirmacao.close();
+    if(!sessaoDoMenuValida())return fecharMenu(false);
+    if(!configuracoes.open)menuSessao=null;
+    $('mesa-menu').setAttribute('aria-expanded',String(configuracoes.open));
+    (origem?.isConnected&&!origem.disabled?origem:$('mesa-menu')).focus({preventScroll:true});
+  }
+  function pedirConfirmacao(acao){
+    if(!sessaoDoMenuValida())return fecharMenu(false);
+    confirmacaoPendente=acao;origemConfirmacao=document.activeElement;
+    const sair=acao==='sair';
+    $('mesa-confirmacao-titulo').textContent=sair?'Sair da partida?':'Reiniciar partida?';
+    $('mesa-confirmacao-texto').textContent=sair
+      ?'Você voltará ao menu. A sala continuará em andamento.'
+      :'A partida atual será substituída por uma nova com os mesmos jogadores e configurações. Este progresso será perdido.';
+    $('mesa-confirmacao-confirmar').textContent=sair?'Sair':'Reiniciar';
+    confirmacao.showModal();
+    $('mesa-menu').setAttribute('aria-expanded','true');
+    $('mesa-confirmacao-cancelar').focus({preventScroll:true});
+  }
+  function sairDaPartida(){
+    if(!sessaoDoMenuValida())return fecharMenu(false);
+    fecharMenu(false);api().voltarAoInicio();
+  }
+  $('mesa-menu').onclick=()=>{
+    if(!world())return;
+    menuSessao={jogo:world(),online:!!api()?.online};
+    if(menuSessao.online)return pedirConfirmacao('sair');
+    configuracoes.showModal();$('mesa-menu').setAttribute('aria-expanded','true');
+    $('mesa-configuracoes-voltar').focus({preventScroll:true});
+  };
+  $('mesa-sair').onclick=sairDaPartida;
+  $('mesa-reiniciar').onclick=()=>pedirConfirmacao('reiniciar');
+  $('mesa-configuracoes-voltar').onclick=()=>fecharMenu();
+  $('mesa-confirmacao-cancelar').onclick=cancelarConfirmacao;
+  $('mesa-confirmacao-confirmar').onclick=()=>{
+    if(!sessaoDoMenuValida())return fecharMenu(false);
+    if(confirmacaoPendente==='sair')return sairDaPartida();
+    if(confirmacaoPendente==='reiniciar'&&!menuSessao.online&&typeof api().reiniciarPartida==='function'){
+      fecharMenu(false);api().reiniciarPartida();
+    }
+  };
+  configuracoes.addEventListener('cancel',e=>{e.preventDefault();fecharMenu();});
+  confirmacao.addEventListener('cancel',e=>{e.preventDefault();cancelarConfirmacao();});
+  document.addEventListener('partida:atualizada',atualizarMenu);
+  document.addEventListener('partida:inicio',()=>{fecharMenu(false);atualizarMenu();});
+  atualizarMenu();
   $('audio').onclick=()=>{sound=window.Ambiente?.setEnabled(!sound)||false;$('audio').setAttribute('aria-pressed',String(sound));$('audio').title=sound?'Desligar som ambiente':'Ligar som ambiente';};
   document.addEventListener('partida:inicio',()=>{if(visita.open)visita.close();scoreboard(false);visitMode(false);previousGame=null;window.Ambiente?.setEnabled(false);$('audio').setAttribute('aria-pressed','false');sound=false;});
   function postcard(g,s,tipo='setor'){
@@ -208,7 +291,7 @@
       title=land?district(g,s):seaName(g,s);over=land?isle(g,s)+' · '+info(terrain)[1]+(s.numero?' · Dado '+s.numero:''):'Mar aberto';photo=pic(terrain,occupation);
       postcard(g,s,tipo);
       const buildings=s.vertices.map(v=>g.vertices[v]).filter(v=>v.dono!=null);
-      caption=!land?'As ligações marítimas passam entre os ancoradouros deste trecho da costa.':occupation?(s.numero?'A cavalaria do rei ocupa este terreno. Quando sai '+s.numero+', só as construções com Abrigos recebem a produção.':'O rei e a cavalaria estão acampados nas dunas. O deserto não produz recursos.') : s.numero?'Produz '+info(terrain)[1].toLowerCase()+' quando os dados somam '+s.numero+'.':'As dunas não produzem recursos.';
+      caption=!land?'As ligações marítimas passam entre os ancoradouros deste trecho da costa.':occupation?(s.numero?'O ladrão ocupa este terreno. Quando sai '+s.numero+', só as construções com Abrigos recebem a produção.':'O ladrão está nas dunas. O deserto não produz recursos.') : s.numero?'Produz '+info(terrain)[1].toLowerCase()+' quando os dados somam '+s.numero+'.':'As dunas não produzem recursos.';
       if(land&&s.numero)caption+=' O '+s.numero+' tem '+ProbabilidadeDados.descricao(s.numero)+'.';
       if(buildings.length){const owners=[...new Set(buildings.map(v=>g.jogadores[v.dono].nome))];caption+=' Construções de '+owners.join(' e ')+'.';}
       $('travessia-titulo').textContent='Passagens ao redor';
@@ -234,11 +317,10 @@
       if(works[1])sprite(works[1].nivel>1?'cabecote':'casa',[pos.building[0]+20,pos.building[1]-9],11,g.jogadores[works[1].dono]);
       if(!integrated&&a.peca==='rota')sprite('estrada',pos.route,22,g.jogadores[a.dono],pos.angle||0);
       if(!integrated&&a.peca==='nave')sprite('barco',pos.boat||[64,64],14,g.jogadores[a.dono]);
-      if(occupation)sprite('ocupacao/'+g.setores[g.anomalia].tipo,pos.army||[31,76],17);
       caption=a.dono==null?(a.terra&&a.agua?'Na costa cabe uma estrada ou um barco.':a.terra?'Esta passagem terrestre pode receber uma estrada.':'Esta passagem marítima pode receber um barco.'):(a.peca==='nave'?'Barco':'Estrada')+' de '+g.jogadores[a.dono].nome+'.';
       if(main)caption+=' '+(main.nivel>1?'Cabeçote':'Casa')+' de '+g.jogadores[main.dono].nome+' junto à passagem.';
       $('travessia-titulo').textContent='Terrenos e locais de fundação';
-      if(occupation)caption+=' A cavalaria ocupa '+district(g,g.setores[g.anomalia])+'.';
+      if(occupation)caption+=' O ladrão ocupa '+district(g,g.setores[g.anomalia])+'.';
       for(const s of sides)makeDest(district(g,s),info(s.tipo)[1],pic(s.tipo,s.id===g.anomalia),()=>openSector(s));
       if(a.mar!==null&&g.mares[a.mar])makeDest('Enseada','Mar',pic('mar'),()=>show({tipo:'mar',id:a.mar}));
       for(const [i,v] of points.entries())makeDest(v.dono!=null?(v.nivel>1?'Cabeçote':'Casa'):'Entroncamento',v.dono!=null?g.jogadores[v.dono].nome:(i===0?'Primeira':'Segunda')+' ponta',v.dono!=null?art(v.nivel>1?'cabecote':'casa',g.jogadores[v.dono]):photo,()=>openVertex(v));
@@ -251,10 +333,9 @@
       over=sides.length?isle(g,sides[0]):'Mar aberto';terrain=sides[0]?.tipo||'mar';photo=frontierPhoto(g,representative);
       occupation=sides.some(s=>s.id===g.anomalia);
       if(v.dono!=null)sprite(v.nivel>1?'cabecote':'casa',[50,67],v.nivel>1?21:16,g.jogadores[v.dono]);
-      if(occupation)sprite('ocupacao/'+g.setores[g.anomalia].tipo,[32,76],17);
       caption=sides.length?'Terrenos vizinhos: '+sides.map(s=>info(s.tipo)[1]+(s.numero?' ('+s.numero+')':'')).join(', ')+'.':'Junção de rotas entre águas abertas.';
       if(v.entreposto)caption+=' Entreposto de '+info(v.entreposto)[1]+' com troca 2 por 1.';
-      if(occupation)caption+=' A cavalaria ocupa '+district(g,g.setores[g.anomalia])+'.';
+      if(occupation)caption+=' O ladrão ocupa '+district(g,g.setores[g.anomalia])+'.';
       if(alvos.vertices.has(id))makeAction(alvos.plano?'Marcar plano neste ponto':g.fase==='preparacao'||api().modo==='posto'?'Fundar Casa aqui':api().modo==='cidadela'?'Erguer Cabeçote aqui':'Aplicar ação neste ponto',()=>perform('vertice',id));
       $('travessia-titulo').textContent='Caminhos a partir daqui';
       for(const a of edges)makeDest(place(g,a),side(g,a).map(t=>info(t)[1]).join(' × '),frontierPhoto(g,a),()=>openEdge(a));
@@ -297,8 +378,6 @@
     if(g!==previousGame){previousGame=g;focusPlace=null;visitMode(false);window.Ambiente?.setScene('mapa',false);}
     lastSurvey='';$('leitura').hidden=true;
     $('partida').dataset.phase=g.fase;
-    $('ciclo').textContent=g.fase==='preparacao'?'Fundação':'Rodada '+Math.max(1,Math.ceil(g.turno/g.jogadores.length));
-    $('nome-mapa').textContent=waters[g.semente%waters.length];
     if(!focusPlace)acompanharTerritorio(g,window.MapaVivo?.getCamera?.());
     if(!focusPlace)postcard(g,g.setores[0]);
     else postcard(g,(focusPlace.tipo==='mar'?g.mares:g.setores)[focusPlace.id],focusPlace.tipo);

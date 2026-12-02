@@ -474,7 +474,7 @@ button.recurso.ativo { background: color-mix(in srgb, var(--r) 30%, var(--painel
 .planos > button { width: 100%; font-size: 12px; padding: 4px; }
 
 .abas { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
-.abas button { flex: 1; padding: 6px 8px; border-radius: 99px; font-size: 12.5px; }
+.abas button { flex: 1 0 auto; padding: 6px 8px; border-radius: 99px; font-size: 12.5px; }
 .abas button.ativo { color: #06231b; background: var(--destaque); border-color: var(--destaque); font-weight: 700; }
 .corpo-aba { display: grid; gap: 6px; }
 .corpo-aba h3 { margin-top: 8px; }

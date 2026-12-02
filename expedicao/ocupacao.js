@@ -1,33 +1,11 @@
-// The occupied sector is translated by the map. Keep the lower edge clear
-// for its production number and the blockade badge at all camera scales.
+// Presentation only: the rules still own the blocked sector and its effects.
 (() => {
-  "use strict";
-  const directory = new URL("../assets/ocupacao/", document.currentScript.src);
-  const formations = {
-    cereal:   { x: -37, w: 75, base: 10, name: "Colheita requisitada" },
-    concreto: { x: -38, w: 77, base: 11, name: "Pedreira sob guarda" },
-    comida:   { x: -36, w: 74, base: 11, name: "Aprisco cercado" },
-    flora:    { x: -37, w: 75, base: 10, name: "Comboio de madeira detido" },
-    minerio:  { x: -37, w: 76, base: 11, name: "Olaria requisitada" },
-    ouro:     { x: -36, w: 75, base: 11, name: "Escolta do tesouro" },
-    vazio:    { x: -38, w: 77, base: 11, name: "Acampamento da Coroa" }
-  };
-
-  // Each formation is a separate photographed cutout. The king, riders and
-  // captured goods have their own silhouettes and ground contact shadows.
-  const rendered = new Map();
-  function desenhar(setor) {
-    const kind = setor?.tipo;
-    if (!Object.hasOwn(formations, kind)) return "";
-    if (rendered.has(kind)) return rendered.get(kind);
-    const { x, w, base, name } = formations[kind];
-    const h = w * 2 / 3, y = base - h;
-    const href = new URL(kind + ".webp", directory).href;
-    const svg = '<g class="mv-ocupantes" data-formacao="' + kind + '" aria-hidden="true" pointer-events="none">' +
-      '<title>' + name + '</title><image href="' + href + '" x="' + x + '" y="' + y.toFixed(2) +
-      '" width="' + w + '" height="' + h.toFixed(2) + '" preserveAspectRatio="xMidYMax meet"/></g>';
-    rendered.set(kind, svg);
-    return svg;
-  }
-  window.OcupacaoReal = { desenhar };
+  'use strict';
+  const peao = '<g class="mv-pawn" aria-hidden="true">'+
+    '<ellipse class="mv-pawn-shadow" cx="1" cy="0" rx="13" ry="4"/>'+
+    '<path class="mv-pawn-body" d="M-8-3C-8-7-4-11-4-15V-17C-9-20-7-29 0-29S9-20 4-17V-15C4-11 8-7 8-3Z"/>'+
+    '<path class="mv-pawn-base" d="M-9-5Q0-7 9-5L11-1Q0 3-11-1Z"/>'+
+    '<path class="mv-pawn-light" d="M-2-25Q-5-23-3-21M-2-15Q-2-10-5-7M-7-2Q0 0 7-2"/>'+
+    '</g>';
+  window.OcupacaoReal = Object.freeze({desenhar: () => peao});
 })();
