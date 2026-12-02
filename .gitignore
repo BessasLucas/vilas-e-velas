@@ -9,3 +9,6 @@ Thumbs.db
 node_modules/
 dist/
 .vivelas-local/
+
+# Relatórios e capturas locais do Playwright
+.qa-responsivo/

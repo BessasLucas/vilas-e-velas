@@ -99,7 +99,7 @@
 }
 /* On touch layouts, retain a usable map and a scrollable command panel. */
 @media(max-width:1000px) {
-  #partida {height:100dvh;min-height:650px;grid-template-columns:minmax(0,1fr);grid-template-rows:48px minmax(190px,1fr) auto minmax(105px,17dvh);grid-template-areas:"cabine" "palco" "mao" "charter";}
+  #partida {height:100dvh;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:48px minmax(160px,1fr) auto minmax(105px,17dvh);grid-template-areas:"cabine" "palco" "mao" "charter";}
   #charter {min-height:0;overflow-y:auto;border:0;border-top:1px solid var(--linha);display:block;}
   #postal {display:none;}
   #painel {display:block;padding:10px 14px;}

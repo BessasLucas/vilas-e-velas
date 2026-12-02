@@ -913,12 +913,16 @@
       consultaHtml = html;
       const focoAnterior = dialogo.contains(document.activeElement) ? document.activeElement.id : null;
       const detalhesAbertos = dialogo.querySelector('details')?.open;
+      const rolagemDialogo = dialogo.scrollTop;
+      const rolagemTexto = dialogo.querySelector('.consulta-texto')?.scrollTop || 0;
       dialogo.innerHTML = html;
       if (detalhesAbertos) dialogo.querySelector('details').open = true;
       if (focoAnterior) {
         const anterior = document.getElementById(focoAnterior);
         (anterior && !anterior.disabled ? anterior : $('#consulta-voltar'))?.focus({preventScroll: true});
       }
+      dialogo.scrollTop = rolagemDialogo;
+      dialogo.querySelector('.consulta-texto').scrollTop = rolagemTexto;
     }
   }
 

@@ -1,0 +1,118 @@
+/* Diálogos da partida em paisagem de pouca altura. */
+@media (orientation: landscape) and (min-width: 520px) and (max-height: 500px) {
+  :is(#cartas-acao, #consulta-carta, .mesa-configuracoes, .mesa-confirmacao, #manual, #visita) {
+    --dialogo-topo: max(8px, var(--mesa-safe-top, env(safe-area-inset-top, 0px)));
+    --dialogo-direita: max(8px, var(--mesa-safe-right, env(safe-area-inset-right, 0px)));
+    --dialogo-base: max(8px, var(--mesa-safe-bottom, env(safe-area-inset-bottom, 0px)));
+    --dialogo-esquerda: max(8px, var(--mesa-safe-left, env(safe-area-inset-left, 0px)));
+    --dialogo-altura: calc(100dvh - var(--dialogo-topo) - var(--dialogo-base));
+    --dialogo-largura: calc(100% - var(--dialogo-esquerda) - var(--dialogo-direita));
+    inset: var(--dialogo-topo) var(--dialogo-direita) var(--dialogo-base) var(--dialogo-esquerda);
+    max-width: var(--dialogo-largura);
+    max-height: var(--dialogo-altura);
+    overscroll-behavior: contain;
+  }
+
+  /* O título e a saída ficam presentes; apenas as fileiras de cartas rolam. */
+  #cartas-acao {
+    width: min(1000px, var(--dialogo-largura));
+    height: var(--dialogo-altura);
+    padding: 10px;
+  }
+  #cartas-acao[open] {display: flex; flex-direction: column;}
+  #cartas-acao .cartas-topo {flex: none; gap: 12px; margin: 0 4px 8px;}
+  #cartas-acao .cartas-topo h2 {font-size: 24px;}
+  #cartas-acao .cartas-topo p {max-width: none; margin-top: 4px; font-size: 12px; line-height: 1.3;}
+  #cartas-acao .cartas-topo button {width: auto; min-height: 44px; padding: 8px 12px; font-size: 12px;}
+  #cartas-acao .deck-action-list {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    align-content: start;
+    gap: 10px;
+    padding: 4px;
+    scroll-padding: 4px;
+  }
+  #cartas-acao .deck-action {
+    min-height: 176px;
+    grid-template-rows: 28px 110px 26px;
+    padding: 5px;
+  }
+  #cartas-acao .deck-action .deck-art {height: 110px;}
+  #cartas-acao .deck-action-title {padding: 4px 3px; font-size: 18px;}
+  #cartas-acao .deck-effect {display: none;}
+  #cartas-acao .deck-card-state {font-size: 11px;}
+  #cartas-acao .deck-research {min-height: 210px; grid-template-rows: 28px 96px 48px 26px;}
+  #cartas-acao .deck-research .deck-art {height: 96px;}
+  #cartas-acao .deck-research-cost {flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; margin: 2px 4px; font-size: 10px; line-height: 1.2;}
+  #cartas-acao .deck-research-cost .custo {flex-wrap: nowrap;}
+  #cartas-acao .deck-research-cost .chip {gap: 2px; padding: 2px 3px; font-size: 11px;}
+
+  /* Arte à esquerda; nome e comandos permanecem enquanto o texto rola. */
+  #consulta-carta {
+    width: min(760px, var(--dialogo-largura));
+    height: min(390px, var(--dialogo-altura));
+    padding: 6px;
+    overflow: hidden;
+  }
+  #consulta-carta[open] {display: grid; grid-template-rows: minmax(0, 1fr) auto;}
+  #consulta-carta .consulta-layout {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(145px, 32%) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 12px;
+    overflow: hidden;
+  }
+  #consulta-carta .consulta-cabecalho {grid-column: 2; grid-row: 1; padding: 10px 12px 8px 0;}
+  #consulta-carta .consulta-cabecalho h2 {font-size: 27px;}
+  #consulta-carta .consulta-tipo {font-size: 9px;}
+  #consulta-carta .consulta-pintura {grid-column: 1; grid-row: 1 / -1; min-height: 0; height: auto; margin: 6px 0 6px 6px;}
+  #consulta-carta .consulta-pintura .deck-art {height: 100%; object-fit: cover;}
+  #consulta-carta .consulta-texto {
+    grid-column: 2;
+    grid-row: 2;
+    min-height: 0;
+    min-width: 0;
+    padding: 0 12px 8px 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #8b795a #e7d8b4;
+    scroll-padding: 4px;
+  }
+  #consulta-carta .consulta-efeito {font-size: 17px; line-height: 1.3;}
+  #consulta-carta .consulta-custo {margin-top: 8px;}
+  #consulta-carta .consulta-estado {margin-top: 8px; padding: 6px 8px;}
+  #consulta-carta .consulta-detalhes {font-size: 13px;}
+  #consulta-carta .consulta-detalhes summary {min-height: 44px;}
+  #consulta-carta .consulta-botoes {position: static; padding: 6px 0 0; gap: 8px;}
+  #consulta-carta .consulta-botoes button {min-height: 44px;}
+
+  /* Dois comandos lado a lado evitam empilhar o menu sobre uma tela baixa. */
+  .mesa-configuracoes, .mesa-confirmacao {width: min(600px, var(--dialogo-largura)); padding: 14px 16px;}
+  .mesa-configuracoes h2, .mesa-confirmacao h2 {font-size: 27px;}
+  .mesa-configuracoes p, .mesa-confirmacao p {margin: 6px 0 10px; font-size: 13px; line-height: 1.4;}
+  .mesa-configuracoes #mesa-ritmo p {margin: 8px 0 5px;}
+  .mesa-configuracoes #mesa-ritmo .ritmo {margin-top: 0; padding-bottom: 8px; gap: 8px;}
+  .mesa-configuracoes .mesa-opcoes {grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px;}
+  .mesa-configuracoes .mesa-dialogo-acoes, .mesa-confirmacao .mesa-dialogo-acoes {margin-top: 8px; padding-top: 8px; gap: 8px;}
+  .mesa-configuracoes button, .mesa-confirmacao button {min-width: 44px; min-height: 44px; padding: 8px 12px;}
+
+  #manual {width: min(760px, var(--dialogo-largura)); padding: 12px 18px; overflow-y: auto; scroll-padding-top: 80px;}
+  #manual .topo-folha {position: sticky; top: -12px; z-index: 2; padding: 12px 0 10px; background: #1c2c25; border-bottom: 1px solid var(--linha);}
+  #manual .topo-folha h2 {font-size: 28px;}
+  #manual .topo-folha button {min-width: 44px; min-height: 44px;}
+  #manual #numeros-jogador {margin-top: 10px; padding: 10px 0;}
+  #manual #numeros-titulo {font-size: 22px;}
+
+  #visita {width: min(1000px, var(--dialogo-largura));}
+  #visita .quadro {height: max(250px, calc(100dvh - 110px));}
+  #visita .vista-topo {padding: 8px 12px;}
+  #visita .vista-topo button, #visita .vista-base button, #visita .destino {min-height: 44px; min-width: 44px;}
+  #visita .vista-base {left: 14px; right: 14px; bottom: 12px; gap: 14px;}
+  #visita .vista-base h2 {font-size: 29px;}
+  #visita .vista-base p {font-size: 12px; line-height: 1.35;}
+  #visita .travessias {padding: 10px 12px;}
+}
