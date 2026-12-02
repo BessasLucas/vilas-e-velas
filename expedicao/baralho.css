@@ -1,8 +1,8 @@
 /* São Telmo's deck: all labels, symbols and quantities are live HTML. */
 #mao {display:block;min-width:0;min-height:0;padding:7px 16px 12px;background:linear-gradient(120deg,#24342b,#14251f 70%);border-top:1px solid #b7a06b6b;color:#f5ecd5;box-shadow:inset 0 1px #ead39b12;}
 .deck-toolbar {display:flex;align-items:center;gap:14px;min-height:44px;margin-bottom:5px;}
-#mao .mao-dono {display:grid;flex:none;gap:0 7px;}
-#mao .mao-dono b {font:normal 19px var(--serif);}
+#mao .mao-dono {display:grid;flex:none;gap:0 7px;grid-template-columns:auto minmax(0,1fr);}
+#mao .mao-dono b {min-width:0;overflow:hidden;text-overflow:ellipsis;font:normal 19px var(--serif);}
 #mao .mao-dono small {display:block;font-size:11px;color:#c1c5b2;}
 .deck-hint {font-size:11px;color:#c1c5b2;margin-left:auto;}
 #mao .deck-toggle {min-height:44px;min-width:44px;padding:8px 10px;border:1px solid #b6a77c65;color:#ede1bf;background:transparent;font-size:12px;}
