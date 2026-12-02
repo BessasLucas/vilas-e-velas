@@ -2,12 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AcaoLegal, Json } from '@vivelas/motor';
 import { useMesa } from '../armazem';
 import type { Armazem } from '../armazem';
-import { nomeAcao, nomeFase, nomeRecurso, narrarEvento, fraseErro } from '../textos';
+import { nomeAcao, nomeElemento, nomeFase, nomeRecurso, narrarEvento, fraseErro } from '../textos';
 import {
   mesaTextos as t,
   confirmarAcao,
+  dadoBandoTexto,
   descreverLugar,
-  contadorRecurso,
   ganhou,
   tempoRestante,
   tituloAcao,
@@ -19,7 +19,7 @@ import { Mapa } from './Mapa';
 import type { InformacaoMapa, LugarMapa } from './Mapa';
 import { Custo, FormularioAcao, ListaAcoes, NegociacaoTroca, formularioValido } from './Acoes';
 import { acoesTextos as a } from '../textos/acoes';
-import { Diario, MaoDetalhada, Modulos, Placar } from './Paineis';
+import { Diario, Modulos, Placar } from './Paineis';
 import {
   EstatisticaDados,
   GraficoPontos,
@@ -32,13 +32,36 @@ import { Brasao, IconeRecurso, Marca } from './Icones';
 import { numero, objeto, parametroMapa } from './dados';
 import { acoesDisponiveis, iniciarEscolha, selecionarLugar, comandoDaEscolha } from './escolhas';
 import './mesa.css';
+import { ColecaoCartas, MaoIlustrada } from './Baralho';
 import './resumos.css';
+import './responsivo.css';
 
-type Painel = '' | 'acoes' | 'placar' | 'historico' | 'mao' | 'lugares' | 'informacao';
-export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void }) {
+type Painel = '' | 'acoes' | 'placar' | 'historico' | 'lugares' | 'informacao';
+type MenuMesa = 'guia' | 'configuracoes' | 'sair' | 'reiniciar';
+type Colecao = { tipo: 'develops' | 'pesquisas' | null; recurso: string | null };
+
+export function Mesa({
+  armazem,
+  aoSair,
+  aoReiniciar,
+  modo = 'online',
+}: {
+  armazem: Armazem;
+  aoSair: () => void;
+  aoReiniciar?: () => void;
+  modo?: 'local' | 'online';
+}) {
   const estado = useMesa(armazem),
     v = estado.visao,
     g = estado.geografia;
+  const [menu, setMenu] = useState<MenuMesa | null>(null);
+  const [colecao, setColecao] = useState<Colecao | null>(null);
+  const [controlesMapa, setControlesMapa] = useState<HTMLDivElement | null>(null);
+  const [focoNumero, setFocoNumero] = useState<{ numero: number; pedido: number } | null>(null);
+  const [som, setSom] = useState(false);
+  const audio = useRef<AudioContext | null>(null);
+  const dialogo = useRef<HTMLDialogElement>(null);
+  const ultimoSom = useRef(estado.n);
   const [opcoesLugar, setOpcoesLugar] = useState<LugarMapa | null>(null);
   const [folhaAmpliada, setFolhaAmpliada] = useState(false);
   const [trocaRecolhida, setTrocaRecolhida] = useState(false);
@@ -63,8 +86,7 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
   const mapa = acao ? parametroMapa(acao) : null,
     completa = acao ? formularioValido(acao, params) : false;
   const nomes = Object.fromEntries(estado.sala?.assentos.map((a) => [a.assento, a.nome]) ?? []);
-  const eu = v?.jogadores.find((j) => j.id === estado.assento),
-    mao = objeto(eu?.recursos);
+  const eu = v?.jogadores.find((j) => j.id === estado.assento);
   const obrigatoria = estado.obrigatoria;
   const proposta = objeto(objeto(v?.modulos.comercio).proposta);
   const acoes = acoesDisponiveis(estado.acoes);
@@ -87,6 +109,45 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
     (!!painel || obrigatoriaPainel || (!!acao && !mapa) || confirmando);
   const animacao = estado.animacoes[0];
   const bloqueado = estado.enviando || estado.conexao !== 'conectado';
+  useLayoutEffect(() => {
+    const el = dialogo.current;
+    if (!el) return;
+    if (!menu) {
+      if (el.open) el.close();
+      return;
+    }
+    if (!el.open) el.showModal();
+    el.querySelector<HTMLElement>('[data-foco-menu]')?.focus({ preventScroll: true });
+  }, [menu]);
+  useEffect(() => {
+    setMenu(null);
+    setColecao(null);
+    setFocoNumero(null);
+  }, [armazem, estado.assento, estado.sala?.id]);
+  useEffect(() => {
+    if (!obrigatoria && v?.fase !== 'fim') return;
+    setColecao(null);
+    setMenu((atual) => (atual === 'guia' || v?.fase === 'fim' ? null : atual));
+  }, [obrigatoria, v?.fase]);
+  useEffect(() => {
+    return () => {
+      void audio.current?.close().catch(() => {});
+    };
+  }, []);
+  useEffect(() => {
+    if (estado.n <= ultimoSom.current) return;
+    const desde = ultimoSom.current;
+    ultimoSom.current = estado.n;
+    if (!som || audio.current?.state !== 'running') return;
+    for (let i = estado.eventos.length - 1; i >= 0; i--) {
+      const evento = estado.eventos[i];
+      if (!evento || evento.n <= desde) break;
+      if (evento.tipo === 'dadosRolados' || evento.tipo === 'turnoEncerrado') {
+        tocarSinal(audio.current, evento.tipo === 'dadosRolados' ? 440 : 523);
+        break;
+      }
+    }
+  }, [estado.n, estado.eventos, som]);
   useLayoutEffect(() => {
     const mapa = palco.current,
       painel = folha.current;
@@ -161,6 +222,7 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
   }, [aberta, obrigatoria?.tipo]);
   useEffect(() => {
     function tecla(e: KeyboardEvent) {
+      if (menu || colecao || e.defaultPrevented) return;
       if (e.key === 'Escape' && trocaPendente) {
         setTrocaRecolhida(true);
         return;
@@ -173,7 +235,7 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
     }
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, [armazem, obrigatoria, trocaPendente]);
+  }, [armazem, obrigatoria, trocaPendente, menu, colecao]);
   if (!v || !g)
     return (
       <main className="carregando">
@@ -201,6 +263,13 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
     !!obrigatoria || estado.acoes.some((a) => a.tipo !== 'responderTroca' && a.tipo !== 'padrao');
   const jogadorDaVez = estado.sala?.assentos.find(
     (a) => a.assento === (minhaVez ? estado.assento : esperaId),
+  );
+  const brasaoDaVez = (
+    <Brasao
+      indice={jogadorDaVez?.assento ?? esperaId}
+      cor={jogadorDaVez?.cor ?? '#e8d4a8'}
+      nome={jogadorDaVez?.brasao ?? 'ancora'}
+    />
   );
   const rolar = estado.acoes.find((a) => a.tipo === 'rolar'),
     encerrar = estado.acoes.find((a) => a.tipo === 'encerrarTurno');
@@ -233,12 +302,47 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
   function alterar(parametros: Record<string, Json>) {
     if (acao) armazem.escolher({ tipo: acao.tipo, acao, parametros });
   }
-  function escolher(a: AcaoLegal, parametros?: Record<string, Json>) {
+  function definirEscolha(a: AcaoLegal, parametros?: Record<string, Json>) {
     const iniciada = iniciarEscolha(a, { aguardarLugar: true });
     if (parametros) iniciada.parametros = { ...iniciada.parametros, ...parametros };
     armazem.escolher(opcoesLugar ? selecionarLugar(iniciada, opcoesLugar) : iniciada);
     setOpcoesLugar(null);
     setPainel('');
+  }
+  function abrirColecao(tipo: Colecao['tipo'], recurso: string | null = null) {
+    if (obrigatoria || estado.assento === null) return;
+    setColecao({ tipo, recurso });
+  }
+  function escolher(a: AcaoLegal, parametros?: Record<string, Json>) {
+    if (a.tipo === 'jogarCarta') return abrirColecao('develops');
+    if (a.tipo === 'pesquisar' || a.tipo === 'pesquisarTecnologia')
+      return abrirColecao('pesquisas');
+    definirEscolha(a, parametros);
+  }
+  function escolherColecao(a: AcaoLegal, parametros?: Record<string, Json>) {
+    if (bloqueado || obrigatoria) return;
+    const iniciada = iniciarEscolha(a, { aguardarLugar: true });
+    if (parametros) iniciada.parametros = { ...iniciada.parametros, ...parametros };
+    if (comandoDaEscolha(iniciada, estado.assento)) enviarDireto(a, parametros);
+    else definirEscolha(a, parametros);
+  }
+  async function alternarSom() {
+    if (som) {
+      setSom(false);
+      return;
+    }
+    if (typeof AudioContext === 'undefined') return;
+    try {
+      const contexto = (audio.current ??= new AudioContext());
+      await contexto.resume();
+      tocarSinal(contexto, 523);
+      setSom(true);
+    } catch {
+      setSom(false);
+    }
+  }
+  function fecharMenu() {
+    setMenu(menu === 'reiniciar' || (menu === 'sair' && modo === 'local') ? 'configuracoes' : null);
   }
   function enviar() {
     const comando = comandoDaEscolha(escolha, estado.assento);
@@ -308,11 +412,9 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
         ? t.historico
         : painel === 'placar'
           ? t.placar
-          : painelEfetivo === 'mao'
-            ? t.cartas
-            : acao
-              ? tituloAcao(acao, nomeAcao(acao.tipo))
-              : t.acoes;
+          : acao
+            ? tituloAcao(acao, nomeAcao(acao.tipo))
+            : t.acoes;
   const faseTitulo = obrigatoria
     ? t.instrucaoEscolha
     : v.fase === 'preparacao'
@@ -321,6 +423,30 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
         ? t.instrucaoAcoes
         : vezDe(nomes[esperaId] ?? t.jogador, fase);
   const espera = !minhaVez && !acao;
+  const tituloMenu =
+    menu === 'guia'
+      ? t.guia
+      : menu === 'configuracoes'
+        ? t.configuracoes
+        : menu === 'sair'
+          ? t.sair
+          : t.reiniciar;
+  const placarDisponivel = !obrigatoria && !trocaPendente;
+  const dadoBando = objeto(v.modulos.bando).dado;
+  const faceBando = typeof dadoBando === 'string' ? dadoBandoTexto(nomeElemento(dadoBando)) : null;
+  const meusNumeros =
+    menu === 'guia' && estado.assento !== null
+      ? [
+          ...new Set(
+            g.terrenos.flatMap(({ numero, vertices }) =>
+              typeof numero === 'number' &&
+              vertices.some((id) => v.construcoes[id]?.dono === estado.assento)
+                ? [numero]
+                : [],
+            ),
+          ),
+        ].sort((a, b) => a - b)
+      : [];
   return (
     <main
       className="mesa"
@@ -336,44 +462,26 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
       data-ultimo-comando={JSON.stringify(estado.ultimoComando)}
       data-ultimo-evento={JSON.stringify(estado.eventos.at(-1) ?? null)}
     >
-      <header className="barra-mesa" inert={v.fase === 'fim'}>
-        <button className="marca-mesa" aria-label={t.sair} onClick={aoSair}>
+      <header className="cabine-mesa" inert={v.fase === 'fim'}>
+        <div className="marca-mesa">
           <Marca />
           <span>{t.marca}</span>
-        </button>
-        {trocaPendente ? (
-          <button className="vez" aria-label={a.retomarNegociacao} onClick={retomarTroca}>
-            <strong>{t.suaVez}</strong>
-            <small>{fase}</small>
+        </div>
+        <nav aria-label={t.menuMesa}>
+          <button type="button" disabled={!!obrigatoria} onClick={() => setMenu('guia')}>
+            {t.guia}
           </button>
-        ) : (
-          <div className="vez">
-            <strong>{minhaVez ? t.suaVez : (nomes[esperaId] ?? t.jogador)}</strong>
-            <small>{fase}</small>
-          </div>
-        )}
-        <UltimosDados estado={estado} />
-        <span
-          className="relogio"
-          aria-label={
-            prazo
-              ? `${t.prazo} ${tempoRestante(Math.max(0, Math.ceil((prazo.venceEm - agora) / 1000)))}`
-              : t.conectado
-          }
-        >
-          {prazo ? tempoRestante(Math.max(0, Math.ceil((prazo.venceEm - agora) / 1000))) : '∞'}
-        </span>
-        <button
-          aria-label={t.placar}
-          disabled={!!obrigatoria}
-          onClick={() => setPainel(painel === 'placar' ? '' : 'placar')}
-        >
-          <Brasao
-            indice={jogadorDaVez?.assento ?? esperaId}
-            cor={jogadorDaVez?.cor ?? '#e8d4a8'}
-            nome={jogadorDaVez?.brasao ?? 'ancora'}
-          />
-        </button>
+          <button type="button" aria-pressed={som} onClick={() => void alternarSom()}>
+            {t.som}
+          </button>
+          <button
+            type="button"
+            aria-label={modo === 'local' ? t.configuracoes : t.sair}
+            onClick={() => setMenu(modo === 'local' ? 'configuracoes' : 'sair')}
+          >
+            {modo === 'local' ? t.configuracoes : t.sairCurto}
+          </button>
+        </nav>
       </header>
       {estado.conexao !== 'conectado' && (
         <div className="conexao" role="status">
@@ -388,6 +496,8 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
         />
         <Mapa
           assento={estado.assento}
+          controlesEm={controlesMapa}
+          focoNumero={focoNumero}
           {...(areaLivre ? { areaLivre } : {})}
           geografia={g}
           visao={v}
@@ -422,6 +532,56 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
           <b aria-hidden="true">›</b>
         </button>
       </section>
+      <div className="barra-mesa turno-mesa" inert={v.fase === 'fim'}>
+        {trocaPendente ? (
+          <button className="vez" aria-label={a.retomarNegociacao} onClick={retomarTroca}>
+            {brasaoDaVez}
+            <span className="vez-texto">
+              <strong>{t.suaVez}</strong>
+              <small>{fase}</small>
+            </span>
+          </button>
+        ) : (
+          <button
+            className="vez"
+            aria-label={t.placar}
+            aria-expanded={painel === 'placar'}
+            disabled={!placarDisponivel}
+            onClick={() => setPainel(painel === 'placar' ? '' : 'placar')}
+          >
+            {brasaoDaVez}
+            <span className="vez-texto">
+              <strong>{minhaVez ? t.suaVez : (nomes[esperaId] ?? t.jogador)}</strong>
+              <small>{fase}</small>
+            </span>
+          </button>
+        )}
+        <div className="dados-mesa">
+          <UltimosDados estado={estado} />
+          {faceBando && (
+            <span
+              className="dado-bando"
+              data-dado-evento={dadoBando}
+              role="img"
+              aria-label={faceBando}
+              title={faceBando}
+            >
+              <span aria-hidden="true">{simboloBando[String(dadoBando)] ?? '✦'}</span>
+            </span>
+          )}
+        </div>
+        <span
+          className="relogio"
+          aria-label={
+            prazo
+              ? `${t.prazo} ${tempoRestante(Math.max(0, Math.ceil((prazo.venceEm - agora) / 1000)))}`
+              : t.conectado
+          }
+        >
+          {prazo ? tempoRestante(Math.max(0, Math.ceil((prazo.venceEm - agora) / 1000))) : '∞'}
+        </span>
+        <div className="zoom-mesa" ref={setControlesMapa} />
+      </div>
       <aside
         ref={folha}
         className={`folha-mesa ${aberta ? 'aberta' : ''} ${!acao && !obrigatoria && (painel === 'acoes' || painel === '') ? 'folha-acoes' : ''} ${trocaPendente ? 'folha-troca' : ''} ${trocaPendente && trocaRecolhida ? 'troca-recolhida' : ''} ${folhaAmpliada ? 'ampliada' : ''} ${selecionando && !aberta ? 'recolhida' : ''}`}
@@ -484,8 +644,6 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
               <EstatisticaDados estado={estado} />
               <Modulos estado={estado} />
             </>
-          ) : painelEfetivo === 'mao' ? (
-            <MaoDetalhada estado={estado} />
           ) : painelEfetivo === 'informacao' && info ? (
             <div className="informacao-mapa">
               {info.imagem && <img src={info.imagem} alt="" />}
@@ -559,7 +717,7 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
               />
               {!estado.acoes.length && <p>{t.avisoPlanejamento}</p>}
               <nav className="atalhos-paineis">
-                <button onClick={() => setPainel('mao')}>{t.cartas}</button>
+                <button onClick={() => abrirColecao('pesquisas')}>{t.pesquisas}</button>
                 <button onClick={() => setPainel('historico')}>{t.historico}</button>
                 <button onClick={() => setPainel('placar')}>{t.placar}</button>
               </nav>
@@ -592,21 +750,22 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
             </button>
           </div>
         )}
-        <div className="mao" aria-label={t.recursos}>
-          {Object.entries(mao).map(([r, n]) => (
-            <button
-              key={r}
-              disabled={!!obrigatoria}
-              aria-label={contadorRecurso(nomeRecurso(r), numero(n))}
-              onClick={() => setPainel('mao')}
-            >
-              <IconeRecurso recurso={r} />
-              <b>{numero(n)}</b>
-            </button>
-          ))}
-          <button aria-label={t.cartas} disabled={!!obrigatoria} onClick={() => setPainel('mao')}>
-            <span aria-hidden="true">▤</span>
-            <b>{numero(eu?.totalCartas)}</b>
+        <div className="mao" role="group" aria-label={t.recursos}>
+          <MaoIlustrada
+            estado={estado}
+            desabilitada={!!obrigatoria}
+            aoConsultar={(recurso) => abrirColecao(null, recurso)}
+          />
+          <button
+            type="button"
+            className="abrir-develops"
+            aria-label={t.cartas}
+            aria-haspopup="dialog"
+            aria-expanded={colecao?.tipo === 'develops'}
+            disabled={!!obrigatoria || estado.assento === null}
+            onClick={() => abrirColecao('develops')}
+          >
+            {t.develops} <b>{numero(eu?.totalCartas)}</b>
           </button>
         </div>
         <div className="acoes-fixas">
@@ -666,6 +825,103 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
           </button>
         </div>
       </footer>
+      {colecao && !obrigatoria && v.fase !== 'fim' && (
+        <ColecaoCartas
+          estado={estado}
+          tipo={colecao.tipo}
+          recurso={colecao.recurso}
+          aoFechar={() => setColecao(null)}
+          aoEscolher={escolherColecao}
+        />
+      )}
+      <dialog
+        ref={dialogo}
+        className="dialogo-mesa"
+        aria-labelledby="titulo-menu-mesa"
+        onCancel={(evento) => {
+          evento.preventDefault();
+          fecharMenu();
+        }}
+      >
+        <header>
+          <h2 id="titulo-menu-mesa" tabIndex={-1} data-foco-menu>
+            {tituloMenu}
+          </h2>
+          <button type="button" onClick={fecharMenu}>
+            {t.voltar}
+          </button>
+        </header>
+        {menu === 'guia' ? (
+          <div className="guia-mesa">
+            <h3>{t.meusNumeros}</h3>
+            {meusNumeros.length ? (
+              <div className="meus-numeros" role="group" aria-label={t.meusNumeros}>
+                {meusNumeros.map((numero) => (
+                  <button
+                    key={numero}
+                    type="button"
+                    onClick={() => {
+                      setMenu(null);
+                      setFocoNumero((anterior) => ({
+                        numero,
+                        pedido: (anterior?.pedido ?? 0) + 1,
+                      }));
+                    }}
+                  >
+                    {numero}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p>{t.semMeusNumeros}</p>
+            )}
+            <h3>{t.guiaMapa}</h3>
+            <p>{t.guiaMapaInstrucao}</p>
+            <h3>{t.guiaRecursos}</h3>
+            <ul>
+              {['feno', 'pedra', 'ovelha', 'madeira', 'barro', 'ouro'].map((recurso) => (
+                <li key={recurso}>
+                  <IconeRecurso recurso={recurso} /> {nomeRecurso(recurso)}
+                </li>
+              ))}
+            </ul>
+            <h3>{t.placar}</h3>
+            <Placar estado={estado} />
+          </div>
+        ) : menu === 'configuracoes' ? (
+          <div className="opcoes-mesa">
+            <button type="button" onClick={() => setMenu('sair')}>
+              {t.sair}
+            </button>
+            {aoReiniciar && (
+              <button type="button" onClick={() => setMenu('reiniciar')}>
+                {t.reiniciar}
+              </button>
+            )}
+          </div>
+        ) : menu ? (
+          <div>
+            <p>
+              {menu === 'sair'
+                ? modo === 'online'
+                  ? t.sairOnlineAviso
+                  : t.sairLocalAviso
+                : t.reiniciarAviso}
+            </p>
+            <button
+              className="primario"
+              type="button"
+              onClick={() => {
+                setMenu(null);
+                if (menu === 'sair') aoSair();
+                else aoReiniciar?.();
+              }}
+            >
+              {menu === 'sair' ? t.confirmarSaida : t.confirmarReinicio}
+            </button>
+          </div>
+        ) : null}
+      </dialog>
       {v.fase === 'fim' && (
         <section
           ref={fim}
@@ -706,4 +962,23 @@ export function Mesa({ armazem, aoSair }: { armazem: Armazem; aoSair: () => void
       )}
     </main>
   );
+}
+
+const simboloBando: Record<string, string> = {
+  bando: '⚔',
+  comercio: '↔',
+  ciencia: '✦',
+  defesa: '⬟',
+};
+
+function tocarSinal(contexto: AudioContext, frequencia: number) {
+  const inicio = contexto.currentTime;
+  const tom = contexto.createOscillator();
+  const volume = contexto.createGain();
+  tom.frequency.value = frequencia;
+  volume.gain.setValueAtTime(0.045, inicio);
+  volume.gain.exponentialRampToValueAtTime(0.001, inicio + 0.16);
+  tom.connect(volume).connect(contexto.destination);
+  tom.start(inicio);
+  tom.stop(inicio + 0.16);
 }

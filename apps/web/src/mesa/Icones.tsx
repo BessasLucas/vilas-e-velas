@@ -1,30 +1,53 @@
 const caminhos: Record<string, string> = {
-  pedra: 'M-10 3 -7-5 0-8 8-4 10 3 6 7-5 8Z',
-  barro: 'M-4-10H4V-7L3-5C8-3 9 6 3 8H-3C-9 6-8-3-3-5V-7H-4Z',
-  feno: 'M-5 9 3-7M3-10Q7-7 3-3Q0-5 3-10ZM0-3Q-5-3-5-8Q0-7 0-3ZM2 0Q3-5 9-5Q8 0 2 0ZM-2 2Q-7 3-8-4Q-3-2-2 2ZM0 5Q2 0 7 1Q5 6 0 5Z',
+  pedra: 'M-2-8 5-10 10-6 9 1 3 4-3 0Z M-11-1-5-6 2-4 6 1 4 8-5 10-11 5Z',
+  barro: 'M-11 1-7-3H11V6L7 9H-11ZM-7-6-3-9H9V-3L5 1H-7Z',
+  feno: 'M3-10Q7-7 3-3Q0-5 3-10ZM0-3Q-5-3-5-8Q0-7 0-3ZM2 0Q3-5 9-5Q8 0 2 0ZM-2 2Q-7 3-8-4Q-3-2-2 2ZM0 5Q2 0 7 1Q5 6 0 5Z',
   madeira: 'M0-11 6-3H3L8 2H5L10 7H2V10H-2V7H-10L-5 2H-8L-3-3H-6Z',
   ovelha:
-    'M-8 3C-11 3-11-1-9-2C-10-6-6-7-4-6C-3-9 1-9 3-6C5-7 7-5 7-3L10-2L10 1L8 3L5 2C4 5 1 6-3 5C-5 6-7 5-8 3ZM-6 3V8M2 4 3 8',
-  ouro: 'M-10-3-5-8H5L10-3 0 9ZM-10-3H10M-5-8-4-3 0 9 4-3 5-8',
+    'M-9 3C-12 1-11-3-8-4C-8-7-4-8-2-6C0-8 3-7 4-6C5-8 8-7 9-5L11-5 10-2V2C10 5 6 6 5 3L3 5V10H0V6C-2 6-4 6-5 5V10H-8V5C-9 5-9 4-9 3Z',
+  ouro: 'M-10-3-5-8H5L10-3 0 9Z',
+};
+const detalhes: Record<string, string> = {
+  pedra: 'M-2-8 3-4 10-6M3-4V4 M-11-1-4 2 6 1M-4 2-5 10M-5-6-4-2',
+  barro: 'M-11 1H7L11-3M7 1V9M-2 1V9M-7-6H5L9-9M5-6V1M-7 1H5',
+  madeira: 'M-3 2 0 0M-2 6 1 3',
+  ovelha: 'M5-4 6 2Q7 4 9 2M-7-2Q-7-4-5-4',
+  ouro: 'M-10-3H10M-5-8-4-3 0 9 4-3 5-8M-4-3 0-8 4-3',
 };
 export const coresRecursos: Record<string, string> = {
-  pedra: '#b8cad7',
-  barro: '#f28b63',
-  feno: '#eccd76',
-  madeira: '#78c698',
-  ovelha: '#f6efe1',
-  ouro: '#ffbd48',
+  pedra: '#B8CAD7',
+  barro: '#F28B63',
+  feno: '#ECCD76',
+  madeira: '#78C698',
+  ovelha: '#F6EFE1',
+  ouro: '#FFAD24',
 };
+/** Os mesmos símbolos oficiais aparecem na mão, nos custos e nos medalhões do mapa. */
+export function FormaRecurso({ recurso }: { recurso: string }) {
+  return (
+    <g data-recurso={recurso} fill={coresRecursos[recurso]} stroke="none">
+      <path d={caminhos[recurso] ?? caminhos.ouro} />
+      {recurso === 'feno' && (
+        <path d="M-5 9 3-7" fill="none" stroke={coresRecursos.feno} strokeWidth="2.1" />
+      )}
+      {detalhes[recurso] && (
+        <path
+          d={detalhes[recurso]}
+          fill="none"
+          stroke="#26352D"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
+      {recurso === 'ovelha' && <circle cx="7.7" cy="-2.4" r=".85" fill="#26352D" />}
+    </g>
+  );
+}
 export function IconeRecurso({ recurso }: { recurso: string }) {
   return (
     <svg className="icone-recurso" viewBox="-12 -12 24 24" aria-hidden="true">
-      <path
-        d={caminhos[recurso] ?? caminhos.ouro}
-        fill={coresRecursos[recurso]}
-        stroke={coresRecursos[recurso]}
-        strokeWidth="1.1"
-        strokeLinejoin="round"
-      />
+      <FormaRecurso recurso={recurso} />
     </svg>
   );
 }

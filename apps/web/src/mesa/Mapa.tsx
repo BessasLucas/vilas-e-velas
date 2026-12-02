@@ -1,9 +1,10 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as EventoPonteiro } from 'react';
 import type { AcaoLegal, EventoVisivel, Json } from '@vivelas/motor';
 import type { SalaPublica, VisaoDinamica } from '@vivelas/protocolo';
 import { CORES_ASSENTOS, recursoPorTerreno, resolverMapa, resolverRegras } from '@vivelas/conteudo';
-import { arteSrc, densidadeImagem, pecaSrc, terrenoSrc } from './arte';
+import { densidadeImagem, pecaSrc, terrenoSrc } from './arte';
 import { escolherAlvo, objeto, parametroMapa, pontoAlvo } from './dados';
 import type { Geografia } from './dados';
 import {
@@ -26,7 +27,7 @@ import {
   territorioDescricao,
 } from '../textos/mesa';
 import { nomeRecurso, nomeElemento } from '../textos';
-import { SimboloBrasao, nomesBrasoes } from './Icones';
+import { FormaRecurso, SimboloBrasao, nomesBrasoes } from './Icones';
 import './mapa.css';
 
 export interface LugarMapa {
@@ -46,6 +47,8 @@ interface Propriedades {
   sala: SalaPublica | null;
   assento?: number | null;
   areaLivre?: AreaLivre;
+  controlesEm?: HTMLElement | null;
+  focoNumero?: { numero: number; pedido: number } | null;
   acao: AcaoLegal | null;
   acoes: AcaoLegal[];
   selecionado: Record<string, Json>;
@@ -60,6 +63,8 @@ export function Mapa({
   sala,
   assento = null,
   areaLivre,
+  controlesEm,
+  focoNumero,
   acao,
   acoes,
   selecionado,
@@ -105,7 +110,7 @@ export function Mapa({
     if (!el) return;
     const elementos = {
       titulo: tituloMapa.current,
-      controles: controles.current,
+      controles: controlesEm ? null : controles.current,
       narracao: el.parentElement?.querySelector('.narracao'),
     };
     const medir = () => {
@@ -137,7 +142,7 @@ export function Mapa({
     for (const elemento of Object.values(elementos)) if (elemento) obs.observe(elemento);
     medir();
     return () => obs.disconnect();
-  }, [identidadeMapa]);
+  }, [identidadeMapa, controlesEm]);
   useEffect(() => {
     const { g, visao, assento, livre } = contextoAtual.current;
     areaAnterior.current = livre;
@@ -161,6 +166,38 @@ export function Mapa({
     }
     fundacaoAnterior.current = emFundacao;
   }, [emFundacao, g, visao, assento, livre]);
+  useEffect(() => {
+    if (!focoNumero) return;
+    const { g, visao, assento, livre } = contextoAtual.current;
+    const terrenos = g.terrenos.filter(
+      (t) =>
+        t.numero === focoNumero.numero &&
+        t.vertices.some((id) => visao.construcoes[id]?.dono === assento),
+    );
+    if (!terrenos.length) return;
+    const xs = terrenos.map((t) => t.x),
+      ys = terrenos.map((t) => t.y * 0.72);
+    const minX = Math.min(...xs),
+      maxX = Math.max(...xs);
+    const minY = Math.min(...ys),
+      maxY = Math.max(...ys);
+    const escala = Math.max(
+      0.15,
+      Math.min(
+        escalaUtil(g),
+        (livre.largura - 16) / (maxX - minX + 116),
+        (livre.altura - 16) / (maxY - minY + 84),
+      ),
+    );
+    cancelAnimationFrame(quadro.current);
+    setVerTudo(false);
+    setCamera({
+      escala,
+      x: livre.x + livre.largura / 2 - ((minX + maxX) / 2) * escala,
+      y: livre.y + livre.altura / 2 - ((minY + maxY) / 2) * escala,
+    });
+    svg.current?.focus({ preventScroll: true });
+  }, [focoNumero]);
   useEffect(
     () => () => {
       cancelAnimationFrame(quadro.current);
@@ -443,6 +480,16 @@ export function Mapa({
       acao?.alvos?.peca?.length === 1 &&
       acao.alvos.peca[0] === 'barco') ||
     acao?.tipo === 'moverBarco';
+  const controlesZoom = (
+    <div className="mapa-controles" ref={controles}>
+      <button aria-label={t.afastar} onClick={() => zoom(1 / 1.4)}>
+        −
+      </button>
+      <button aria-label={t.aproximar} onClick={() => zoom(1.4)}>
+        +
+      </button>
+    </div>
+  );
   return (
     <div
       className="mapa"
@@ -465,6 +512,32 @@ export function Mapa({
         viewBox={`0 0 ${tamanho.w} ${tamanho.h}`}
         role="group"
         aria-label={t.mapa}
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          const passos: Record<string, [number, number]> = {
+            ArrowLeft: [40, 0],
+            ArrowRight: [-40, 0],
+            ArrowUp: [0, 40],
+            ArrowDown: [0, -40],
+          };
+          const passo = passos[e.key];
+          if (passo) {
+            e.preventDefault();
+            cancelAnimationFrame(quadro.current);
+            setCamera((c) => ({ ...c, x: c.x + passo[0], y: c.y + passo[1] }));
+          } else if (['+', '=', '-'].includes(e.key)) {
+            e.preventDefault();
+            zoom(e.key === '-' ? 1 / 1.4 : 1.4);
+          } else if (e.key === '0') {
+            e.preventDefault();
+            cancelAnimationFrame(quadro.current);
+            setCamera(
+              visaoGeral ? cameraRegiaoUtil(g, visao, assento, livre) : cameraArquipelago(g, livre),
+            );
+            setVerTudo(!visaoGeral);
+          } else if (e.key === 'Escape') aoCancelar();
+        }}
         onPointerDown={descer}
         onPointerMove={mover}
         onPointerUp={soltar}
@@ -529,13 +602,6 @@ export function Mapa({
                 stroke="#ead8ad"
                 strokeWidth="1.5"
               />
-              <image
-                href={arteSrc('marcos', `${terreno.tipo}-${terreno.id % 2 ? 'b' : 'a'}`, densidade)}
-                x={terreno.x - 25}
-                y={terreno.y * 0.72 - 30}
-                width="50"
-                height="37"
-              />
               {terreno.id === cavalaria && (
                 <polygon
                   points={poligono(terreno.vertices)}
@@ -558,7 +624,7 @@ export function Mapa({
             <g
               key={terreno.id}
               transform={`translate(${x} ${y}) scale(${escalaMedalhao})`}
-              className={`medalhao ${numerosFortes.includes(terreno.numero ?? 0) ? 'frequente' : ''} ${terreno.numero === null ? 'deserto' : ''} ${terreno.id === cavalaria ? 'ocupado' : ''}`}
+              className={`medalhao ${numerosFortes.includes(terreno.numero ?? 0) ? 'frequente' : ''} ${terreno.numero === null ? 'deserto' : ''} ${terreno.id === cavalaria ? 'ocupado' : ''} ${terreno.numero === focoNumero?.numero ? 'numero-consultado' : ''}`}
               data-numero={terreno.numero ?? undefined}
               aria-label={territorioDescricao(
                 nomesTerrenos[terreno.tipo] ?? t.terreno,
@@ -572,13 +638,9 @@ export function Mapa({
                 <>
                   <text y="4">{terreno.numero}</text>
                   {recurso && (
-                    <image
-                      href={arteSrc('recursos', recurso, densidade)}
-                      x="-6"
-                      y="-17"
-                      width="12"
-                      height="12"
-                    />
+                    <g transform="translate(0 -11) scale(.5)">
+                      <FormaRecurso recurso={recurso} />
+                    </g>
                   )}
                   <g className="probabilidade" aria-hidden="true">
                     {Array.from({ length: probabilidade }, (_, indice) => (
@@ -603,13 +665,9 @@ export function Mapa({
                 </text>
               )}
               {terreno.id === cavalaria && (
-                <image
-                  href={arteSrc('pecas', 'cavalaria', densidade)}
-                  x="-30"
-                  y="-45"
-                  width="60"
-                  height="25"
-                />
+                <g transform="translate(0 -33)">
+                  <PeaoLadrao />
+                </g>
               )}
             </g>
           );
@@ -768,7 +826,8 @@ export function Mapa({
           >
             <circle className="anel-fundo" r="27" />
             <circle className="anel-selecao" r="25" />
-            {tipoPrevia && !['rota', 'barco'].includes(tipoPrevia) && (
+            {tipoPrevia === 'cavalaria' && <PeaoLadrao />}
+            {tipoPrevia && !['rota', 'barco', 'cavalaria'].includes(tipoPrevia) && (
               <image
                 href={pecaSrc(tipoPrevia, assento ?? visao.atual, densidade)}
                 x="-22"
@@ -832,34 +891,27 @@ export function Mapa({
           ))}
         </div>
       )}
-      <div className="mapa-controles" ref={controles}>
-        <button aria-label={t.afastar} onClick={() => zoom(1 / 1.4)}>
-          −
-        </button>
-        <button
-          aria-label={visaoGeral ? t.regiaoUtil : t.enquadrar}
-          title={visaoGeral ? t.regiaoUtil : t.enquadrar}
-          onClick={() => {
-            cancelAnimationFrame(quadro.current);
-            setCamera(
-              visaoGeral ? cameraRegiaoUtil(g, visao, assento, livre) : cameraArquipelago(g, livre),
-            );
-            setVerTudo(!visaoGeral);
-          }}
-        >
-          <span aria-hidden="true">⌖</span>
-          <small>{visaoGeral ? t.territorio : t.verTudo}</small>
-        </button>
-        <button aria-label={t.aproximar} onClick={() => zoom(1.4)}>
-          +
-        </button>
-      </div>
+      {controlesEm ? createPortal(controlesZoom, controlesEm) : controlesZoom}
       {aviso && (
         <p className="mapa-aviso" role="status">
           {t.aproxime}
         </p>
       )}
     </div>
+  );
+}
+
+function PeaoLadrao() {
+  return (
+    <g className="peao-ladrao" aria-hidden="true">
+      <path
+        d="M-7 12Q-8 8-4 3L-3-2H3L4 3Q8 8 7 12Z"
+        fill="#283c32"
+        stroke="#f6e5bd"
+        strokeWidth="1.5"
+      />
+      <circle cy="-5" r="4.5" fill="#283c32" stroke="#f6e5bd" strokeWidth="1.5" />
+    </g>
   );
 }
 

@@ -20,6 +20,7 @@ interface Sessao {
   usuarioId: string;
   preencherBots: boolean;
   nivelBot?: NivelBot;
+  opcoesLocal?: OpcoesLocal;
 }
 const chaveSessao = 'vivelas.web.sessao-online.v1';
 
@@ -120,6 +121,7 @@ export function App() {
     history.replaceState(null, '', url);
     setSessao({
       tipo: 'local',
+      opcoesLocal: opcoes,
       armazem: criarArmazem(
         new TransporteLocal({
           nome: opcoes.nome,
@@ -134,6 +136,12 @@ export function App() {
       usuarioId: '',
       preencherBots: false,
     });
+  }
+  function reiniciar() {
+    const opcoes = sessao?.opcoesLocal;
+    if (!opcoes) return;
+    sessao.armazem.fechar();
+    local(opcoes);
   }
   function online(entrada: EntradaOnline) {
     guardarSessao({
@@ -154,7 +162,11 @@ export function App() {
       ) : erroRetomada ? (
         <Espera texto={erroRetomada} aoSair={sair} />
       ) : sessao ? (
-        <PartidaAberta sessao={sessao} aoSair={sair} />
+        <PartidaAberta
+          sessao={sessao}
+          aoSair={sair}
+          {...(sessao.tipo === 'local' ? { aoReiniciar: reiniciar } : {})}
+        />
       ) : (
         <Saguao onLocal={local} onOnline={online} />
       )}
@@ -162,7 +174,15 @@ export function App() {
   );
 }
 
-function PartidaAberta({ sessao, aoSair }: { sessao: Sessao; aoSair: () => void }) {
+function PartidaAberta({
+  sessao,
+  aoSair,
+  aoReiniciar,
+}: {
+  sessao: Sessao;
+  aoSair: () => void;
+  aoReiniciar?: () => void;
+}) {
   const estado = useMesa(sessao.armazem);
   useEffect(() => {
     const preparar = criarPreparacaoSala(sessao.usuarioId, sessao.preencherBots, sessao.nivelBot);
@@ -215,7 +235,14 @@ function PartidaAberta({ sessao, aoSair }: { sessao: Sessao; aoSair: () => void 
         aoSair={aoSair}
       />
     );
-  return <Mesa armazem={sessao.armazem} aoSair={aoSair} />;
+  return (
+    <Mesa
+      armazem={sessao.armazem}
+      aoSair={aoSair}
+      modo={sessao.tipo}
+      {...(aoReiniciar ? { aoReiniciar } : {})}
+    />
+  );
 }
 
 function Espera({ texto, aoSair }: { texto: string; aoSair?: () => void }) {
