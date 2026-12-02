@@ -6,6 +6,7 @@
 <title>Vilas e Velas · Arquipélagos</title>
 <link rel="stylesheet" href="css/estilo.css"><link rel="stylesheet" href="expedicao/mesa.css"><link rel="stylesheet" href="expedicao/mapa.css">
 <link rel="stylesheet" href="expedicao/salas.css">
+<link rel="stylesheet" href="expedicao/baralho.css">
 <script src="expedicao/recursos.js"></script>
 </head><body>
 <svg class="arte" aria-hidden="true" focusable="false"><defs><symbol id="selo-real" viewBox="0 0 42 50"><g stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" fill="none"><path d="m21 2 17 7v16c0 10-8 17-17 22C12 42 4 35 4 25V9z"/><path d="m21 5 14 6v14c0 8-6 14-14 19-8-5-14-11-14-19V11z" opacity=".5"/><path d="M21 10v22M19 12 10.5 26H19Zm4 3 7.5 11H23ZM11 30h20l-4.3 5.2H16ZM15 38c2-2 3 1 6 0s4 1 6-1"/></g></symbol></defs></svg>
@@ -45,7 +46,7 @@
   </div>
   <main id="palco">
     <div id="oceano" aria-hidden="true"></div>
-    <svg id="tabuleiro" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Mapa navegável do arquipélago"></svg>
+    <svg id="tabuleiro" tabindex="0" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Mapa navegável do arquipélago"></svg>
     <div id="ceu" aria-hidden="true"></div>
     <div id="narrador" aria-live="polite"></div><div id="dados-mesa"></div><div id="faixa"></div><div id="dica-mapa" class="oculto"></div>
     <div class="localizador">
@@ -64,6 +65,7 @@
   <aside id="placar" aria-label="Placar das casas" hidden></aside>
   <footer id="mao"></footer><aside id="charter" aria-label="Comando da expedição"><button id="postal" title="Visitar este território"><img id="postal-foto" alt=""><span><small id="postal-ilha"></small><strong id="postal-nome"></strong></span><b aria-hidden="true">↗</b></button><div id="painel" aria-label="Ações da partida"></div><div id="fundacoes" hidden></div><section id="leitura" hidden aria-label="Recursos do local"><small>Recursos deste ponto</small><div id="leitura-itens"></div></section></aside>
 </div>
+<dialog id="consulta-carta" aria-labelledby="consulta-titulo"></dialog>
 <div id="passar" class="sobreposto oculto"></div><div id="fim" class="sobreposto oculto"></div>
 <dialog id="manual" class="folha"><div class="topo-folha"><div><p class="sobrelinha">Guia de navegação</p><h2>Como jogar</h2></div><button data-fechar aria-label="Fechar">×</button></div><div class="guia-mapa"><h3>Explorar a ilha</h3><p>Arraste o mapa para seguir a costa. Aproxime com a roda do mouse, com dois dedos ou com o botão +. Use <b>Geral</b> para ver as ilhas e toque no minimapa para entrar em outra região. Em <b>Visitar</b>, escolha um terreno ou uma fronteira para vê-los de perto.</p></div><section class="guia-mapa rv-legenda" aria-labelledby="titulo-recursos"><h3 id="titulo-recursos">Recursos e terrenos</h3><ul id="legenda-recursos"></ul><p>Deserto e mar não produzem recursos.</p></section><div id="regras-texto"></div></dialog>
 <dialog id="visita" aria-labelledby="visita-nome"><div class="quadro"><div id="vista-plano"><img id="vista-foto" alt=""><div id="vista-pecas"></div></div><div class="vista-sombra"></div>
@@ -72,6 +74,8 @@
 <div class="travessias"><div class="travessia-titulo" id="travessia-titulo">Fronteiras deste terreno</div><div id="travessia-opcoes"></div></div></dialog>
 <script src="ambiente.js"></script><script src="fronteiras.js"></script>
 <script src="js/tabuleiro.js"></script><script src="js/regras.js"></script><script src="js/bot.js"></script>
+<script src="expedicao/baralho.js"></script>
 <script src="expedicao/terreno.js"></script><script src="expedicao/marcos.js"></script><script src="expedicao/heraldica.js"></script><script src="expedicao/ocupacao.js"></script><script src="expedicao/probabilidade.js"></script><script src="expedicao/mapa.js"></script><script src="expedicao/mesa.js"></script><script src="expedicao/navegacao.js"></script><script src="expedicao/numeros.js"></script><script src="expedicao/colheita.js"></script><script src="js/interface.js"></script>
 <script src="expedicao/salas.js"></script>
+<script src="expedicao/previa-baralho.js"></script>
 </body></html>

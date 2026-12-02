@@ -5,7 +5,7 @@ import { build } from 'esbuild';
 const root = new URL('../', import.meta.url);
 const client = new URL('dist/client/', root);
 const arquivosPublicos = [
-  'index.html', 'atlas.html', 'assets', 'css', 'js', 'expedicao',
+  'index.html', 'atlas.html', 'prancha-baralho.html', 'assets', 'css', 'js', 'expedicao',
   'ambiente.js', 'fronteiras.js', 'camera.js', 'camera.css', 'model.js',
   'paisagem.js', 'jogo.js', 'estilo.css'
 ];

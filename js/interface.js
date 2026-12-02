@@ -10,6 +10,13 @@
 //   #painel    — o que fazer agora, os seus planos e tudo o que você pode fazer
 (() => {
   const R = Regras;
+  const B = BaralhoVisuais;
+  const previaBaralho = new URLSearchParams(location.search).get('previa') === 'baralho';
+  let maoExpandida = false;
+  let consulta = null;
+  let consultaHtml = '';
+  let maoRenderizada = null;
+  let focarAposCarta = false;
   // Milissegundos entre jogadas dos bots. "passo": o bot só joga quando você clica em "Próxima jogada".
   const VELOCIDADES = { lento: 1900, normal: 1100, rapido: 350, passo: 0 };
   const NOME_VELOCIDADE = { lento: 'Lento', normal: 'Normal', rapido: 'Rápido', passo: 'Passo a passo' };
@@ -168,6 +175,8 @@
   }
 
   function prepararMesa() {
+    fecharConsulta(false);
+    focarAposCarta = false;
     modo = null;
     sentinelaEscolhida = null;
     naveEscolhida = null;
@@ -215,6 +224,8 @@
   }
 
   function voltarAoInicio() {
+    fecharConsulta(false);
+    focarAposCarta = false;
     clearTimeout(temporizadorBot);
     const eraOnline = !!online;
     if (!eraOnline) { if (jogo) salvarPartida(); definirInicio(true); }
@@ -727,11 +738,104 @@
 
   // ---------- a sua mão ----------
 
-  function desenhoRecurso(r) {
-    return '<i class="arte" aria-hidden="true" style="background-image:url(assets/' + RV.obter(r).id + '.webp)"></i>';
+  function estadoDaCarta(c, i) {
+    if (R.CARTAS[c.tipo].passiva) return {classe: 'passive', rotulo: 'Passiva · +1 ponto', motivo: 'Seu ponto já está contado. Esta carta não é ativada.', pode: false};
+    const pode = vezDoFoco() && !online?.enviando && (online ? jogo.cartasJogaveis.includes(i) : R.cartaJogavel(jogo, i));
+    if (pode) return {classe: 'ready', rotulo: 'Disponível', motivo: 'Disponível para jogar neste turno.', pode: true};
+    let motivo = 'Aguarde a fase de ações do seu turno.';
+    if (c.turno === jogo.turno) motivo = 'Comprada neste turno. Você poderá jogá-la a partir do seu próximo turno.';
+    else if (jogo.fase === 'fim') motivo = 'A partida terminou.';
+    else if (!vezDoFoco()) motivo = 'Aguarde a sua vez para jogar. Você pode consultar suas cartas agora.';
+    else if (online?.enviando) motivo = 'Aguarde a confirmação da jogada enviada.';
+    else if (jogo.cartaJogada) motivo = 'Você já jogou uma carta de ação neste turno. Aguarde o próximo.';
+    else if (jogo.fase === 'acoes' && c.tipo === 'fantasma') motivo = 'Você precisa de um local válido para construir uma Rota ou um Barco.';
+    else if (jogo.fase === 'acoes' && c.tipo === 'contrabando') motivo = 'Nenhum rival pode ser roubado agora: todos estão sem recursos ou têm Abrigos.';
+    return {classe: c.turno === jogo.turno ? 'new' : 'waiting', rotulo: c.turno === jogo.turno ? 'Recém-comprada' : 'Aguarde', motivo, pode: false};
   }
+
+  function fecharConsulta(devolverFoco = true) {
+    const anterior = consulta;
+    consulta = null;
+    consultaHtml = '';
+    const dialogo = $('#consulta-carta');
+    if (dialogo.open) dialogo.close();
+    dialogo.replaceChildren(); // Do not retain private hand content in the DOM.
+    if (devolverFoco && anterior && jogo && maoVisivel() && jogadorEmFoco().id === anterior.dono) {
+      const acao = anterior.recurso ? 'consultar-recurso' : 'consultar-carta';
+      const alvo = $('#mao').querySelector(`[data-acao="${acao}"][data-valor="${anterior.recurso || anterior.indice}"]`);
+      alvo?.focus({preventScroll: true});
+      manterCartaVisivel(alvo);
+    }
+  }
+
+  function consultaValida() {
+    if (!consulta || !jogo || !maoVisivel()) return false;
+    const j = jogadorEmFoco();
+    if (j.id !== consulta.dono || jogo !== consulta.partida) return false;
+    if (consulta.recurso) return true;
+    const c = j.cartas[consulta.indice];
+    // Server snapshots replace objects; keep a signature of the entire private hand.
+    // Local play can additionally check object identity to prevent a stale index.
+    return c && c.tipo === consulta.tipo && c.turno === consulta.turno &&
+      (online ? JSON.stringify(j.cartas) === consulta.assinatura : c === consulta.carta);
+  }
+
+  function abrirConsulta(recurso, indice) {
+    if (!jogo || !maoVisivel()) return;
+    const j = jogadorEmFoco(), c = j.cartas[indice];
+    if (recurso ? !B.recursos.includes(recurso) : !c) return;
+    consulta = {dono: j.id, partida: jogo, recurso, indice, carta: c, tipo: c?.tipo, turno: c?.turno, assinatura: JSON.stringify(j.cartas)};
+    desenharConsulta();
+    $('#consulta-carta').showModal();
+    $('#consulta-voltar').focus({preventScroll: true});
+    $('#consulta-carta').scrollTop = 0;
+  }
+
+  function desenharConsulta() {
+    if (!consulta) return;
+    if (!consultaValida()) return fecharConsulta(false);
+    const j = jogadorEmFoco();
+    const r = consulta.recurso && RV.obter(consulta.recurso);
+    const c = r ? null : j.cartas[consulta.indice];
+    const a = c && B.acoes[c.tipo];
+    const estado = c && estadoDaCarta(c, consulta.indice);
+    const titulo = r ? r.nome : R.CARTAS[c.tipo].nome;
+    const efeito = r ? `Você tem ${j.recursos[r.motor]} ${r.nome} na mão.` : a.efeito;
+    const uso = r ? (r.id === 'ouro' ? `Nas compras, cada ${R.TAXA_OURO} Ouro cobrem 1 recurso que faltar.` : 'Use seus recursos para construir, negociar e comprar cartas. Os símbolos e as cores acompanham os mesmos materiais no mapa.') : a.uso;
+    const html = `<div class="consulta-layout">
+      <div class="consulta-pintura">${B.imagem(r ? r.id : a.arte, r ? B.cenas[r.id] : a.cena)}<span class="consulta-origem">Vale de São Telmo</span></div>
+      <div class="consulta-texto"><p class="consulta-tipo">${r ? 'Recurso do vale' : R.CARTAS[c.tipo].passiva ? 'Carta passiva · +1 ponto' : 'Carta de ação · ' + a.selo}</p>
+      <h2 id="consulta-titulo">${r ? RV.icone(r.id) : ''}${titulo}</h2><p class="consulta-efeito">${efeito}</p>
+      <h3>${r ? 'Na sua expedição' : R.CARTAS[c.tipo].passiva ? 'Sempre com você' : 'Como usar'}</h3><p>${uso}</p>
+      ${c && !R.CARTAS[c.tipo].passiva ? '<p class="consulta-regra">Uma carta de ação por turno. Cartas recém-compradas aguardam seu próximo turno.</p>' : ''}
+      ${estado ? `<p id="consulta-estado" class="consulta-estado deck-${estado.classe}" role="status">${estado.motivo}</p>` : ''}</div></div>
+      <div class="consulta-botoes"><button id="consulta-voltar" type="button" data-acao="fechar-consulta">Voltar ao tabuleiro</button>
+      ${c && !R.CARTAS[c.tipo].passiva ? `<button type="button" id="consulta-jogar" class="primario" data-acao="confirmar-carta" aria-describedby="consulta-estado" ${estado.pode ? '' : 'disabled'}>Jogar ${titulo}</button>` : ''}</div>`;
+    const dialogo = $('#consulta-carta');
+    // Do not replace focused controls on every online polling update.
+    if (consultaHtml !== html) {
+      consultaHtml = html;
+      const focoAnterior = dialogo.contains(document.activeElement) ? document.activeElement.id : null;
+      dialogo.innerHTML = html;
+      if (focoAnterior) (document.getElementById(focoAnterior) || $('#consulta-voltar'))?.focus({preventScroll: true});
+    }
+  }
+
+  function manterCartaVisivel(alvo) {
+    const lista = alvo?.closest('.deck-action-list');
+    if (!lista) return;
+    const carta = alvo.getBoundingClientRect(), caixa = lista.getBoundingClientRect();
+    if (carta.left < caixa.left + 3) lista.scrollLeft -= caixa.left + 3 - carta.left;
+    else if (carta.right > caixa.right - 3) lista.scrollLeft += carta.right - caixa.right + 3;
+  }
+
   function desenharMao() {
     const j = jogadorEmFoco();
+    const mesmaMao = maoRenderizada?.jogo === jogo && maoRenderizada?.dono === j.id && maoVisivel();
+    const rolagem = mesmaMao ? ($('#mao .deck-action-list')?.scrollLeft || 0) : 0;
+    const ativo = mesmaMao && $('#mao').contains(document.activeElement) ? document.activeElement : null;
+    const focoMao = ativo?.dataset.acao ? {acao: ativo.dataset.acao, valor: ativo.dataset.valor} : null;
+    maoRenderizada = maoVisivel() ? {jogo, dono: j.id} : null;
     const atual = R.jogadorAtual(jogo);
     const minhaVez = vezDoFoco();
 
@@ -752,32 +856,26 @@
       return;
     }
 
-    const recursos = R.TODOS.map(r => `
-      <div role="img" aria-label="${j.recursos[r]} ${nomeRecurso(r)}" class="carta-recurso r-${r}${j.recursos[r] ? '' : ' zerado'}" title="${nomeRecurso(r)}${r === 'ouro' ? ` — ${R.TAXA_OURO} Ouro cobrem 1 recurso que faltar numa compra` : ''}">
-        ${desenhoRecurso(r)}<b>${j.recursos[r]}</b><i class="rv-sinal" aria-hidden="true">${icone(r)}</i><span>${nomeRecurso(r)}</span>
-      </div>`).join('');
-
-    const cartas = j.cartas.map((c, i) => {
-      const info = R.CARTAS[c.tipo];
-      if (info.passiva) {
-        return `<div class="carta-acao passiva"><b>${info.nome}</b><span>${info.descricao}</span><small>+1 ponto</small></div>`;
-      }
-      const pode = minhaVez && (online ? jogo.cartasJogaveis.includes(i) : R.cartaJogavel(jogo, i));
-      const nota = c.turno === jogo.turno ? 'só no próximo turno'
-        : pode ? 'clique para jogar'
-        : jogo.cartaJogada && minhaVez ? 'já jogou uma neste turno' : 'agora não';
-      return `<button class="carta-acao" data-acao="carta" data-valor="${i}" ${pode ? '' : 'disabled'}>
-        <b>${info.nome}</b><span>${info.descricao}</span><small>${nota}</small></button>`;
-    }).join('');
-
+    const recursos = B.recursos.map(id => B.recurso(id, j.recursos[RV.obter(id).motor])).join('');
+    const cartas = j.cartas.map((c, i) => B.acao(c.tipo, i, estadoDaCarta(c, i))).join('');
+    $('#mao').classList.toggle('mao-expandida', maoExpandida);
     $('#mao').innerHTML = `
-      <div class="mao-dono" style="--cor:${j.cor}">
+      <div class="deck-toolbar"><div class="mao-dono" style="--cor:${j.cor}">
         <span class="bolinha"></span><b>${voce(j) ? 'Sua mão' : 'Mão de ' + j.nome}</b>
         <small>${plural(j.pontosTotais, 'ponto', 'pontos')} · ${plural(R.totalRecursos(j.recursos), 'recurso', 'recursos')}</small>
-      </div>
-      <div class="mao-recursos">${recursos}</div>
-      <div class="mao-cartas">${cartas || '<span class="sem-cartas">sem cartas de ação</span>'}</div>
-      ${botao}`;
+      </div><span class="deck-hint">Selecione uma carta para consultar</span>
+      <button type="button" class="deck-toggle" data-acao="expandir-mao" aria-expanded="${maoExpandida}" aria-controls="deck-conteudo">${maoExpandida ? 'Recolher' : 'Ampliar'} mão</button>${botao}</div>
+      <div id="deck-conteudo" class="deck-content">
+        <section class="deck-resources" aria-label="Seus seis recursos">${recursos}</section>
+        <section class="deck-actions" aria-label="Suas cartas de ação. Selecione para consultar."><div class="deck-action-list">${cartas || '<p class="deck-no-cards">Sua próxima história está no baralho.<small>Compre uma carta de ação no painel.</small></p>'}</div></section>
+      </div>`;
+    const lista = $('#mao .deck-action-list');
+    if (lista) lista.scrollLeft = rolagem;
+    if (focoMao) {
+      const alvo = [...$('#mao').querySelectorAll('[data-acao]')].find(el => el.dataset.acao === focoMao.acao && el.dataset.valor === focoMao.valor);
+      alvo?.focus({preventScroll: true});
+      manterCartaVisivel(alvo);
+    }
   }
 
   // ---------- painel: o que fazer agora ----------
@@ -888,7 +986,7 @@
           : modo === 'mover' ? (sentinelaEscolhida
             ? 'Agora clique no destino: um ponto vazio da sua rede ou uma Sentinela rival mais fraca.'
             : 'Clique na Sentinela que vai se mover.')
-          : 'Construa, troque ou jogue uma carta quantas vezes quiser. Depois, encerre o turno.';
+          : 'Construa e troque livremente. Você pode jogar uma carta de ação por turno. Depois, encerre o turno.';
         return `<p class="dica-agora${modo ? ' no-mapa' : ''}">${dica}</p>`;
       }
     }
@@ -1248,6 +1346,33 @@
     const { acao, valor } = botao.dataset;
     avisoPlano = '';
     if (acao === 'nova') return voltarAoInicio();
+    if (acao === 'fechar-consulta') return fecharConsulta();
+    if (acao === 'consultar-carta') return abrirConsulta(null, Number(valor));
+    if (acao === 'consultar-recurso') return abrirConsulta(valor);
+    if (acao === 'expandir-mao') {
+      maoExpandida = !maoExpandida;
+      desenharMao();
+      $('#mao [data-acao="expandir-mao"]')?.focus({preventScroll: true});
+      return;
+    }
+    if (acao === 'confirmar-carta') {
+      if (!consultaValida() || consulta.recurso) return fecharConsulta(false);
+      const c = jogadorEmFoco().cartas[consulta.indice];
+      if (!estadoDaCarta(c, consulta.indice).pode) return desenharConsulta();
+      const indice = consulta.indice;
+      fecharConsulta(false);
+      modo = null;
+      agir('jogarCarta', [indice], () => {
+        focarAposCarta = true;
+        if (jogo.rotasGratis > 0) {
+          modo = R.arestasParaLigacao(jogo, jogadorEmFoco().id, 'rota').length ? 'rota' : 'nave';
+          aba = 'construir';
+        }
+      });
+      atualizar();
+      if (online) $('#mao .deck-toggle')?.focus({preventScroll: true});
+      return;
+    }
     if (online?.enviando && acao !== 'aba') return;
     if (online) online.erro = '';
     switch (acao) { // o que vale a qualquer momento
@@ -1316,16 +1441,6 @@
       case 'pesquisar': agir('pesquisar', [valor]); break;
       case 'comprar-carta': agir('comprarCarta'); break;
       case 'entregar': agir('entregarContrato', [Number(valor)]); break;
-      case 'carta':
-        modo = null;
-        agir('jogarCarta', [Number(valor)], () => {
-          // Rota Fantasma: já deixa o mapa pronto para o clique.
-          if (jogo.rotasGratis > 0) {
-            modo = R.arestasParaLigacao(jogo, eu.id, 'rota').length ? 'rota' : 'nave';
-            aba = 'construir';
-          }
-        });
-        break;
       case 'trocar':
         agir('trocarBanco', [troca.dar, troca.receber], () => {
           const euAgora = jogadorEmFoco();
@@ -1359,6 +1474,9 @@
   // ---------- ciclo principal ----------
 
   function atualizar() {
+    const focoMapa = $('#tabuleiro').contains(document.activeElement);
+    const alvoFocado = focoMapa ? document.activeElement.closest('[data-id]') : null;
+    const focoAlvo = alvoFocado ? {id: alvoFocado.dataset.id, tipo: alvoFocado.dataset.tipo} : null;
     // Depois de um 7, os bots descartam na hora; os humanos escolhem no painel.
     if (!online && jogo.fase === 'descartar') Bot.descartar(jogo);
     if (jogo.fase !== 'descartar') descarte = {};
@@ -1373,7 +1491,12 @@
     desenharStatus();
     desenharPlacar();
     desenharTabuleiro();
+    if (focoMapa) {
+      const alvo = focoAlvo && [...$('#tabuleiro').querySelectorAll('[data-id][tabindex]')].find(el => el.dataset.id === focoAlvo.id && el.dataset.tipo === focoAlvo.tipo);
+      (alvo || $('#tabuleiro')).focus({preventScroll: true});
+    }
     desenharMao();
+    desenharConsulta();
     desenharPainel();
     if (online?.enviando || online?.erro) {
       const aviso = document.createElement('p');
@@ -1387,6 +1510,13 @@
     anunciarVez();
     salvarPartida();
     document.dispatchEvent(new CustomEvent('partida:atualizada', {detail: {jogo, modo, foco, maoVisivel: maoVisivel()}}));
+    // Online confirmation arrives after the server snapshot. Focus the next
+    // decision only after that accepted state has been rendered.
+    if (focarAposCarta) {
+      focarAposCarta = false;
+      if (['pulso', 'anomalia'].includes(jogo.fase)) $('#tabuleiro').focus({preventScroll: true});
+      else $('#mao .deck-toggle')?.focus({preventScroll: true});
+    }
     clearTimeout(temporizadorBot);
     // Se um bot propôs uma troca e falta um humano responder, o jogo espera o clique.
     const p = jogo.proposta;
@@ -1413,13 +1543,14 @@
     return soma >>> 0;
   }
   function definirInicio(aberto) {
+    if (previaBaralho) return;
     try { localStorage.setItem(CHAVE_MENU, aberto ? '1' : '0'); } catch {}
   }
   function menuSalvo() {
     try { return localStorage.getItem(CHAVE_MENU) === '1'; } catch { return false; }
   }
   function salvarPartida() {
-    if (!jogo || online) return;
+    if (!jogo || online || previaBaralho) return;
     const {setores, mares, entrepostos, vertices, arestas, rng, ...estado} = jogo;
     const construcoes = Object.values(vertices).filter(v => v.dono !== null || v.sentinela)
       .map(({id, dono, nivel, sentinela}) => ({id, dono, nivel, sentinela}));
@@ -1474,6 +1605,7 @@
     if (botao) botao.hidden = !lerPartida();
   }
   function continuar() {
+    if (previaBaralho) return false;
     if (jogo) return false;
     const salvo = lerPartida();
     if (!salvo) return false;
@@ -1502,7 +1634,9 @@
   $('#tabuleiro').addEventListener('click', cliqueTabuleiro);
   $('#palco').addEventListener('mousemove', moverDica);
   $('#palco').addEventListener('mouseleave', () => $('#dica-mapa').classList.add('oculto'));
-  for (const id of ['#status', '#painel', '#mao', '#fim', '#passar']) $(id).addEventListener('click', cliqueAcao);
+  for (const id of ['#status', '#painel', '#mao', '#fim', '#passar', '#consulta-carta']) $(id).addEventListener('click', cliqueAcao);
+
+  $('#consulta-carta').addEventListener('cancel', e => { e.preventDefault(); fecharConsulta(); });
 
   // Para experimentar pelo console do navegador (F12): VilasEVelas.jogo
   window.VilasEVelas = {
