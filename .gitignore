@@ -17,7 +17,8 @@ dist/
 coverage/
 apps/web/test/resultados/
 apps/web/test/relatorio/
-apps/web/public/arte/
+apps/web/public/arte/*
+!apps/web/public/arte/cartas/
 
 # Preferências locais de cada pessoa
 CLAUDE.local.md
