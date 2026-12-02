@@ -122,11 +122,9 @@
   .deck-resource>.deck-name {font-size:11px;padding:3px 0 2px;}
   .deck-no-cards {padding:8px;font-size:14px;}
   #charter {padding-bottom:env(safe-area-inset-bottom);}
-  .map-controles button,.map-controles :is(#map-territorio,#map-geral,#map-inspect) {height:44px;min-width:36px;}
-  #map-zoom-in,#map-zoom-out,#map-expandir {min-width:44px;}
+  .map-controles button {height:44px;min-width:44px;}
   .map-bar {left:7px;right:7px;bottom:7px;}
   .map-controles {gap:0;padding:2px;}
-  .map-controles :is(#map-territorio,#map-geral,#map-inspect) {font-size:11px;padding:3px 6px;}
   #narrador {bottom:65px;}
   #alternar-carta,#localizar-rei {min-height:44px;}
   .cabine {padding:0 8px;gap:6px;}
@@ -177,3 +175,30 @@
 /* Mouse, touch and pen share the same comfortable interaction targets. */
 #partida button:not(.deck-card) {min-height:44px;min-width:44px;}
 #numeros-opcoes button {min-width:44px;height:44px;}
+
+/* The collection has one face per type; missing cards remain fully readable. */
+#cartas-acao {width:min(1220px,calc(100% - 24px));}
+.deck-action-title {display:flex;align-items:center;justify-content:space-between;gap:4px;}
+.deck-action-count {display:grid;place-items:center;flex:none;min-width:23px;height:23px;padding:0 4px;border:1px solid #b8a375;border-radius:3px;background:#2a4232;color:#fff3d3;font:700 14px/1 var(--titulo);font-variant-numeric:tabular-nums;}
+.deck-empty,#cartas-acao .deck-missing {filter:grayscale(1);}
+#cartas-acao .deck-missing .deck-card-state {color:#4b4b4b;}
+@media(max-width:599px) {
+  #cartas-acao {width:calc(100% - 16px);}
+  .deck-action-title {font-size:17px;padding-inline:2px;}
+  .deck-action-count {min-width:20px;height:21px;font-size:12px;}
+}
+
+/* Research uses the same card stock, with a permanent effect and an explicit cost. */
+#cartas-acao .deck-research {min-height:312px;grid-template-rows:34px 120px auto 33px 26px;}
+.deck-research-cost {display:flex;align-items:center;justify-content:space-between;gap:5px;margin:2px 4px;font-size:10px;}
+.deck-research-cost .chip,.consulta-custo .chip {background:#263a30;color:#fff2d5;border:1px solid #566548;padding:2px 4px;}
+.deck-research-cost .chip .ico {width:18px;height:18px;}
+.deck-researched .deck-card-state {color:#31583b;}
+.consulta-custo {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 0;font-size:12px;}
+.consulta-custo .chip .ico {width:20px;height:20px;}
+.consulta-custo .chip.falta {border-color:#9c623f;}
+.research-open {display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:12px;background:#2b4435;color:#f1dfb7;border:1px solid #b49a6380;font-size:13px;}
+.research-open b {font-variant-numeric:tabular-nums;}
+@media(max-width:599px) {
+  #cartas-acao .deck-research {min-height:298px;grid-template-rows:31px 100px auto 34px 27px;}
+}

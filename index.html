@@ -49,17 +49,8 @@
     <svg id="tabuleiro" tabindex="0" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Mapa navegável do arquipélago"></svg>
     <div id="ceu" aria-hidden="true"></div>
     <div id="narrador" aria-live="polite"></div><div id="dados-mesa"></div><div id="faixa"></div><div id="dica-mapa" class="oculto"></div>
-    <div class="localizador">
-      <button id="alternar-carta" aria-expanded="true" aria-controls="carta-nav" title="Mostrar ou recolher minimapa"><span aria-hidden="true">⌖</span><strong id="nome-mapa">São Telmo</strong><svg viewBox="0 0 12 7" aria-hidden="true"><path d="m1 1 5 5 5-5"/></svg></button>
-      <div id="carta-nav"><svg id="miniatura" role="group" tabindex="0" aria-label="Minimapa. Clique ou use as setas para deslocar a vista." xmlns="http://www.w3.org/2000/svg"><defs><symbol id="coroa-rei" viewBox="0 0 24 20"><path d="M3 5l5 4 4-7 4 7 5-4-2.5 10h-13zM6 18h12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></symbol></defs><use href="#vivelas-superficie"/><use href="#mv-board-frame" class="mini-tabuleiro"/><polygon id="mini-terra-ocupada"/><g id="mini-rotas"></g><g id="mini-casas"></g><g id="mini-rei" aria-hidden="true"><circle r="38"/><use href="#coroa-rei" x="-25" y="-22" width="50" height="42"/></g><rect id="mini-visor"/></svg>
-        <button id="localizar-rei" title="Localizar o terreno ocupado"><svg viewBox="0 0 24 20" aria-hidden="true"><use href="#coroa-rei"/></svg><span>Localizar o rei</span></button>
-      </div>
-    </div>
-    <div class="map-bar"><div class="map-controles" role="group" aria-label="Controles do mapa">
-      <button id="map-territorio" aria-pressed="true">Território</button><button id="map-geral" aria-pressed="false">Geral</button><span></span>
-      <button id="map-zoom-out" aria-label="Afastar mapa" title="Afastar">−</button><button id="map-zoom-in" aria-label="Aproximar mapa" title="Aproximar">+</button><span></span>
-      <button id="map-inspect" aria-pressed="false" title="Visitar os territórios e as fronteiras">Visitar</button>
-      <button id="map-expandir" aria-pressed="false" aria-label="Expandir área do mapa" title="Expandir área do mapa"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ampliar" d="M8.5 4H4v4.5M15.5 4H20v4.5M20 15.5V20h-4.5M8.5 20H4v-4.5"/><path class="restaurar" d="M4 8.5h4.5V4M20 8.5h-4.5V4M15.5 20v-4.5H20M4 15.5h4.5V20"/></svg></button>
+    <div class="map-bar"><div class="map-controles" role="group" aria-label="Zoom do mapa">
+      <button id="map-zoom-out" aria-label="Afastar mapa" title="Afastar (−)">−</button><button id="map-zoom-in" aria-label="Aproximar mapa" title="Aproximar (+)">+</button>
     </div></div>
   </main>
   <aside id="placar" aria-label="Placar das casas" hidden></aside>
@@ -68,7 +59,7 @@
 <dialog id="cartas-acao" aria-labelledby="cartas-titulo"></dialog>
 <dialog id="consulta-carta" aria-labelledby="consulta-titulo"></dialog>
 <div id="passar" class="sobreposto oculto"></div><div id="fim" class="sobreposto oculto"></div>
-<dialog id="manual" class="folha"><div class="topo-folha"><div><p class="sobrelinha">Guia de navegação</p><h2>Como jogar</h2></div><button data-fechar aria-label="Fechar">×</button></div><div class="guia-mapa"><h3>Explorar a ilha</h3><p>Arraste o mapa para seguir a costa. Aproxime com a roda do mouse, com dois dedos ou com o botão +. Use <b>Geral</b> para ver as ilhas e toque no minimapa para entrar em outra região. Em <b>Visitar</b>, escolha um terreno ou uma fronteira para vê-los de perto.</p></div><section class="guia-mapa rv-legenda" aria-labelledby="titulo-recursos"><h3 id="titulo-recursos">Recursos e terrenos</h3><ul id="legenda-recursos"></ul><p>Deserto e mar não produzem recursos.</p></section><div id="regras-texto"></div></dialog>
+<dialog id="manual" class="folha"><div class="topo-folha"><div><p class="sobrelinha">Guia de navegação</p><h2>Como jogar</h2></div><button data-fechar aria-label="Fechar">×</button></div><div class="guia-mapa"><h3>Explorar a ilha</h3><p>O mapa começa mostrando o arquipélago inteiro. Arraste para seguir a costa e use + e −, a roda do mouse ou dois dedos para aproximar e afastar. No teclado, foque o mapa e use as setas para navegar, + e − para o zoom e 0 para ver o tabuleiro inteiro. O peão marca o terreno bloqueado pelo ladrão.</p></div><section class="guia-mapa rv-legenda" aria-labelledby="titulo-recursos"><h3 id="titulo-recursos">Recursos e terrenos</h3><ul id="legenda-recursos"></ul><p>Deserto e mar não produzem recursos.</p></section><div id="regras-texto"></div></dialog>
 <dialog id="visita" aria-labelledby="visita-nome"><div class="quadro"><div id="vista-plano"><img id="vista-foto" alt=""><div id="vista-pecas"></div></div><div class="vista-sombra"></div>
 <div class="vista-topo"><button id="fechar-vista">‹ &nbsp; Voltar ao mapa</button><span class="wordmark"><svg aria-hidden="true"><use href="#selo-real"/></svg>Vilas <i>e</i> Velas</span></div>
 <div class="vista-base"><div><p id="vista-local" class="sobrelinha"></p><h2 id="visita-nome"></h2><p id="vista-texto"></p></div><div id="vista-botoes"></div></div></div>
@@ -76,7 +67,7 @@
 <script src="ambiente.js"></script><script src="fronteiras.js"></script>
 <script src="js/tabuleiro.js"></script><script src="js/regras.js"></script><script src="js/bot.js"></script>
 <script src="expedicao/baralho.js"></script>
-<script src="expedicao/terreno.js"></script><script src="expedicao/marcos.js"></script><script src="expedicao/heraldica.js"></script><script src="expedicao/ocupacao.js"></script><script src="expedicao/probabilidade.js"></script><script src="expedicao/mapa.js"></script><script src="expedicao/mesa.js"></script><script src="expedicao/navegacao.js"></script><script src="expedicao/numeros.js"></script><script src="expedicao/colheita.js"></script><script src="js/interface.js"></script>
+<script src="expedicao/terreno.js"></script><script src="expedicao/marcos.js"></script><script src="expedicao/heraldica.js"></script><script src="expedicao/ocupacao.js"></script><script src="expedicao/probabilidade.js"></script><script src="expedicao/mapa.js"></script><script src="expedicao/mesa.js"></script><script src="expedicao/numeros.js"></script><script src="expedicao/colheita.js"></script><script src="js/interface.js"></script>
 <script src="expedicao/salas.js"></script>
 <script src="expedicao/previa-baralho.js"></script>
 </body></html>
