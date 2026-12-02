@@ -12,7 +12,8 @@
   const R = Regras;
   const B = BaralhoVisuais;
   const previaBaralho = new URLSearchParams(location.search).get('previa') === 'baralho';
-  let maoExpandida = false;
+  let cartasAbertas = null;
+  let cartasHtml = '';
   let consulta = null;
   let consultaHtml = '';
   let maoRenderizada = null;
@@ -175,7 +176,7 @@
   }
 
   function prepararMesa() {
-    fecharConsulta(false);
+    fecharCartas(false);
     focarAposCarta = false;
     modo = null;
     sentinelaEscolhida = null;
@@ -224,7 +225,7 @@
   }
 
   function voltarAoInicio() {
-    fecharConsulta(false);
+    fecharCartas(false);
     focarAposCarta = false;
     clearTimeout(temporizadorBot);
     const eraOnline = !!online;
@@ -739,18 +740,59 @@
   // ---------- a sua mão ----------
 
   function estadoDaCarta(c, i) {
-    if (R.CARTAS[c.tipo].passiva) return {classe: 'passive', rotulo: 'Passiva · +1 ponto', motivo: 'Seu ponto já está contado. Esta carta não é ativada.', pode: false};
+    if (R.CARTAS[c.tipo].passiva) return {classe: 'passive', rotulo: 'Passiva · +1 ponto', motivo: 'Passiva · o ponto já está contado.', pode: false};
     const pode = vezDoFoco() && !online?.enviando && (online ? jogo.cartasJogaveis.includes(i) : R.cartaJogavel(jogo, i));
     if (pode) return {classe: 'ready', rotulo: 'Disponível', motivo: 'Disponível para jogar neste turno.', pode: true};
     let motivo = 'Aguarde a fase de ações do seu turno.';
-    if (c.turno === jogo.turno) motivo = 'Comprada neste turno. Você poderá jogá-la a partir do seu próximo turno.';
+    if (c.turno === jogo.turno) motivo = 'Recém-comprada · disponível no seu próximo turno.';
     else if (jogo.fase === 'fim') motivo = 'A partida terminou.';
-    else if (!vezDoFoco()) motivo = 'Aguarde a sua vez para jogar. Você pode consultar suas cartas agora.';
+    else if (!vezDoFoco()) motivo = 'Aguarde a sua vez para jogar.';
     else if (online?.enviando) motivo = 'Aguarde a confirmação da jogada enviada.';
-    else if (jogo.cartaJogada) motivo = 'Você já jogou uma carta de ação neste turno. Aguarde o próximo.';
-    else if (jogo.fase === 'acoes' && c.tipo === 'fantasma') motivo = 'Você precisa de um local válido para construir uma Rota ou um Barco.';
-    else if (jogo.fase === 'acoes' && c.tipo === 'contrabando') motivo = 'Nenhum rival pode ser roubado agora: todos estão sem recursos ou têm Abrigos.';
+    else if (jogo.cartaJogada) motivo = 'Você já jogou uma carta neste turno.';
+    else if (jogo.fase === 'acoes' && c.tipo === 'fantasma') motivo = 'Sem local válido para Rota ou Barco.';
+    else if (jogo.fase === 'acoes' && c.tipo === 'contrabando') motivo = 'Nenhum rival pode ser roubado agora.';
     return {classe: c.turno === jogo.turno ? 'new' : 'waiting', rotulo: c.turno === jogo.turno ? 'Recém-comprada' : 'Aguarde', motivo, pode: false};
+  }
+
+  function fecharCartas(devolverFoco = true) {
+    fecharConsulta(false);
+    cartasAbertas = null;
+    cartasHtml = '';
+    const dialogo = $('#cartas-acao');
+    if (dialogo.open) dialogo.close();
+    dialogo.replaceChildren();
+    const botao = $('#mao [data-acao="abrir-cartas"]');
+    botao?.setAttribute('aria-expanded', 'false');
+    if (devolverFoco) botao?.focus({preventScroll: true});
+  }
+
+  function abrirCartas() {
+    if (!jogo || !maoVisivel()) return;
+    cartasAbertas = {partida: jogo, dono: jogadorEmFoco().id};
+    desenharCartas();
+    $('#cartas-acao').showModal();
+    $('#mao [data-acao="abrir-cartas"]')?.setAttribute('aria-expanded', 'true');
+    $('#cartas-voltar').focus({preventScroll: true});
+  }
+
+  function desenharCartas() {
+    if (!cartasAbertas) return;
+    if (!jogo || !maoVisivel() || cartasAbertas.partida !== jogo || cartasAbertas.dono !== jogadorEmFoco().id) return fecharCartas(false);
+    const j = jogadorEmFoco(), dialogo = $('#cartas-acao');
+    const html = `<header class="cartas-topo"><div><h2 id="cartas-titulo">Cartas de ação <span>${j.cartas.length}</span></h2><p>Escolha uma carta para consultar antes de jogar.</p></div><button id="cartas-voltar" type="button" data-acao="fechar-cartas">Voltar ao tabuleiro</button></header>
+      <div class="deck-action-list">${j.cartas.map((c, i) => B.acao(c.tipo, i, estadoDaCarta(c, i))).join('') || '<p class="deck-no-cards">Você ainda não tem cartas de ação.</p>'}</div>`;
+    if (cartasHtml === html) return;
+    const lista = dialogo.querySelector('.deck-action-list');
+    const rolagem = lista?.scrollTop || 0;
+    const ativo = dialogo.contains(document.activeElement) ? document.activeElement : null;
+    const indice = ativo?.dataset.valor;
+    const fecharFocado = ativo?.id === 'cartas-voltar';
+    cartasHtml = html;
+    dialogo.innerHTML = html;
+    dialogo.querySelector('.deck-action-list').scrollTop = rolagem;
+    const foco = fecharFocado ? $('#cartas-voltar') : indice != null ? dialogo.querySelector(`[data-valor="${indice}"]`) : null;
+    foco?.focus({preventScroll: true});
+    manterCartaVisivel(foco);
   }
 
   function fecharConsulta(devolverFoco = true) {
@@ -762,7 +804,8 @@
     dialogo.replaceChildren(); // Do not retain private hand content in the DOM.
     if (devolverFoco && anterior && jogo && maoVisivel() && jogadorEmFoco().id === anterior.dono) {
       const acao = anterior.recurso ? 'consultar-recurso' : 'consultar-carta';
-      const alvo = $('#mao').querySelector(`[data-acao="${acao}"][data-valor="${anterior.recurso || anterior.indice}"]`);
+      const area = anterior.recurso ? $('#mao') : $('#cartas-acao');
+      const alvo = area.querySelector(`[data-acao="${acao}"][data-valor="${anterior.recurso || anterior.indice}"]`) || $('#mao [data-acao="abrir-cartas"]');
       alvo?.focus({preventScroll: true});
       manterCartaVisivel(alvo);
     }
@@ -783,6 +826,7 @@
   function abrirConsulta(recurso, indice) {
     if (!jogo || !maoVisivel()) return;
     const j = jogadorEmFoco(), c = j.cartas[indice];
+    if (!recurso && !$('#cartas-acao').open) return;
     if (recurso ? !B.recursos.includes(recurso) : !c) return;
     consulta = {dono: j.id, partida: jogo, recurso, indice, carta: c, tipo: c?.tipo, turno: c?.turno, assinatura: JSON.stringify(j.cartas)};
     desenharConsulta();
@@ -802,21 +846,22 @@
     const titulo = r ? r.nome : R.CARTAS[c.tipo].nome;
     const efeito = r ? `Você tem ${j.recursos[r.motor]} ${r.nome} na mão.` : a.efeito;
     const uso = r ? (r.id === 'ouro' ? `Nas compras, cada ${R.TAXA_OURO} Ouro cobrem 1 recurso que faltar.` : 'Use seus recursos para construir, negociar e comprar cartas. Os símbolos e as cores acompanham os mesmos materiais no mapa.') : a.uso;
-    const html = `<div class="consulta-layout">
-      <div class="consulta-pintura">${B.imagem(r ? r.id : a.arte, r ? B.cenas[r.id] : a.cena)}<span class="consulta-origem">Vale de São Telmo</span></div>
-      <div class="consulta-texto"><p class="consulta-tipo">${r ? 'Recurso do vale' : R.CARTAS[c.tipo].passiva ? 'Carta passiva · +1 ponto' : 'Carta de ação · ' + a.selo}</p>
-      <h2 id="consulta-titulo">${r ? RV.icone(r.id) : ''}${titulo}</h2><p class="consulta-efeito">${efeito}</p>
-      <h3>${r ? 'Na sua expedição' : R.CARTAS[c.tipo].passiva ? 'Sempre com você' : 'Como usar'}</h3><p>${uso}</p>
-      ${c && !R.CARTAS[c.tipo].passiva ? '<p class="consulta-regra">Uma carta de ação por turno. Cartas recém-compradas aguardam seu próximo turno.</p>' : ''}
-      ${estado ? `<p id="consulta-estado" class="consulta-estado deck-${estado.classe}" role="status">${estado.motivo}</p>` : ''}</div></div>
-      <div class="consulta-botoes"><button id="consulta-voltar" type="button" data-acao="fechar-consulta">Voltar ao tabuleiro</button>
-      ${c && !R.CARTAS[c.tipo].passiva ? `<button type="button" id="consulta-jogar" class="primario" data-acao="confirmar-carta" aria-describedby="consulta-estado" ${estado.pode ? '' : 'disabled'}>Jogar ${titulo}</button>` : ''}</div>`;
+    const html = `<article class="consulta-layout">
+      <header class="consulta-cabecalho"><p class="consulta-tipo">${r ? 'Recurso do vale' : R.CARTAS[c.tipo].passiva ? 'Passiva · +1 ponto' : 'Carta de ação'}</p><h2 id="consulta-titulo">${r ? RV.icone(r.id) : ''}${titulo}</h2></header>
+      <div class="consulta-pintura">${B.imagem(r ? r.id : a.arte, r ? B.cenas[r.id] : a.cena)}</div>
+      <div class="consulta-texto"><p class="consulta-efeito">${efeito}</p>
+      ${estado ? `<p id="consulta-estado" class="consulta-estado deck-${estado.classe}" role="status">${estado.pode ? 'Disponível neste turno' : estado.motivo}</p>` : ''}
+      <details class="consulta-detalhes"><summary>Detalhes</summary><p>${uso}</p>${c && !R.CARTAS[c.tipo].passiva ? '<p>Uma carta de ação por turno. Cartas recém-compradas aguardam seu próximo turno.</p>' : ''}</details></div></article>
+      <div class="consulta-botoes"><button id="consulta-voltar" type="button" data-acao="fechar-consulta">${r ? 'Voltar ao tabuleiro' : 'Voltar às cartas'}</button>
+      ${c && !R.CARTAS[c.tipo].passiva ? `<button type="button" id="consulta-jogar" class="primario" data-acao="confirmar-carta" aria-label="Jogar ${titulo}" aria-describedby="consulta-estado" ${estado.pode ? '' : 'disabled'}>Jogar carta</button>` : ''}</div>`;
     const dialogo = $('#consulta-carta');
     // Do not replace focused controls on every online polling update.
     if (consultaHtml !== html) {
       consultaHtml = html;
       const focoAnterior = dialogo.contains(document.activeElement) ? document.activeElement.id : null;
+      const detalhesAbertos = dialogo.querySelector('details')?.open;
       dialogo.innerHTML = html;
+      if (detalhesAbertos) dialogo.querySelector('details').open = true;
       if (focoAnterior) (document.getElementById(focoAnterior) || $('#consulta-voltar'))?.focus({preventScroll: true});
     }
   }
@@ -825,6 +870,8 @@
     const lista = alvo?.closest('.deck-action-list');
     if (!lista) return;
     const carta = alvo.getBoundingClientRect(), caixa = lista.getBoundingClientRect();
+    if (carta.top < caixa.top + 3) lista.scrollTop -= caixa.top + 3 - carta.top;
+    else if (carta.bottom > caixa.bottom - 3) lista.scrollTop += carta.bottom - caixa.bottom + 3;
     if (carta.left < caixa.left + 3) lista.scrollLeft -= caixa.left + 3 - carta.left;
     else if (carta.right > caixa.right - 3) lista.scrollLeft += carta.right - caixa.right + 3;
   }
@@ -832,7 +879,6 @@
   function desenharMao() {
     const j = jogadorEmFoco();
     const mesmaMao = maoRenderizada?.jogo === jogo && maoRenderizada?.dono === j.id && maoVisivel();
-    const rolagem = mesmaMao ? ($('#mao .deck-action-list')?.scrollLeft || 0) : 0;
     const ativo = mesmaMao && $('#mao').contains(document.activeElement) ? document.activeElement : null;
     const focoMao = ativo?.dataset.acao ? {acao: ativo.dataset.acao, valor: ativo.dataset.valor} : null;
     maoRenderizada = maoVisivel() ? {jogo, dono: j.id} : null;
@@ -857,20 +903,15 @@
     }
 
     const recursos = B.recursos.map(id => B.recurso(id, j.recursos[RV.obter(id).motor])).join('');
-    const cartas = j.cartas.map((c, i) => B.acao(c.tipo, i, estadoDaCarta(c, i))).join('');
-    $('#mao').classList.toggle('mao-expandida', maoExpandida);
     $('#mao').innerHTML = `
       <div class="deck-toolbar"><div class="mao-dono" style="--cor:${j.cor}">
         <span class="bolinha"></span><b>${voce(j) ? 'Sua mão' : 'Mão de ' + j.nome}</b>
         <small>${plural(j.pontosTotais, 'ponto', 'pontos')} · ${plural(R.totalRecursos(j.recursos), 'recurso', 'recursos')}</small>
-      </div><span class="deck-hint">Selecione uma carta para consultar</span>
-      <button type="button" class="deck-toggle" data-acao="expandir-mao" aria-expanded="${maoExpandida}" aria-controls="deck-conteudo">${maoExpandida ? 'Recolher' : 'Ampliar'} mão</button>${botao}</div>
+      </div><span class="deck-hint">Recursos do vale</span>
+      <button type="button" class="deck-toggle" data-acao="abrir-cartas" aria-haspopup="dialog" aria-expanded="${!!cartasAbertas}" aria-controls="cartas-acao">Cartas de ação <b>${j.cartas.length}</b></button>${botao}</div>
       <div id="deck-conteudo" class="deck-content">
         <section class="deck-resources" aria-label="Seus seis recursos">${recursos}</section>
-        <section class="deck-actions" aria-label="Suas cartas de ação. Selecione para consultar."><div class="deck-action-list">${cartas || '<p class="deck-no-cards">Sua próxima história está no baralho.<small>Compre uma carta de ação no painel.</small></p>'}</div></section>
       </div>`;
-    const lista = $('#mao .deck-action-list');
-    if (lista) lista.scrollLeft = rolagem;
     if (focoMao) {
       const alvo = [...$('#mao').querySelectorAll('[data-acao]')].find(el => el.dataset.acao === focoMao.acao && el.dataset.valor === focoMao.valor);
       alvo?.focus({preventScroll: true});
@@ -1349,18 +1390,14 @@
     if (acao === 'fechar-consulta') return fecharConsulta();
     if (acao === 'consultar-carta') return abrirConsulta(null, Number(valor));
     if (acao === 'consultar-recurso') return abrirConsulta(valor);
-    if (acao === 'expandir-mao') {
-      maoExpandida = !maoExpandida;
-      desenharMao();
-      $('#mao [data-acao="expandir-mao"]')?.focus({preventScroll: true});
-      return;
-    }
+    if (acao === 'abrir-cartas') return abrirCartas();
+    if (acao === 'fechar-cartas') return fecharCartas();
     if (acao === 'confirmar-carta') {
       if (!consultaValida() || consulta.recurso) return fecharConsulta(false);
       const c = jogadorEmFoco().cartas[consulta.indice];
       if (!estadoDaCarta(c, consulta.indice).pode) return desenharConsulta();
       const indice = consulta.indice;
-      fecharConsulta(false);
+      fecharCartas(false);
       modo = null;
       agir('jogarCarta', [indice], () => {
         focarAposCarta = true;
@@ -1496,6 +1533,7 @@
       (alvo || $('#tabuleiro')).focus({preventScroll: true});
     }
     desenharMao();
+    desenharCartas();
     desenharConsulta();
     desenharPainel();
     if (online?.enviando || online?.erro) {
@@ -1634,8 +1672,9 @@
   $('#tabuleiro').addEventListener('click', cliqueTabuleiro);
   $('#palco').addEventListener('mousemove', moverDica);
   $('#palco').addEventListener('mouseleave', () => $('#dica-mapa').classList.add('oculto'));
-  for (const id of ['#status', '#painel', '#mao', '#fim', '#passar', '#consulta-carta']) $(id).addEventListener('click', cliqueAcao);
+  for (const id of ['#status', '#painel', '#mao', '#fim', '#passar', '#consulta-carta', '#cartas-acao']) $(id).addEventListener('click', cliqueAcao);
 
+  $('#cartas-acao').addEventListener('cancel', e => { e.preventDefault(); fecharCartas(); });
   $('#consulta-carta').addEventListener('cancel', e => { e.preventDefault(); fecharConsulta(); });
 
   // Para experimentar pelo console do navegador (F12): VilasEVelas.jogo
