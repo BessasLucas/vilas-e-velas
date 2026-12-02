@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import type { Json } from '@vivelas/motor';
 import type { EstadoMesa } from '../armazem';
 import { mesaTextos } from '../textos/mesa';
 import { resumosTextos as t } from '../textos/resumos';
@@ -70,6 +71,65 @@ export function UltimosDados({ estado }: { estado: EstadoMesa }) {
       ))}
       <b aria-hidden="true">{rolagem.soma}</b>
     </span>
+  );
+}
+
+/**
+ * A ordem sorteada nos dados, à vista durante toda a fundação. Sem isso os bots fundam em
+ * segundos, a frase do sorteio some da narração e parece que o jogador sempre começa.
+ */
+export function OrdemSorteada({ estado }: { estado: EstadoMesa }) {
+  const visao = estado.visao;
+  const preparacao = objeto(visao?.modulos.preparacao);
+  const rodadas = lista(objeto(preparacao.sorteio).rodadas).map((r) => lista(r).map(objeto));
+  if (!visao || visao.fase !== 'preparacao' || !rodadas.length) return null;
+  const nome = (id: number) =>
+    id === estado.assento
+      ? mesaTextos.voce
+      : (estado.sala?.assentos.find((a) => a.assento === id)?.nome ?? mesaTextos.jogador);
+  const soma = (r: Record<string, Json>) =>
+    lista(r.dados).reduce<number>((s, d) => s + numero(d), 0);
+  const ordem = lista(preparacao.ordem).map(numero).slice(0, visao.jogadores.length);
+  const vencedor = numero(objeto(preparacao.sorteio).primeiro);
+  const ultimaRodada = rodadas.at(-1)!;
+  const somaVencedor = soma(ultimaRodada.find((r) => numero(r.jogador) === vencedor) ?? {});
+  const descrever = (rodada: Record<string, Json>[]) =>
+    rodada.map((r) => `${nome(numero(r.jogador))} ${soma(r)}`).join(', ');
+  return (
+    <section className="ordem-sorteada" aria-label={t.ordemSorteada}>
+      <strong>{t.ordemSorteada}</strong>
+      <p className="ordem-vencedor">{t.quemComeca(nome(vencedor), somaVencedor)}</p>
+      <ol>
+        {ordem.map((id, i) => {
+          const assento = estado.sala?.assentos.find((a) => a.assento === id);
+          return (
+            <li
+              key={id}
+              data-jogador={id}
+              className={id === estado.assento ? 'eu' : ''}
+              aria-label={t.posicaoNaMesa(nome(id), i + 1)}
+            >
+              <b aria-hidden="true">{t.posicao(i + 1)}</b>
+              <Brasao
+                indice={id}
+                nome={assento?.brasao ?? 'ancora'}
+                cor={assento?.cor ?? '#ecd29c'}
+              />
+              <span aria-hidden="true">{nome(id)}</span>
+            </li>
+          );
+        })}
+      </ol>
+      <p>{t.dadosDeCada(descrever(rodadas[0]!))}</p>
+      {rodadas.slice(1).map((rodada, i) => (
+        <p key={i}>
+          {t.desempate(
+            rodada.map((r) => nome(numero(r.jogador))),
+            descrever(rodada),
+          )}
+        </p>
+      ))}
+    </section>
   );
 }
 

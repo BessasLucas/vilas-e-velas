@@ -329,8 +329,9 @@ describe('fundação e retomada com o protocolo online', () => {
   it('retoma Casa confirmada sem repetir a peça e monta aresta com rota ou barco', () => {
     vi.useFakeTimers();
     const fila = new FilaMensagens();
+    // Semente em que Ana (assento 0) vence o sorteio da ordem e funda a primeira Casa.
     const servidor = servidorNaMemoria(
-      { nome: 'Ana', bots: 1, sementes: { mapa: 17, jogo: 23 }, intervaloBotMs: 1 },
+      { nome: 'Ana', bots: 1, sementes: { mapa: 17, jogo: 24 }, intervaloBotMs: 1 },
       fila,
     );
     const armazem = criarArmazem(

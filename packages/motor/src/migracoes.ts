@@ -1,6 +1,6 @@
 import { copiar, criarContexto, jsonValido } from './nucleo.js';
 import type { Estado } from './tipos.js';
-import { validarEsquema1, validarEsquema2 } from './migracoes-validacao.js';
+import { validarEsquema1, validarEsquema2, validarEsquema3 } from './migracoes-validacao.js';
 import { resolverRegras } from '@vivelas/conteudo';
 import { exigir, positivo, registro } from './migracoes-validadores.js';
 import type { Registro } from './migracoes-validadores.js';
@@ -42,7 +42,7 @@ export function migrarEmCadeia(
 }
 
 export function migrar(estadoAntigo: unknown): Estado {
-  const estado = migrarEmCadeia(estadoAntigo, 2, [
+  const estado = migrarEmCadeia(estadoAntigo, 3, [
     {
       de: 1,
       para: 2,
@@ -75,9 +75,26 @@ export function migrar(estadoAntigo: unknown): Estado {
         };
       },
     },
+    {
+      de: 2,
+      para: 3,
+      // Partidas salvas antes do esquema 3 são de edições sem sorteio: o primeiro assento começa.
+      transformar(antigo) {
+        validarEsquema2(antigo);
+        const modulos = registro(antigo.modulos);
+        return {
+          ...antigo,
+          versaoEsquema: 3,
+          modulos: {
+            ...modulos,
+            preparacao: { ...registro(modulos.preparacao), sorteio: null },
+          },
+        };
+      },
+    },
   ]);
   try {
-    validarEsquema2(estado);
+    validarEsquema3(estado);
     criarContexto(estado as unknown as Estado);
   } catch {
     throw new Error('estadoInvalido');

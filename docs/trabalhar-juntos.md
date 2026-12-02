@@ -16,7 +16,7 @@ Peça “use `comecar-tarefa` para…” e descreva o efeito no jogo. O Claude p
 
 Ao retomar, continue na branch e incorpore `origin/main` em cada sessão, inclusive em tarefas de vários dias. Se `package-lock.json` mudou, rode `npm ci`. Se outro PR altera os mesmos arquivos, avise seu dono antes de continuar.
 
-Peça “use `entregar`”: atualizar, resolver conflitos, revisar, rodar `npm run verificar` e acompanhar checks e merge. Após o merge confirmado, voltar à `main`, rodar `git pull --ff-only origin main` e remover a branch se não houver trabalho por guardar. **Cloudflare publica somente a `main`.**
+Peça “use `entregar`”: atualizar, resolver conflitos, revisar, rodar `npm run verificar` e acompanhar checks e merge. Após o merge confirmado, voltar à `main`, rodar `git pull --ff-only origin main` e remover a branch se não houver trabalho por guardar. **O beta é publicado sozinho quando algo entra na `main`.**
 
 ## O que cada aviso significa
 
@@ -88,3 +88,9 @@ finally { Remove-Item Env:\VIVELAS_SEM_CHECK }
 - Mantenha force push e exclusão da `main` desabilitados.
 
 Em **Settings → General → Pull Requests**, permita apenas **Squash merging**, marque **Automatically delete head branches** e **Allow auto-merge** para usar `gh pr merge --squash --auto`. A exclusão automática vale para branches de tarefa. Referências oficiais: [proteção](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule) e [auto-merge](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-auto-merge-for-pull-requests-in-your-repository).
+
+## Publicação
+
+- **Beta (`beta.vivelas.com.br`):** o fluxo "Publicar o beta" do GitHub publica a `main` a cada entrada, depois de aplicar as migrações do banco. Juntar um pull request é publicar; ninguém precisa da senha da Cloudflare. Dá para repetir à mão em **Actions → Publicar o beta → Run workflow**.
+- O fluxo usa o segredo `CLOUDFLARE_API_TOKEN` do repositório (**Settings → Secrets and variables → Actions**). Sem ele, o fluxo avisa e não publica. O token é criado na conta Cloudflare do vivelas com o modelo **Edit Cloudflare Workers**, mais a permissão **D1: Edit**, restrito a essa conta.
+- **Site principal (`vivelas.com.br`):** ainda é o jogo herdado e continua manual, por decisão do dono.

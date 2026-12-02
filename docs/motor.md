@@ -45,7 +45,7 @@ interface Sementes { mapa: number; jogo: number }          // inteiros de 32 bit
 
 ### Edições, estilos e esquema 2
 
-`resolverRegrasAtuais('classico')`, em `@vivelas/conteudo`, é a única resolução da edição para partidas novas: hoje devolve o conjunto completo da versão 2. Partidas salvas continuam usando `resolverRegras({id, versao})`. A versão 1 permanece publicada e seu arquivo não mudou. Na versão 2, as pesquisas custam:
+`resolverRegrasAtuais('classico')`, em `@vivelas/conteudo`, é a única resolução da edição para partidas novas: hoje devolve o conjunto completo da versão 3. Partidas salvas continuam usando `resolverRegras({id, versao})`. As versões 1 e 2 permanecem publicadas e seus arquivos não mudaram. A versão 3 repete a 2 e liga `preparacao.sorteioOrdem`: ao criar a partida, cada jogador rola os dados com o gerador privado; a maior soma começa, e os empatados no topo rolam de novo. A fundação em cobra, o primeiro turno e o fechamento de rodada seguem a mesa a partir do vencedor. O resultado fica, público, em `modulos.preparacao.sorteio` e sai no evento `ordemSorteada`. Na versão 2, as pesquisas custam:
 
 | Tecnologia | Custo da versão 2 |
 |---|---|
@@ -56,7 +56,7 @@ interface Sementes { mapa: number; jogo: number }          // inteiros de 32 bit
 
 O formato permanece em `mapa.id` (`pequeno`, `medio`, `grande`). `mapa.opcoes.estilo` aceita `marAberto`, `terraFirme`, `ilhasIrmas`, `cordilheira`, `passagem`, `sertao` ou `sorteado`. Os parâmetros dos seis estilos estão em `packages/conteudo/src/mapas/estilos-v1.ts`, sem nomes de apresentação. O sorteio mistura somente a semente pública, com o mesmo algoritmo do legado, sem consumir o gerador da geografia ou o privado. Depois da criação, `estado.mapa.opcoes.estilo` e `estado.geografia.estilo` contêm o ID resolvido; a visão também os publica. Estilo omitido em regras v1 significa `marAberto`; em v2 significa `sorteado`.
 
-Novas partidas usam `versaoEsquema: 2`. `migrar` valida primeiro o instantâneo do esquema 1, conserva sua edição de regras e acrescenta `marAberto` como estilo. Não regenera a geografia nem altera peças, fase, recursos, cartas, RNG ou sequência de eventos. Os contadores novos começam vazios, pois o instantâneo antigo não permite recuperar rolagens nem pontos de turnos anteriores. Migrar um esquema 2 é identidade de valor, com cópia isolada. Um instantâneo real produzido pelo motor anterior (`cde6551`) demonstra a migração e a continuidade de comandos.
+Novas partidas usam `versaoEsquema: 3`, que acrescenta `modulos.preparacao.sorteio` (`null` nas edições que não sorteiam). A migração do esquema 2 para o 3 grava `sorteio: null`, pois toda partida salva antes dele é de uma edição sem sorteio; não toca em mais nada. `migrar` valida primeiro o instantâneo do esquema 1, conserva sua edição de regras e acrescenta `marAberto` como estilo. Não regenera a geografia nem altera peças, fase, recursos, cartas, RNG ou sequência de eventos. Os contadores novos começam vazios, pois o instantâneo antigo não permite recuperar rolagens nem pontos de turnos anteriores. Migrar um esquema 2 é identidade de valor, com cópia isolada. Um instantâneo real produzido pelo motor anterior (`cde6551`) demonstra a migração e a continuidade de comandos.
 
 ### Estatísticas e segredo
 

@@ -4,9 +4,16 @@ import type { AcaoLegal, Comando, Contexto, Erro, IdJogador, Jogador, Json } fro
 import type { Aresta, Vertice } from '../geografia.js';
 import { sortear } from '../aleatorio.js';
 
-/** A ordem em cobra é derivada dos assentos e da edição das regras. */
+/** Quem começa: o vencedor do sorteio da ordem (edição 3 em diante) ou o primeiro assento. */
+export function primeiroJogador(ctx: Contexto): IdJogador {
+  return ctx.estado.modulos.preparacao.sorteio?.primeiro ?? ctx.estado.jogadores[0]!.id;
+}
+
+/** A ordem em cobra segue a mesa a partir de quem começa. */
 export function ordemPreparacao(ctx: Contexto): IdJogador[] {
-  const ids = ctx.estado.jogadores.map((j) => j.id);
+  const assentos = ctx.estado.jogadores.map((j) => j.id);
+  const inicio = Math.max(0, assentos.indexOf(primeiroJogador(ctx)));
+  const ids = [...assentos.slice(inicio), ...assentos.slice(0, inicio)];
   const ordem: IdJogador[] = [];
   for (let rodada = 0; rodada < ctx.definicoes.base.preparacao.casas; rodada++)
     ordem.push(...(rodada % 2 === 0 ? ids : [...ids].reverse()));
