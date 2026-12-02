@@ -9,6 +9,7 @@ import { fraseErro, nomeLocalPadrao, textos } from '../textos/index.js';
 import { Configuracao, novasPreferencias } from './Configuracao.js';
 import { criarApi, FalhaApi, identidadeDesenvolvimento, lerConvite } from './api.js';
 import { arte } from '../mesa/arte.js';
+import '../fontes';
 import './saguao.css';
 
 export interface OpcoesLocal {

@@ -12,6 +12,8 @@
     "test:imagens": "node --test scripts/cache-imagens.test.mjs"
   },
   "dependencies": {
+    "@fontsource/cinzel": "5.3.0",
+    "@fontsource/nunito": "5.3.0",
     "@vivelas/bots": "0.0.0",
     "@vivelas/conteudo": "0.0.0",
     "@vivelas/motor": "0.0.0",

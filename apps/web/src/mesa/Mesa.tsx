@@ -31,6 +31,7 @@ import { resumosTextos } from '../textos/resumos';
 import { Brasao, IconeRecurso, Marca } from './Icones';
 import { numero, objeto, parametroMapa } from './dados';
 import { acoesDisponiveis, iniciarEscolha, selecionarLugar, comandoDaEscolha } from './escolhas';
+import '../fontes';
 import './mesa.css';
 import { ColecaoCartas, MaoIlustrada } from './Baralho';
 import './resumos.css';

@@ -5,6 +5,8 @@ import { mesaTextos } from '../textos/mesa';
 import { resumosTextos as t } from '../textos/resumos';
 import { Brasao } from './Icones';
 import { lista, numero, objeto } from './dados';
+import { metaVitoria, origemDosPontos } from './pontos';
+import { parcelasTextos } from '../textos/pontos';
 
 /** A série é pública. Só a última amostra usa os pontos revelados pelo motor no fim. */
 export function seriePontos(estado: EstadoMesa): number[][] {
@@ -289,6 +291,8 @@ export function ResumoJogadores({
   bloqueado: boolean;
 }) {
   const jogadores = estado.visao?.jogadores ?? [];
+  const meta = estado.visao ? metaVitoria(estado.visao) : 0;
+  const donoRede = objeto(estado.visao?.modulos.pontuacao).donoRede;
   const resumo = jogadores.map((jogador) => {
     const id = numero(jogador.id),
       assento = estado.sala?.assentos.find((a) => a.assento === id);
@@ -300,6 +304,10 @@ export function ResumoJogadores({
       cartas: numero(jogador.totalCartas),
       vez: estado.visao?.atual === id,
       ausente: estado.presenca.some((p) => p.assento === id && !assento?.bot && !p.conectado),
+      rede: donoRede === id,
+      origem: estado.visao
+        ? origemDosPontos(estado.visao, id).parcelas.filter((p) => p.total > 0)
+        : [],
     };
   });
   return (
@@ -325,9 +333,24 @@ export function ResumoJogadores({
             />
             <b>
               {j.pontos}
-              <small>{t.pontosCurto}</small>
+              <small>/{meta}</small>
             </b>
+            {j.rede && (
+              <span className="resumo-titulo" title={t.donoRede} aria-hidden="true">
+                🛤️
+              </span>
+            )}
           </span>
+          {j.origem.length > 0 && (
+            <span className="resumo-origem" aria-hidden="true">
+              {j.origem.map((p) => (
+                <span key={p.chave} className={p.emRisco ? 'em-risco' : ''}>
+                  {parcelasTextos[p.chave].simbolo}
+                  {p.total}
+                </span>
+              ))}
+            </span>
+          )}
           <span className="resumo-mao">
             <span>
               {j.recursos} <small>{t.recursoCurto}</small>
