@@ -55,6 +55,13 @@
   $('ajustes').onclick=()=>$('preparar').showModal();
   $('pronto-config').onclick=()=>$('preparar').close();
   $('guia').onclick=()=>$('manual').showModal();
+  // Number shortcuts now live in the guide. Let numeros.js select the terrain
+  // first, then return to the map without changing its camera or page scroll.
+  document.addEventListener('click',e=>{
+    const numero=e.target.closest('#numeros-opcoes button');
+    if(!numero||numero.disabled||!$('manual').open)return;
+    $('manual').close();$('tabuleiro').focus({preventScroll:true});
+  });
   document.querySelectorAll('[data-fechar]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
   for(const sheet of [$('preparar'),$('manual'),visita])sheet.addEventListener('click',e=>{
     if(e.target!==sheet)return;
@@ -73,7 +80,87 @@
   function scoreboard(open){$('placar').hidden=!open;$('ver-placar').setAttribute('aria-expanded',String(open));}
   $('ver-placar').onclick=()=>scoreboard($('placar').hidden);
   document.addEventListener('click',e=>{if(!e.target.closest('#placar,#ver-placar'))scoreboard(false);});
-  $('mesa-menu').onclick=()=>api()?.voltarAoInicio();
+  // Local settings and online departure are separate choices. Keep both dialogs
+  // outside the game render tree so polling never replaces a focused control.
+  const configuracoes=document.createElement('dialog');
+  configuracoes.id='mesa-configuracoes';configuracoes.className='mesa-configuracoes';
+  configuracoes.setAttribute('aria-labelledby','mesa-configuracoes-titulo');
+  configuracoes.innerHTML='<h2 id="mesa-configuracoes-titulo">Configurações</h2><p>Gerencie a partida neste aparelho.</p><div id="mesa-ritmo"></div><div class="mesa-opcoes"><button type="button" id="mesa-sair">Sair</button><button type="button" id="mesa-reiniciar" class="mesa-perigo">Reiniciar partida</button></div><div class="mesa-dialogo-acoes"><button type="button" id="mesa-configuracoes-voltar">Voltar ao jogo</button></div>';
+  const confirmacao=document.createElement('dialog');
+  confirmacao.id='mesa-confirmacao';confirmacao.className='mesa-confirmacao';
+  confirmacao.setAttribute('aria-labelledby','mesa-confirmacao-titulo');
+  confirmacao.setAttribute('aria-describedby','mesa-confirmacao-texto');
+  confirmacao.innerHTML='<h2 id="mesa-confirmacao-titulo"></h2><p id="mesa-confirmacao-texto"></p><div class="mesa-dialogo-acoes"><button type="button" id="mesa-confirmacao-cancelar">Cancelar</button><button type="button" id="mesa-confirmacao-confirmar" class="primario"></button></div>';
+  document.body.append(configuracoes,confirmacao);
+  let menuSessao=null,confirmacaoPendente=null,origemConfirmacao=null;
+  const sessaoDoMenuValida=()=>menuSessao&&world()===menuSessao.jogo&&!!api()?.online===menuSessao.online;
+  function atualizarMenu(){
+    const online=!!api()?.online,menu=$('mesa-menu');
+    const nome=online?'Sair':'Configurações';
+    let texto=menu.querySelector('.mesa-menu-text');
+    if(!texto){texto=el('span','');texto.className='mesa-menu-text';menu.replaceChildren(texto);}
+    texto.textContent=nome;menu.setAttribute('aria-label',nome);menu.title=nome;
+    menu.dataset.online=String(online);menu.setAttribute('aria-haspopup','dialog');
+    menu.setAttribute('aria-controls',online?'mesa-confirmacao':'mesa-configuracoes');
+    menu.setAttribute('aria-expanded',String(online?confirmacao.open:configuracoes.open));
+    if(menuSessao&&!sessaoDoMenuValida())fecharMenu(false);
+  }
+  function fecharMenu(devolverFoco=true){
+    confirmacaoPendente=null;origemConfirmacao=null;menuSessao=null;
+    if(confirmacao.open)confirmacao.close();
+    if(configuracoes.open)configuracoes.close();
+    $('mesa-menu').setAttribute('aria-expanded','false');
+    if(devolverFoco&&world())$('mesa-menu').focus({preventScroll:true});
+  }
+  function cancelarConfirmacao(){
+    const origem=origemConfirmacao;
+    confirmacaoPendente=null;origemConfirmacao=null;
+    if(confirmacao.open)confirmacao.close();
+    if(!sessaoDoMenuValida())return fecharMenu(false);
+    if(!configuracoes.open)menuSessao=null;
+    $('mesa-menu').setAttribute('aria-expanded',String(configuracoes.open));
+    (origem?.isConnected&&!origem.disabled?origem:$('mesa-menu')).focus({preventScroll:true});
+  }
+  function pedirConfirmacao(acao){
+    if(!sessaoDoMenuValida())return fecharMenu(false);
+    confirmacaoPendente=acao;origemConfirmacao=document.activeElement;
+    const sair=acao==='sair';
+    $('mesa-confirmacao-titulo').textContent=sair?'Sair da partida?':'Reiniciar partida?';
+    $('mesa-confirmacao-texto').textContent=sair
+      ?'Você voltará ao menu. A sala continuará em andamento.'
+      :'A partida atual será substituída por uma nova com os mesmos jogadores e configurações. Este progresso será perdido.';
+    $('mesa-confirmacao-confirmar').textContent=sair?'Sair':'Reiniciar';
+    confirmacao.showModal();
+    $('mesa-menu').setAttribute('aria-expanded','true');
+    $('mesa-confirmacao-cancelar').focus({preventScroll:true});
+  }
+  function sairDaPartida(){
+    if(!sessaoDoMenuValida())return fecharMenu(false);
+    fecharMenu(false);api().voltarAoInicio();
+  }
+  $('mesa-menu').onclick=()=>{
+    if(!world())return;
+    menuSessao={jogo:world(),online:!!api()?.online};
+    if(menuSessao.online)return pedirConfirmacao('sair');
+    configuracoes.showModal();$('mesa-menu').setAttribute('aria-expanded','true');
+    $('mesa-configuracoes-voltar').focus({preventScroll:true});
+  };
+  $('mesa-sair').onclick=sairDaPartida;
+  $('mesa-reiniciar').onclick=()=>pedirConfirmacao('reiniciar');
+  $('mesa-configuracoes-voltar').onclick=()=>fecharMenu();
+  $('mesa-confirmacao-cancelar').onclick=cancelarConfirmacao;
+  $('mesa-confirmacao-confirmar').onclick=()=>{
+    if(!sessaoDoMenuValida())return fecharMenu(false);
+    if(confirmacaoPendente==='sair')return sairDaPartida();
+    if(confirmacaoPendente==='reiniciar'&&!menuSessao.online&&typeof api().reiniciarPartida==='function'){
+      fecharMenu(false);api().reiniciarPartida();
+    }
+  };
+  configuracoes.addEventListener('cancel',e=>{e.preventDefault();fecharMenu();});
+  confirmacao.addEventListener('cancel',e=>{e.preventDefault();cancelarConfirmacao();});
+  document.addEventListener('partida:atualizada',atualizarMenu);
+  document.addEventListener('partida:inicio',()=>{fecharMenu(false);atualizarMenu();});
+  atualizarMenu();
   $('audio').onclick=()=>{sound=window.Ambiente?.setEnabled(!sound)||false;$('audio').setAttribute('aria-pressed',String(sound));$('audio').title=sound?'Desligar som ambiente':'Ligar som ambiente';};
   document.addEventListener('partida:inicio',()=>{if(visita.open)visita.close();scoreboard(false);visitMode(false);previousGame=null;window.Ambiente?.setEnabled(false);$('audio').setAttribute('aria-pressed','false');sound=false;});
   function postcard(g,s,tipo='setor'){
@@ -291,7 +378,6 @@
     if(g!==previousGame){previousGame=g;focusPlace=null;visitMode(false);window.Ambiente?.setScene('mapa',false);}
     lastSurvey='';$('leitura').hidden=true;
     $('partida').dataset.phase=g.fase;
-    $('ciclo').textContent=g.fase==='preparacao'?'Fundação':'Rodada '+Math.max(1,Math.ceil(g.turno/g.jogadores.length));
     if(!focusPlace)acompanharTerritorio(g,window.MapaVivo?.getCamera?.());
     if(!focusPlace)postcard(g,g.setores[0]);
     else postcard(g,(focusPlace.tipo==='mar'?g.mares:g.setores)[focusPlace.id],focusPlace.tipo);

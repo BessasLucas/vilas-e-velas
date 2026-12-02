@@ -99,7 +99,7 @@
 }
 /* On touch layouts, retain a usable map and a scrollable command panel. */
 @media(max-width:1000px) {
-  #partida {height:100dvh;min-height:650px;grid-template-columns:minmax(0,1fr);grid-template-rows:48px auto minmax(190px,1fr) auto minmax(105px,17dvh);grid-template-areas:"cabine" "status" "palco" "mao" "charter";}
+  #partida {height:100dvh;min-height:650px;grid-template-columns:minmax(0,1fr);grid-template-rows:48px minmax(190px,1fr) auto minmax(105px,17dvh);grid-template-areas:"cabine" "palco" "mao" "charter";}
   #charter {min-height:0;overflow-y:auto;border:0;border-top:1px solid var(--linha);display:block;}
   #postal {display:none;}
   #painel {display:block;padding:10px 14px;}
@@ -123,17 +123,7 @@
   .deck-no-cards {padding:8px;font-size:14px;}
   #charter {padding-bottom:env(safe-area-inset-bottom);}
   .map-controles button {height:44px;min-width:44px;}
-  .map-bar {left:7px;right:7px;bottom:7px;}
-  .map-controles {gap:0;padding:2px;}
   #narrador {bottom:65px;}
-  #alternar-carta,#localizar-rei {min-height:44px;}
-  .cabine {padding:0 8px;gap:6px;}
-  .cabine .wordmark {font-size:19px;}
-  .comandos {gap:0;}
-  .comandos button {min-height:44px;min-width:44px;padding:5px 4px;font-size:11px;}
-  .ciclo {display:none;}
-  #linha-rodada #status {padding:4px 8px;min-height:38px;}
-  #status .ritmo button {min-height:36px;padding:4px 6px;}
   #numeros-jogador {padding:3px 8px;}
   #numeros-titulo {font-size:11px;}
   #numeros-opcoes button {min-width:34px;height:36px;}
@@ -163,8 +153,6 @@
   #mao .primario {min-width:92px;padding:8px 6px;}
 }
 @media(max-width:370px) {
-  .cabine .wordmark {font-size:16px;}
-  .comandos button {font-size:10px;}
   #mao .mao-dono small {font-size:9px;}
   #mao .mao-dono b {font-size:16px;}
   #mao .deck-toggle {font-size:10px;padding:5px;}

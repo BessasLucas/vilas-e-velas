@@ -22,8 +22,8 @@ dialog.folha{margin:auto;color:var(--texto);background:#1c2c25;border:1px solid 
 dialog::backdrop{background:#07120fc9}.topo-folha{display:flex;justify-content:space-between;align-items:center;gap:12px}.topo-folha h2{font:normal 35px/1 var(--serif);letter-spacing:-.04em}.topo-folha .sobrelinha{font-size:9px;margin-bottom:6px}.topo-folha button{font-size:23px;line-height:1;padding:4px 9px;background:transparent}
 .instrucao{color:var(--suave);font-size:13px;margin:15px 0}
 .linha-config input,.linha-config select{background:#13241e;color:#fff5e0;border-radius:2px}.linha-modulo{background:#203128;border-color:var(--linha);border-radius:3px;padding:9px}.linha-modulo small{font-size:11px}.folha>.primario{width:100%;margin-top:14px}#regras-texto h3{font:normal 22px var(--serif);margin:20px 0 3px}#regras-texto p{color:#d5d6c7;margin:0;line-height:1.5}
-#partida{position:relative;height:100vh;height:100dvh;min-height:510px;display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,21vw,350px);grid-template-rows:56px auto minmax(0,1fr) auto;grid-template-areas:"cabine cabine" "status charter" "palco charter" "mao charter";background:#102422}
-.cabine{grid-area:cabine;z-index:5;padding:0 21px;background:#14221f;border-bottom:1px solid var(--linha);justify-content:flex-start}.cabine .wordmark{font-size:24px}.ciclo{border-left:1px solid var(--linha);padding-left:20px;letter-spacing:.1em;text-transform:uppercase;color:#d6c18e;font-size:11px;font-weight:650}.comandos{margin-left:auto;display:flex;gap:7px}.comandos button{padding:7px 10px;background:transparent;border:0;font-size:12px;color:#dedcc9}.comandos button:hover,.comandos button[aria-expanded=true],.comandos button[aria-pressed=true]{color:#f3d691;background:#344135}
+#partida{position:relative;height:100vh;height:100dvh;min-height:510px;display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,21vw,350px);grid-template-rows:56px minmax(0,1fr) auto;grid-template-areas:"cabine cabine" "palco charter" "mao charter";background:#102422}
+.cabine{grid-area:cabine;z-index:5;padding:0 21px;background:#14221f;border-bottom:1px solid var(--linha);justify-content:flex-start}.cabine .wordmark{font-size:24px}.comandos{margin-left:auto;display:flex;gap:7px}.comandos button{padding:7px 10px;background:transparent;border:0;font-size:12px;color:#dedcc9}.comandos button:hover,.comandos button[aria-expanded=true],.comandos button[aria-pressed=true]{color:#f3d691;background:#344135}
 #status{background:#1b2c27;color:#e3e5d9;padding:7px 15px;min-height:40px;gap:12px;border:0;border-bottom:1px solid var(--linha)}
 #status .vez{font:600 13px var(--titulo)}.bolinha{width:8px;height:8px;box-shadow:none}
 #status .passos,#status .ordem,#status .baralho{display:none}#status .ritmo{margin-left:auto}#status .ritmo button{font-size:11px;background:transparent;border:1px solid var(--linha);padding:3px 7px}
@@ -47,8 +47,8 @@ dialog::backdrop{background:#07120fc9}.topo-folha{display:flex;justify-content:s
 .vista-base{position:absolute;bottom:20px;left:23px;right:23px;display:flex;align-items:flex-end;justify-content:space-between;gap:20px}.vista-base h2{font:normal clamp(34px,4vw,65px)/1.04 var(--serif);letter-spacing:-.04em}.vista-base .sobrelinha{margin-bottom:5px;font-size:9px}.vista-base p{margin:7px 0 0;max-width:610px;line-height:1.45}.vista-base button{font-size:12px;margin:3px;padding:8px 11px}.vista-base button.principal{background:#e8d4a8;color:#202b21}#vista-botoes{max-width:40%;text-align:right}
 .travessias{padding:14px 20px 17px}.travessia-titulo{margin-bottom:8px}#travessia-opcoes{display:flex;overflow:auto;gap:8px}.destino{display:flex;align-items:center;gap:8px;flex:1;min-width:135px;text-align:left;background:transparent;padding:4px;color:var(--texto);white-space:nowrap}.destino img{width:39px;height:34px;object-fit:cover;border-radius:2px}.destino b,.destino small{display:block}.destino b{font:normal 15px var(--serif)}.destino small{font-size:10px}body:has(#visita[open]) #dica-mapa{display:none}
 @media(max-width:1000px){#partida{grid-template-columns:minmax(0,1fr) 250px}#mao{gap:6px}#mao .mao-dono{display:none}.cabine{padding:0 12px}#painel{padding:12px}.map-ident strong{font-size:18px}}
-@media(max-width:740px){#partida{display:grid;height:auto;min-height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(340px,55dvh) auto auto;grid-template-areas:"cabine" "status" "palco" "mao" "charter"}#charter{border-left:0;display:block;overflow:visible}#postal{float:right;width:31%;height:87px;margin:10px 10px 0 6px;border-radius:3px}#postal span{left:7px;bottom:5px}#postal small{font-size:8px}#postal strong{font-size:16px}#postal b{display:none}.cabine{min-height:47px;gap:6px}.cabine .wordmark{font-size:20px}.ciclo{font-size:9px;padding-left:8px}.comandos{gap:0}.comandos button{padding:5px;font-size:11px}#status{padding:5px 9px;min-height:32px}#status .vez{font-size:12px}#status .ritmo button{font-size:10px}#palco{height:100%}#mao{gap:6px;display:flex;flex-wrap:wrap;min-height:55px;padding:5px 8px}.mao-recursos{gap:3px}.carta-recurso{width:29px;height:40px}.carta-recurso span{font-size:8px}#mao .primario{min-width:92px;width:auto;margin-left:auto;font-size:12px;padding:8px}.mao-cartas{order:4;flex-basis:100%}.map-bar{bottom:8px;left:8px;right:8px}.map-ident small{font-size:7px}.map-ident strong{font-size:16px}.map-ident .rosa{font-size:19px}.map-controles button{min-width:28px;height:29px}#painel{display:block}#fundacoes{clear:both}#painel .agora{min-height:80px}.inicio-topo{padding:14px 0}.embarque{margin:0 22px 7vh}.inicio-topo .wordmark{font-size:25px}.chamada-inicial{font-size:15px;max-width:380px}.quadro{height:62dvh}.vista-base{display:block;bottom:13px;left:13px;right:13px}.vista-base p{font-size:12px}.vista-base h2{font-size:35px}#vista-botoes{max-width:none;text-align:left;margin-top:7px}.vista-topo{padding:10px}.vista-topo .wordmark{font-size:16px}.travessias{padding:10px}.destino{min-width:132px}#narrador{max-width:75%;bottom:43px}}
-@media(max-width:390px){.cabine .wordmark{font-size:17px}.ciclo{display:none}.resumo-config{font-size:10px}}
+@media(max-width:740px){#partida{display:grid;height:auto;min-height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(340px,55dvh) auto auto;grid-template-areas:"cabine" "palco" "mao" "charter"}#charter{border-left:0;display:block;overflow:visible}#postal{float:right;width:31%;height:87px;margin:10px 10px 0 6px;border-radius:3px}#postal span{left:7px;bottom:5px}#postal small{font-size:8px}#postal strong{font-size:16px}#postal b{display:none}.cabine{min-height:47px;gap:6px}.cabine .wordmark{font-size:20px}.comandos{gap:0}.comandos button{padding:5px;font-size:11px}#status{padding:5px 9px;min-height:32px}#status .vez{font-size:12px}#status .ritmo button{font-size:10px}#palco{height:100%}#mao{gap:6px;display:flex;flex-wrap:wrap;min-height:55px;padding:5px 8px}.mao-recursos{gap:3px}.carta-recurso{width:29px;height:40px}.carta-recurso span{font-size:8px}#mao .primario{min-width:92px;width:auto;margin-left:auto;font-size:12px;padding:8px}.mao-cartas{order:4;flex-basis:100%}.map-bar{bottom:8px;left:8px;right:8px}.map-ident small{font-size:7px}.map-ident strong{font-size:16px}.map-ident .rosa{font-size:19px}.map-controles button{min-width:28px;height:29px}#painel{display:block}#fundacoes{clear:both}#painel .agora{min-height:80px}.inicio-topo{padding:14px 0}.embarque{margin:0 22px 7vh}.inicio-topo .wordmark{font-size:25px}.chamada-inicial{font-size:15px;max-width:380px}.quadro{height:62dvh}.vista-base{display:block;bottom:13px;left:13px;right:13px}.vista-base p{font-size:12px}.vista-base h2{font-size:35px}#vista-botoes{max-width:none;text-align:left;margin-top:7px}.vista-topo{padding:10px}.vista-topo .wordmark{font-size:16px}.travessias{padding:10px}.destino{min-width:132px}#narrador{max-width:75%;bottom:43px}}
+@media(max-width:390px){.cabine .wordmark{font-size:17px}.resumo-config{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
 .carta-recurso b,.carta-recurso.zerado b{border:0;box-shadow:none;border-radius:0}
 #leitura{padding:12px 15px;border-top:1px solid var(--linha)}#leitura>small{font:650 9px var(--titulo);text-transform:uppercase;letter-spacing:.14em;color:#ddc795}#leitura p{display:flex;align-items:center;gap:10px;margin:7px 0 0;font-size:12px}#leitura img{width:40px;height:25px;object-fit:cover;border-radius:2px}#leitura b{font:500 12px var(--titulo);color:#ddc795;margin-left:auto}
@@ -56,8 +56,6 @@ dialog::backdrop{background:#07120fc9}.topo-folha{display:flex;justify-content:s
 
 .guia-mapa h3 {margin: 20px 0 4px; font: normal 22px var(--serif)}
 .guia-mapa p {margin: 0; color: #d5d6c7; line-height: 1.5}
-#linha-rodada {grid-area:status; display:flex; flex-wrap:wrap; align-items:stretch; min-width:0; background:#1b2c27; border-bottom:1px solid var(--linha)}
-#linha-rodada #status {flex:1 1 265px; min-width:0; border:0}
 #numeros-jogador {display:flex; align-items:center; min-width:0; max-width:100%; gap:9px; padding:4px 12px; border-left:1px solid var(--linha); color:#f1ecd9}
 #numeros-jogador[hidden] {display:none}
 #numeros-titulo {font:600 12px var(--titulo); white-space:nowrap}
@@ -81,6 +79,77 @@ dialog::backdrop{background:#07120fc9}.topo-folha{display:flex;justify-content:s
 .map-controles {gap:2px;padding:3px;box-shadow:0 2px 9px #0a201d4d}
 .map-controles button {width:44px;height:44px;min-width:44px;min-height:44px;padding:4px;font:500 24px/1 var(--corpo);color:#f5e8c9}
 @media(max-width:740px) {
-  #partida {grid-template-rows:auto auto minmax(340px,64dvh) auto auto}
+  #partida {grid-template-rows:auto minmax(340px,64dvh) auto auto}
   .map-bar {right:8px;bottom:8px}
+}
+
+/* A quiet header and one shared map bar keep the board in view. */
+.cabine {padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+.comandos {flex:none;gap:5px}
+.comandos button {min-width:44px;min-height:44px;padding:8px 12px}
+#mesa-menu {display:flex;align-items:center;justify-content:center;gap:7px}
+#mesa-menu svg {width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#mesa-menu .mesa-menu-exit,#mesa-menu[data-online="true"] .mesa-menu-gear {display:none}
+#mesa-menu[data-online="true"] .mesa-menu-exit {display:block}
+#palco #tabuleiro {height:calc(100% - 62px)}
+.map-bar {left:12px;right:12px;bottom:8px;display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:50px;padding:3px 5px;border:1px solid #b9aa8155;border-radius:4px;background:#142923ed;box-shadow:0 2px 8px #071b1933;pointer-events:auto;backdrop-filter:blur(3px)}
+#ver-placar {display:flex;align-items:center;flex:0 1 auto;min-width:110px;max-width:240px;min-height:44px;margin:0;padding:5px 10px;border:0;border-radius:2px;background:transparent;text-align:left;color:#f4ead1}
+#ver-placar:hover,#ver-placar[aria-expanded="true"] {background:#344737}
+#ver-placar #status {display:block;min-height:0;min-width:0;margin:0;padding:0;border:0;background:none;color:inherit}
+#status .vez {display:flex;align-items:center;gap:8px;font:600 13px/1.2 var(--titulo);letter-spacing:0;min-width:0}
+#status .vez .bolinha {flex:none;width:7px;height:7px}
+#status .turno-texto {display:flex;flex-direction:column;gap:3px;min-width:0}
+#status .turno-numero {font:500 10px/1.1 var(--corpo);color:#bdc5b2}
+#status .turno-texto strong {display:block;max-width:185px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13px/1.2 var(--titulo)}
+.map-bar #dados-mesa {position:static;inset:auto;display:flex;align-items:center;flex:none;min-width:0;min-height:44px;pointer-events:none}
+.map-bar #dados-mesa:empty {display:none}
+.map-bar .dados {display:flex;align-items:center;gap:6px;padding:0;border:0;background:none;border-radius:0;box-shadow:none}
+.map-bar .dados .dado {width:25px;height:25px;min-width:25px;padding:4px;gap:2px;border-radius:5px;box-shadow:0 2px 0 #17202166}
+.map-bar .dados .dado.evento {padding:3px}
+.map-bar .dados .dado.evento svg {width:20px;height:20px}
+.map-bar .dados b {font:700 23px/1 var(--titulo);min-width:22px;margin-left:2px;color:#f6eacb;text-align:center}
+.map-bar .map-controles {flex:none;margin-left:auto;gap:0;padding:0;border:0;border-left:1px solid #c4b68d45;border-radius:0;background:none;box-shadow:none}
+.map-bar .map-controles button {width:44px;height:44px;min-width:44px;min-height:44px;padding:4px;border-radius:2px;font-size:24px}
+#narrador {bottom:72px}
+#manual #numeros-jogador {display:block;margin:20px 0 0;padding:14px 0;border:0;border-top:1px solid var(--linha);border-bottom:1px solid var(--linha)}
+#manual #numeros-jogador[hidden] {display:none}
+#manual #numeros-titulo {display:block;margin-bottom:10px;font:normal 23px var(--serif)}
+#manual #numeros-opcoes {flex-wrap:wrap;overflow:visible;gap:6px}
+#manual #numeros-opcoes button {min-width:44px;height:44px}
+#manual #numeros-jogador p {margin:10px 0 0;font:12px/1.5 var(--corpo);color:var(--suave)}
+.mesa-configuracoes,.mesa-confirmacao {width:min(430px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - max(24px,env(safe-area-inset-top)) - env(safe-area-inset-bottom));margin:auto;padding:24px;border:1px solid #b49a6f;border-radius:7px;background:#1d3027;color:#f4e8cd;box-shadow:0 22px 80px #0008;overflow:auto;overscroll-behavior:contain}
+.mesa-configuracoes::backdrop,.mesa-confirmacao::backdrop {background:#081c18bd;backdrop-filter:blur(2px)}
+.mesa-configuracoes h2,.mesa-confirmacao h2 {margin:0;font:normal 31px/1.12 var(--serif);letter-spacing:-.03em}
+.mesa-configuracoes p,.mesa-confirmacao p {margin:14px 0 20px;color:#c5cbb6;font:14px/1.5 var(--corpo)}
+.mesa-opcoes {display:grid;gap:10px;margin-top:16px}
+.mesa-opcoes button {width:100%;text-align:left}
+.mesa-configuracoes button,.mesa-confirmacao button {min-width:44px;min-height:44px;padding:10px 14px;font:600 13px/1.3 var(--corpo);color:#eee2c4;border:1px solid #b49a6f6b;border-radius:3px;background:#2b4132}
+.mesa-configuracoes button:hover,.mesa-confirmacao button:hover {background:#374f3b}
+.mesa-dialogo-acoes {display:flex;justify-content:flex-end;gap:10px;margin-top:22px;padding-top:16px;border-top:1px solid var(--linha)}
+.mesa-dialogo-acoes button {flex:1}
+.mesa-dialogo-acoes button.primario {background:#ead7aa;color:#25362a;border-color:#ead7aa}
+.mesa-configuracoes .mesa-perigo {border-color:#bd9a786b;color:#f0d8b8}
+#mesa-ritmo:empty {display:none}
+#mesa-ritmo .ritmo {display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;padding-bottom:16px;border-bottom:1px solid var(--linha)}
+#mesa-ritmo button {flex:1;white-space:normal}
+@media(max-width:599px) {
+  .cabine {padding-inline:max(9px,env(safe-area-inset-left)) max(9px,env(safe-area-inset-right));gap:8px}
+  .cabine .wordmark {font-size:21px}
+  .comandos {gap:1px}
+  .comandos button {font-size:12px;padding:6px;min-width:44px}
+  #mesa-menu .mesa-menu-text {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  #mesa-menu {width:44px}
+  #mesa-menu[data-online="true"] .mesa-menu-text {position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;white-space:normal}
+  #mesa-menu[data-online="true"] .mesa-menu-exit {display:none}
+  .map-bar {left:7px;right:7px;bottom:7px;gap:5px;padding:3px}
+  #ver-placar {flex:1;max-width:none;min-width:0;padding:4px 6px}
+  #status .vez {gap:6px}
+  #status .turno-numero {font-size:9px}
+  #status .turno-texto strong {max-width:110px;font-size:12px}
+  .map-bar .dados {gap:4px}
+  .map-bar .dados .dado {width:21px;height:21px;min-width:21px;padding:3px;gap:1.5px;border-radius:4px}
+  .map-bar .dados .dado.evento svg {width:17px;height:17px}
+  .map-bar .dados b {font-size:19px;min-width:19px;margin-left:1px}
+  .mesa-configuracoes,.mesa-confirmacao {padding:20px}
+  .mesa-configuracoes h2,.mesa-confirmacao h2 {font-size:28px}
 }

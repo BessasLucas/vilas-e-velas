@@ -17,7 +17,7 @@
     .replace(/carta de ação/gi, 'Develop')
     .replace(/a cavalaria real/gi, 'o ladrão')
     .replace(/da cavalaria real/gi, 'do ladrão');
-  const previaBaralho = new URLSearchParams(location.search).get('previa') === 'baralho';
+  let previaBaralho = new URLSearchParams(location.search).get('previa') === 'baralho';
   let cartasAbertas = null;
   let cartasHtml = '';
   let consulta = null;
@@ -77,7 +77,7 @@
   let planos = [];            // marcas deixadas no mapa: { modo, tipo: 'vertice' | 'aresta', id, jogador }
   let avisoPlano = '';        // por que um plano não pôde ser feito agora
   let temporizadorBot = null;
-  let velocidade = 'normal';
+  let velocidade = previaBaralho ? 'passo' : 'normal';
   let pausado = false;
   let foco = 0;               // de qual jogador a mão está sendo mostrada
   let reveladoPara = null;    // com mais de um humano: quem já confirmou que está com o dispositivo
@@ -232,15 +232,44 @@
     return true;
   }
 
+  function reiniciarPartida() {
+    if (!jogo || online) return false;
+    const configuracao = {
+      jogadores: jogo.jogadores.map(({nome, bot}) => ({nome, bot})),
+      semente: jogo.semente, mapa: jogo.formato,
+      enxame: !!jogo.enxame, contratos: !!jogo.contratos,
+    };
+    clearTimeout(temporizadorBot);
+    document.dispatchEvent(new CustomEvent('partida:inicio'));
+    jogo = R.novoJogo(configuracao);
+    prepararMesa();
+    definirInicio(false);
+    atualizar();
+    $('#tabuleiro').focus({preventScroll: true});
+    return true;
+  }
+
   function voltarAoInicio() {
     fecharCartas(false);
     focarAposCarta = false;
     focarAposPesquisa = false;
     clearTimeout(temporizadorBot);
     const eraOnline = !!online;
-    if (!eraOnline) { if (jogo) salvarPartida(); definirInicio(true); }
+    if (!eraOnline && jogo) salvarPartida();
     online = null;
     jogo = null;
+    maoRenderizada = null;
+    // The review fixture never replaces the saved local game. Once exited,
+    // normal starts/resumes must use normal persistence and stay at the menu.
+    if (previaBaralho) {
+      previaBaralho = false;
+      const url = new URL(location.href);
+      url.searchParams.delete('previa');
+      history.replaceState(null, '', url);
+      delete document.documentElement.dataset.previaBaralho;
+    }
+    definirInicio(true);
+    for (const id of ['#mao', '#painel', '#placar', '#status', '#dados-mesa', '#narrador', '#faixa', '#passar', '#fim']) $(id).replaceChildren();
     exibirContinuar();
     document.dispatchEvent(new CustomEvent('partida:inicio'));
     $('#fim').classList.add('oculto');
@@ -248,6 +277,7 @@
     $('#partida').classList.add('oculto');
     $('#inicio').classList.remove('oculto');
     if (eraOnline) window.SalasOnline?.sairDaMesa();
+    (eraOnline ? $('#jogar-online') : $('#continuar').hidden ? $('#comecar') : $('#continuar')).focus({preventScroll: true});
   }
 
   // ---------- quem joga, quem vê o quê ----------
@@ -632,60 +662,39 @@
   // ---------- barra de status ----------
 
   function desenharStatus() {
-    const atual = R.jogadorAtual(jogo);
-    const fim = jogo.fase === 'fim';
-    const titulo = fim ? `${jogo.jogadores[jogo.vencedor].nome} venceu`
-      : jogo.fase === 'preparacao' ? `Preparação · ${voce(atual) ? 'sua vez' : 'vez de ' + atual.nome}`
-      : `Turno ${jogo.turno} · ${voce(atual) ? 'sua vez' : 'vez de ' + atual.nome}`;
-    const cor = fim ? jogo.jogadores[jogo.vencedor].cor : atual.cor;
-
-    // Em que passo do turno estamos.
-    const passo = jogo.fase === 'preparacao' || fim ? 0
-      : ['rolar', 'descartar', 'anomalia', 'roubar', 'escolher'].includes(jogo.fase) ? 1 : 2;
-    const passos = jogo.fase === 'preparacao'
-      ? '<ol class="passos"><li class="agora">Preparação: 2 Casas e 2 ligações cada um</li></ol>'
-      : fim ? ''
-      : `<ol class="passos">
-          <li class="${passo === 1 ? 'agora' : 'feito'}">1 Rolar</li>
-          <li class="${passo === 2 ? 'agora' : ''}">2 Construir e trocar</li>
-          <li>3 Encerrar</li></ol>`;
-
+    const atual = R.jogadorAtual(jogo), fim = jogo.fase === 'fim';
+    const etapa = fim ? 'Fim da partida' : jogo.fase === 'preparacao' ? 'Fundação' : `Turno ${jogo.turno}`;
+    const nome = fim ? `${jogo.jogadores[jogo.vencedor].nome} venceu` : voce(atual) ? 'Sua vez' : atual.nome;
+    $('#status').innerHTML = `<span class="vez" style="--cor:${atual.cor}"><span class="bolinha"></span><span class="turno-texto"><small class="turno-numero">${etapa}</small><strong>${nome}</strong></span></span>`;
+    $('#ver-placar').setAttribute('aria-label', `${etapa}. ${fim || voce(atual) ? nome : 'Vez de ' + nome}. Ver jogadores e pontuação`);
     let dados = '';
     if (jogo.dados) {
       const chave = jogo.turno + ':' + jogo.dados.join(',');
       const novo = chave !== dadosMostrados;
       dadosMostrados = chave;
-      // Com o módulo Bando, o primeiro dado é o "vermelho" (vale para os Sinais) e há um dado de evento.
-      const evento = jogo.enxame && jogo.enxame.dado ? dadoEvento(jogo.enxame.dado) : '';
-      dados = `<span class="dados${novo ? ' rolando' : ''}" style="--cor:${atual.cor}"><small>${atual.nome} tirou</small>${
-        dado(jogo.dados[0], jogo.enxame ? ' vermelho' : '')}${dado(jogo.dados[1])}${evento}<b>${jogo.dados[0] + jogo.dados[1]}</b></span>`;
+      const evento = jogo.enxame?.dado ? dadoEvento(jogo.enxame.dado) : '';
+      const total = jogo.dados[0] + jogo.dados[1];
+      dados = `<span class="dados${novo ? ' rolando' : ''}" role="group" aria-label="${atual.nome} tirou ${jogo.dados[0]} e ${jogo.dados[1]}, total ${total}" style="--cor:${atual.cor}">${dado(jogo.dados[0], jogo.enxame ? ' vermelho' : '')}${dado(jogo.dados[1])}${evento}<b aria-hidden="true">${total}</b></span>`;
     }
-    $('#dados-mesa').innerHTML = dados; // os dados ficam grandes, no canto do mapa
-    let alerta = '';
-    if (jogo.enxame) {
-      const e = jogo.enxame;
-      const ataque = R.forcaBando(jogo);
-      const defesa = R.defesaTotal(jogo);
-      const pontos = Array.from({ length: R.PASSOS_ENXAME }, (_, i) => `<i${i < e.passo ? ' class="cheio"' : ''}></i>`).join('');
-      alerta = `<span class="alerta${ataque > defesa ? ' perigo' : ''}" title="O Bando ataca quando a trilha enche. Força do ataque = Cabeçotes e Bastiões no mapa. Defesa = Sentinelas ativas de todos os jogadores.">
-        Bando ${pontos}<small>força ${ataque} · defesa ${defesa}</small></span>`;
+    $('#dados-mesa').innerHTML = dados;
+    $('#dados-mesa').hidden = !dados;
+    // Keep existing bot controls in settings, away from the board's turn row.
+    const ritmo = $('#mesa-ritmo');
+    if (ritmo) {
+      ritmo.hidden = !!online || !jogo.jogadores.some(j => j.bot) || fim;
+      const html = `<p>Ritmo dos rivais</p><div class="ritmo">${velocidade === 'passo'
+        ? `<button data-acao="passo" ${atual.bot ? '' : 'disabled'}>Próxima jogada</button>`
+        : `<button data-acao="pausa">${pausado ? 'Continuar' : 'Pausar'}</button>`}
+        <button data-acao="velocidade">${NOME_VELOCIDADE[velocidade]}</button></div>`;
+      if (ritmo.innerHTML !== html) {
+        const acaoFocada = ritmo.contains(document.activeElement) ? document.activeElement.dataset.acao : null;
+        ritmo.innerHTML = html;
+        if (acaoFocada) {
+          const alvo = ritmo.querySelector(`[data-acao="${acaoFocada}"]:not(:disabled)`);
+          (alvo || ritmo.querySelector('[data-acao="velocidade"]'))?.focus({preventScroll: true});
+        }
+      }
     }
-    // Ritmo dos bots: pausar para olhar com calma, ou mudar a velocidade.
-    const ritmo = jogo.jogadores.some(j => j.bot) && !fim ? `
-      <span class="ritmo" title="Ritmo das jogadas dos bots">
-        ${velocidade === 'passo'
-          ? `<button data-acao="passo" class="ativo" ${atual.bot ? '' : 'disabled'}>Próxima jogada ▶</button>`
-          : `<button data-acao="pausa" class="${pausado ? 'ativo' : ''}">${pausado ? '▶ Continuar' : '❚❚ Pausar'}</button>`}
-        <button data-acao="velocidade">Bots: ${NOME_VELOCIDADE[velocidade]}</button>
-      </span>` : '';
-    $('#status').innerHTML = `
-      <span class="vez" style="--cor:${cor}"><span class="bolinha"></span>${titulo}</span>
-      ${passos}
-      ${jogo.fase === 'preparacao' || fim ? '' : `<ol class="ordem" title="Ordem dos turnos">${jogo.jogadores.map(j =>
-        `<li class="${j.id === jogo.atual ? 'agora' : ''}" style="--cor:${j.cor}"><span class="bolinha"></span>${j.nome}</li>`).join('')}</ol>`}
-      ${alerta}
-      <span class="baralho" title="Develops que restam no baralho">baralho ${baralhoRestante()}</span>
-      ${ritmo}`;
   }
 
   // ---------- placar: todos os jogadores, sem revelar a mão de ninguém ----------
@@ -1735,7 +1744,7 @@
   $('#tabuleiro').addEventListener('click', cliqueTabuleiro);
   $('#palco').addEventListener('mousemove', moverDica);
   $('#palco').addEventListener('mouseleave', () => $('#dica-mapa').classList.add('oculto'));
-  for (const id of ['#status', '#painel', '#mao', '#fim', '#passar', '#consulta-carta', '#cartas-acao']) $(id).addEventListener('click', cliqueAcao);
+  for (const id of ['#mesa-ritmo', '#painel', '#mao', '#fim', '#passar', '#consulta-carta', '#cartas-acao']) $(id)?.addEventListener('click', cliqueAcao);
 
   $('#cartas-acao').addEventListener('cancel', e => { e.preventDefault(); fecharCartas(); });
   $('#consulta-carta').addEventListener('cancel', e => { e.preventDefault(); fecharConsulta(); });
@@ -1744,11 +1753,12 @@
   window.VilasEVelas = {
     aplicarOnline,
     get jogo() { return jogo; },
+    get online() { return !!online; },
     get modo() { return modo; },
     get pecaInicial() { return pecaInicial; },
     alvos: () => jogo ? alvosValidos() : {vertices: new Set(), arestas: new Set(), setores: new Set(), plano: false},
     executarAlvo,
-    atualizar: () => jogo && atualizar(), voltarAoInicio, continuar, temPartida: () => !!lerPartida(),
+    atualizar: () => jogo && atualizar(), voltarAoInicio, reiniciarPartida, continuar, temPartida: () => !!lerPartida(),
   };
   $('#continuar')?.addEventListener('click', continuar);
   exibirContinuar();
