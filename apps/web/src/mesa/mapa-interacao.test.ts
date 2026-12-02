@@ -104,10 +104,28 @@ describe('gestos e fotografia do mapa no DOM', () => {
       Number(embarcacao.querySelector('.arte-barco')?.getAttribute('height'));
     // As duas peças escalam no mesmo mundo; a rota fica estreita em todos os níveis.
     expect(alturaRota() / alturaBarco()).toBeLessThan(0.2);
-    for (const nome of ['Aproximar mapa', 'Afastar mapa', 'Ver todo o arquipélago']) {
+    for (const nome of ['Aproximar mapa', 'Afastar mapa']) {
       fireEvent.click(screen.getByRole('button', { name: nome }));
       expect(alturaRota() / alturaBarco()).toBeLessThan(0.2);
     }
+    fireEvent.keyDown(tela.container.querySelector('.mapa-svg')!, { key: '0' });
+    expect(alturaRota() / alturaBarco()).toBeLessThan(0.2);
+  });
+
+  it('o número consultado no Guia enquadra as construções próprias e devolve foco ao mapa', () => {
+    const props = propriedades();
+    const terreno = props.geografia.terrenos.find((t) => t.numero !== null)!;
+    props.visao.construcoes = { [terreno.vertices[0]!]: { dono: 0, nivel: 1 } };
+    const tela = render(
+      createElement(Mapa, { ...props, focoNumero: { numero: terreno.numero!, pedido: 1 } }),
+    );
+    const ponto = projetarPonto({ x: terreno.x, y: terreno.y * 0.72 }, camera(tela.container));
+    expect(ponto.x).toBeGreaterThan(0);
+    expect(ponto.x).toBeLessThan(375);
+    expect(ponto.y).toBeGreaterThan(0);
+    expect(ponto.y).toBeLessThan(540);
+    expect(tela.container.querySelector('.numero-consultado')).not.toBeNull();
+    expect(document.activeElement).toBe(tela.container.querySelector('.mapa-svg'));
   });
 
   it('destaca toda a aresta legal e mantém uma faixa de toque de 44 pixels', () => {
@@ -131,7 +149,7 @@ describe('gestos e fotografia do mapa no DOM', () => {
     const antes = camera(tela.container);
     const medalhaoAntes = tela.container.querySelector('.medalhao')!.getAttribute('transform');
     expect(tela.container.querySelectorAll('[data-alvo]').length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Ver todo o arquipélago' }));
+    fireEvent.keyDown(tela.container.querySelector('.mapa-svg')!, { key: '0' });
     expect(camera(tela.container).escala).toBeLessThan(antes.escala);
     expect(tela.container.querySelectorAll('[data-alvo]')).toHaveLength(0);
     expect(tela.container.querySelector('.medalhao')!.getAttribute('transform')).not.toBe(
@@ -216,7 +234,7 @@ describe('gestos e fotografia do mapa no DOM', () => {
     const seis = tela.container.querySelector('.medalhao[data-numero="6"]')!;
     expect(seis.classList.contains('frequente')).toBe(true);
     expect(seis.querySelectorAll('.probabilidade circle')).toHaveLength(5);
-    expect(seis.querySelector('image')?.getAttribute('href')).toContain('/recursos/');
+    expect(seis.querySelector('[data-recurso] path')).not.toBeNull();
     for (const deserto of tela.container.querySelectorAll('.medalhao.deserto')) {
       expect(deserto.querySelector('text')).toBeNull();
       expect(deserto.querySelector('.simbolo-deserto')).not.toBeNull();

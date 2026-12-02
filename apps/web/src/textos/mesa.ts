@@ -1,6 +1,25 @@
 import type { AcaoLegal, Json } from '@vivelas/motor';
 export const mesaTextos = {
   marca: 'Vilas e Velas',
+  menuMesa: 'Comandos da mesa',
+  guia: 'Guia',
+  som: 'Som',
+  configuracoes: 'Configurações',
+  sairCurto: 'Sair',
+  reiniciar: 'Reiniciar partida',
+  confirmarSaida: 'Confirmar saída',
+  confirmarReinicio: 'Confirmar reinício',
+  sairLocalAviso: 'Você voltará ao saguão e encerrará esta partida local.',
+  sairOnlineAviso: 'Você voltará ao saguão. Seu lugar permanece na mesa.',
+  reiniciarAviso: 'O progresso será apagado e a partida recomeçará com as mesmas opções de mesa.',
+  meusNumeros: 'Meus números',
+  semMeusNumeros: 'Seus números aparecem aqui depois que você fundar junto de um terreno numerado.',
+  guiaMapa: 'Explorar o mapa',
+  guiaMapaInstrucao:
+    'Arraste para navegar, use dois dedos ou os controles de zoom e toque nos lugares para inspecionar. Ao escolher uma ação, o mapa destaca os lugares disponíveis.',
+  guiaRecursos: 'Recursos do vale',
+  develops: 'Develops',
+  pesquisas: 'Pesquisas',
   arquipelago: 'Arquipélagos de São Telmo',
   mapa: 'Mapa do arquipélago. Arraste para explorar e use dois dedos para aproximar.',
   aproximar: 'Aproximar mapa',
@@ -115,6 +134,7 @@ export const mesaTextos = {
   ampliarFolha: 'Ampliar painel de ações',
   recolherFolha: 'Recolher painel de ações',
 };
+export const dadoBandoTexto = (face: string) => `Dado do Bando: ${face}`;
 export const esperandoJogador = (nome: string): string => `Vez de ${nome}`;
 export function instrucaoPendente(acao: AcaoLegal, parametros: Record<string, Json>): string {
   if (acao.tipo === 'descartar') {

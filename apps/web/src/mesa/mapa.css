@@ -36,3 +36,9 @@
     animation: none;
   }
 }
+
+.medalhao.numero-consultado > circle:first-child {
+  stroke: #fff3bc;
+  stroke-width: 4px;
+  filter: drop-shadow(0 0 4px #ffe08a);
+}

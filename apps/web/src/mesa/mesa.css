@@ -142,7 +142,8 @@ body:has(.mesa) {
   overflow: hidden;
   overscroll-behavior: none;
 }
-.barra-mesa {
+.barra-mesa,
+.cabine-mesa {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -151,7 +152,8 @@ body:has(.mesa) {
   border-bottom: 1px solid var(--linha);
   z-index: 8;
 }
-.barra-mesa button {
+.barra-mesa button,
+.cabine-mesa button {
   background: transparent;
   border: 0;
   padding: 4px;
@@ -472,34 +474,6 @@ body:has(.mesa) {
   padding: 8px 8px calc(12px + env(safe-area-inset-bottom));
   z-index: 7;
   box-shadow: 0 -8px 22px #10231e44;
-}
-.mao {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(44px, 1fr));
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.mao button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 3px;
-  background: transparent;
-  border: 0;
-  font-size: 16px;
-  font-variant-numeric: tabular-nums;
-}
-.mao .icone-recurso {
-  width: 19px;
-}
-.mao button:last-child {
-  border-left: 1px solid var(--linha);
-  border-radius: 0;
-}
-.mao button > span {
-  color: var(--destaque);
-  font-size: 23px;
 }
 .acoes-fixas {
   display: grid;
@@ -945,7 +919,8 @@ body:has(.mesa) {
     grid-template-columns: minmax(0, 1fr) 384px;
     grid-template-rows: calc(56px + env(safe-area-inset-top)) minmax(0, 1fr) auto;
   }
-  .barra-mesa {
+  .barra-mesa,
+  .cabine-mesa {
     grid-column: 1/-1;
     padding-inline: 20px;
   }
@@ -966,16 +941,6 @@ body:has(.mesa) {
     grid-row: 3;
     padding-inline: 12px;
     border-left: 1px solid var(--linha);
-  }
-  .mao {
-    grid-template-columns: repeat(7, minmax(44px, 1fr));
-    gap: 8px;
-  }
-  .mao button {
-    min-width: 44px;
-    flex-direction: column;
-    gap: 0;
-    padding: 0;
   }
   .folha-mesa,
   .folha-mesa.folha-acoes,

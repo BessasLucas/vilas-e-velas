@@ -3,7 +3,8 @@ import type { Locator, Page } from '@playwright/test';
 import type { AcaoLegal, Comando, Visao } from '@vivelas/motor';
 import { validarMensagemServidor } from '@vivelas/protocolo';
 import type { MensagemServidor } from '@vivelas/protocolo';
-import { nomeRecurso } from '../src/textos';
+import { nomeElemento, nomeRecurso } from '../src/textos';
+import { situacaoCarta } from '../src/textos/cartas';
 import { rotuloEscolha } from '../src/textos/acoes';
 import { criarJogadorDoRoteiro } from './jogador-roteiro';
 
@@ -143,7 +144,7 @@ async function maoVisivel(pagina: Page): Promise<Record<string, number>> {
     .evaluateAll((botoes) => botoes.map((botao) => botao.getAttribute('aria-label') ?? ''));
   return Object.fromEntries(
     rotulos.flatMap((rotulo) => {
-      const partes = /^([^:]+):\s*(\d+)$/.exec(rotulo);
+      const partes = /^([^:]+):\s*(\d+)(?:\.|$)/.exec(rotulo);
       const chave = partes && chavesRecursos[partes[1]!];
       return chave ? [[chave, Number(partes![2])]] : [];
     }),
@@ -547,6 +548,15 @@ async function executarUmaAcao(pagina: Page): Promise<boolean> {
     );
     if (!plano) return confirmar(pagina);
     await acionar(pagina.locator('.lista-acoes [data-acao]').nth(plano.acao.indice));
+    if (plano.acao.tipo === 'jogarCarta' || plano.acao.tipo === 'pesquisar') {
+      const tecnologia = plano.acao.alvos.tecnologia?.[0];
+      const controle = await consultarColecao(
+        pagina,
+        plano.acao.tipo,
+        typeof tecnologia === 'string' ? nomeElemento(tecnologia) : undefined,
+      );
+      return confirmar(pagina, controle);
+    }
     await preencherFormulario(pagina, plano.preferidos);
     if (plano.acao.tipo === 'construirLigacao') {
       const select = pagina.locator('#formulario-acao select');
@@ -636,6 +646,53 @@ async function escolherAcaoDoComando(pagina: Page, comando: Comando): Promise<vo
   throw new Error(`A ação pública não possui controle correspondente: ${JSON.stringify(comando)}`);
 }
 
+async function consultarColecao(
+  pagina: Page,
+  tipo: 'jogarCarta' | 'pesquisar',
+  nome?: string,
+): Promise<Locator> {
+  const jogando = tipo === 'jogarCarta';
+  const galeria = pagina.getByRole('dialog', {
+    name: jogando ? 'Develops' : 'Pesquisas',
+    exact: true,
+  });
+  const carta = nome
+    ? galeria.getByRole('button', { name: nome + ',' })
+    : galeria.getByRole('button', { name: situacaoCarta.podeJogar }).first();
+  await acionar(carta);
+  const titulo = pagina.getByRole('dialog').getByRole('heading');
+  const nomeConsultado = nome ?? (await titulo.innerText());
+  const consulta = pagina.getByRole('dialog', { name: nomeConsultado, exact: true });
+  return consulta.getByRole('button', {
+    name: (jogando ? 'Jogar ' : 'Pesquisar ') + nomeConsultado,
+    exact: true,
+  });
+}
+
+function copiaRepresentada(visao: Visao, acoes: AcaoLegal[], assento: number, pedida: number) {
+  const cartas = visao.jogadores.find((jogador) => jogador.id === assento)?.cartas;
+  if (!Array.isArray(cartas)) throw new Error('A fotografia não contém a mão do próprio assento.');
+  const tipoDeCarta = (indice: number) => {
+    const carta = cartas[indice];
+    return carta && typeof carta === 'object' && !Array.isArray(carta) ? carta.tipo : null;
+  };
+  const tipo = tipoDeCarta(pedida);
+  const acao = acoes.find(
+    (item) =>
+      item.tipo === 'jogarCarta' &&
+      item.pagavel !== false &&
+      !item.motivo &&
+      item.alvos?.carta?.includes(pedida),
+  );
+  // A galeria representa um tipo, e sua confirmação usa a primeira cópia elegível desse tipo.
+  const indice = cartas.findIndex(
+    (_, i) => tipoDeCarta(i) === tipo && acao?.alvos?.carta?.includes(i),
+  );
+  if (typeof tipo !== 'string' || indice < 0)
+    throw new Error('A estratégia escolheu um Develop sem cópia jogável na fotografia.');
+  return { indice, nome: nomeElemento(tipo) };
+}
+
 async function executarComFotografia(pagina: Page): Promise<boolean> {
   const mesa = pagina.locator('.mesa');
   await expect
@@ -683,10 +740,24 @@ async function executarComFotografia(pagina: Page): Promise<boolean> {
         return false;
     }
   }
-  const comando = foto.decidir(foto.visao, foto.acoes);
+  let comando = foto.decidir(foto.visao, foto.acoes);
   if (comando.tipo === 'padrao')
     throw new Error('O roteiro deve escolher uma intenção explícita oferecida pela tela.');
   let controle: Locator | undefined;
+  if (comando.tipo === 'jogarCarta') {
+    const carta = copiaRepresentada(foto.visao, foto.acoes, foto.assento, Number(comando.carta));
+    comando = { ...comando, carta: carta.indice };
+    await acionar(pagina.getByRole('button', { name: 'Suas cartas', exact: true }));
+    controle = await consultarColecao(pagina, 'jogarCarta', carta.nome);
+  }
+  if (comando.tipo === 'pesquisar') {
+    await escolherAcaoDoComando(pagina, comando);
+    controle = await consultarColecao(
+      pagina,
+      'pesquisar',
+      nomeElemento(String(comando.tecnologia)),
+    );
+  }
   if (comando.tipo === 'responderTroca')
     controle = pagina.getByRole('button', {
       name: comando.aceita ? 'Aceitar' : 'Recusar',
@@ -700,7 +771,7 @@ async function executarComFotografia(pagina: Page): Promise<boolean> {
     );
   if (controle) {
     if (!(await controle.isVisible())) await acionar(pagina.getByTestId('acao-principal'));
-    await expect(controle, `A negociação deve oferecer ${comando.tipo}.`).toBeVisible();
+    await expect(controle, `A mesa deve oferecer ${comando.tipo}.`).toBeVisible();
   } else if (comando.tipo !== 'rolar' && comando.tipo !== 'encerrarTurno') {
     const pendencia = JSON.parse((await mesa.getAttribute('data-pendencia')) ?? '{}') as {
       obrigatoria?: { tipo: string };
@@ -732,7 +803,7 @@ async function executarComFotografia(pagina: Page): Promise<boolean> {
   }
   const confirmou = await confirmar(pagina, controle);
   if (!confirmou)
-    throw new Error(`O formulário não habilitou a intenção escolhida: ${JSON.stringify(comando)}`);
+    throw new Error(`A mesa não habilitou a intenção escolhida: ${JSON.stringify(comando)}`);
   const enviado = JSON.parse((await mesa.getAttribute('data-ultimo-comando')) ?? 'null') as unknown;
   expect(
     enviado,

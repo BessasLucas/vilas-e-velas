@@ -248,14 +248,26 @@ for (const painel of ['placar', 'historico', 'mao'] as const) {
         .getByRole('button', { name: 'Casas da expedição', exact: true })
         .tap();
     if (painel === 'historico') await page.locator('.narracao').tap();
-    if (painel === 'mao')
+    const develops = page.getByRole('dialog', { name: 'Develops', exact: true });
+    const cenarios = page.getByLabel('Cenário de teste');
+    if (painel === 'mao') {
       await page.locator('.mao').getByRole('button', { name: 'Suas cartas', exact: true }).tap();
-    await expect(page.locator('.folha-mesa')).toHaveClass(/aberta/);
-    await page.getByText('Cenário de teste', { exact: true }).tap();
-    await page.getByLabel('Cenário de teste').selectOption('descarte');
+      await expect(develops).toBeVisible();
+      // A troca de fotografia simula um avanço do transporte com a mesa modal.
+      await cenarios.evaluate((elemento) => {
+        const seletor = elemento as HTMLSelectElement;
+        seletor.value = 'descarte';
+        seletor.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    } else {
+      await expect(page.locator('.folha-mesa')).toHaveClass(/aberta/);
+      await page.getByText('Cenário de teste', { exact: true }).tap();
+      await cenarios.selectOption('descarte');
+    }
     await expect(page.locator('.mesa')).toHaveAttribute('data-fase', 'descartar');
     await expect(page.locator('#formulario-acao .quantidades')).toBeVisible();
-    await expect(page.locator('.diario, .mao-detalhada')).toHaveCount(0);
+    await expect(page.locator('.diario')).toHaveCount(0);
+    await expect(develops).toBeHidden();
     expect(await jogarUmaAcao(page)).toBe(true);
     await semRolagem(page);
   });
@@ -287,7 +299,7 @@ test('os alvos têm 44 pixels no zoom útil e a visão geral só aproxima regiõ
       expect(tamanho.altura).toBeGreaterThanOrEqual(43.9);
     }
   }
-  await page.getByRole('button', { name: 'Ver todo o arquipélago', exact: true }).tap();
+  await page.locator('.mapa-svg').press('0');
   await expect(page.locator('.mapa')).toHaveAttribute('data-visao-geral', 'true');
   await expect(page.locator('[data-alvo]')).toHaveCount(0);
   const regiao = await page.locator('[data-terreno]').evaluateAll((elementos) => {
