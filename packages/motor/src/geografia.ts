@@ -3,6 +3,7 @@ import type {
   DefinicaoMapa,
   DefinicaoEstiloMapa,
   EstiloMapa,
+  QualidadeMapa,
   RecursoBasico,
   TipoTerreno,
 } from '@vivelas/conteudo';
@@ -377,15 +378,31 @@ function sortearEntrepostos(
   return entrepostos;
 }
 
-/** Geografia independente do jogo: os IDs, a ordem e os sorteios preservam a arte publicada. */
-export function gerarGeografia(
-  definicao: DefinicaoMapa,
-  semente: number,
-  idEstilo: EstiloMapa = 'marAberto',
+/** Combinações dos dois dados que dão cada número (em 36). */
+const chances = (n: number | null): number => (n === null ? 0 : 6 - Math.abs(7 - n));
+
+/** Pontos que tocam três terrenos produtivos de recursos diferentes, com chance suficiente. */
+export function contarPontosBons(
+  geografia: Pick<Geografia, 'terrenos' | 'vertices'>,
+  chanceMinima: number,
+): number {
+  let bons = 0;
+  for (const v of Object.values(geografia.vertices)) {
+    if (v.terrenos.length !== 3) continue;
+    const ts = v.terrenos.map((id) => geografia.terrenos[id]!);
+    if (ts.some((t) => t.numero === null)) continue;
+    if (new Set(ts.map((t) => t.tipo)).size !== 3) continue;
+    if (ts.reduce((s, t) => s + chances(t.numero), 0) >= chanceMinima) bons++;
+  }
+  return bons;
+}
+
+function gerarUma(
+  formato: ReturnType<typeof planoDoMapa>,
+  rng: EstadoRng,
+  estilo: DefinicaoEstiloMapa,
+  idEstilo: EstiloMapa,
 ): Geografia {
-  const estilo = resolverEstiloMapa(idEstilo);
-  const formato = planoDoMapa(definicao, estilo);
-  const rng = criarRng(semente);
   const ilhaDe = gerarIlhas(formato, rng, estilo);
   const { terrenos, mares } = criarCelulas(formato, ilhaDe);
   sortearTiposTerreno(formato, terrenos, rng, estilo);
@@ -394,4 +411,31 @@ export function gerarGeografia(
   const { vertices, arestas } = montarTopologia(formato, terrenos, mares);
   const entrepostos = sortearEntrepostos(formato, mares, vertices, arestas, rng);
   return { formato: formato.id, estilo: idEstilo, terrenos, mares, vertices, arestas, entrepostos };
+}
+
+/**
+ * Geografia independente do jogo: os IDs, a ordem e os sorteios preservam a arte publicada.
+ * Sem `qualidade` (edições 1 a 3) o mapa é o primeiro sorteado, como sempre foi. Com ela,
+ * os sorteios seguem no mesmo gerador até um mapa ter pontos bons suficientes.
+ */
+export function gerarGeografia(
+  definicao: DefinicaoMapa,
+  semente: number,
+  idEstilo: EstiloMapa = 'marAberto',
+  qualidade?: QualidadeMapa,
+): Geografia {
+  const publicado = resolverEstiloMapa(idEstilo);
+  const estilo = { ...publicado, ...(qualidade?.ajustesEstilo[idEstilo] ?? {}) };
+  const formato = planoDoMapa(definicao, publicado);
+  const rng = criarRng(semente);
+  if (!qualidade) return gerarUma(formato, rng, estilo, idEstilo);
+  const minimo = qualidade.pontosBonsMinimos[definicao.id] ?? 0;
+  let melhor: { geografia: Geografia; bons: number } | null = null;
+  for (let tentativa = 0; tentativa < Math.max(1, qualidade.tentativas); tentativa++) {
+    const geografia = gerarUma(formato, rng, estilo, idEstilo);
+    const bons = contarPontosBons(geografia, qualidade.chanceMinima);
+    if (!melhor || bons > melhor.bons) melhor = { geografia, bons };
+    if (bons >= minimo) break;
+  }
+  return melhor!.geografia;
 }
