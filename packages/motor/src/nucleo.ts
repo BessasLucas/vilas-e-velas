@@ -189,7 +189,14 @@ export function criarPartida(config: ConfigPartida, sementes: Sementes): Estado 
     regras,
     mapa: { ...copiar(config.mapa), opcoes: { ...copiar(config.mapa.opcoes ?? {}), estilo } },
     sementeMapa: sementes.mapa >>> 0,
-    geografia: compactarGeografia(gerarGeografia(resolverMapa(config.mapa), sementes.mapa, estilo)),
+    geografia: compactarGeografia(
+      gerarGeografia(
+        resolverMapa(config.mapa),
+        sementes.mapa,
+        estilo,
+        conjunto.definicoes.base.qualidadeMapa,
+      ),
+    ),
     rng: criarRng(sementes.jogo),
     jogadores: config.jogadores.map((j) => ({
       id: j.id + 0,

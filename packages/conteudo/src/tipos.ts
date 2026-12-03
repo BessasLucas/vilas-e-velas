@@ -87,6 +87,21 @@ export interface DefinicoesBase {
   minimoTroca: number;
   cartasPorCompra: number;
   cartasPorTurno: number;
+  /** Edição 4 em diante: o gerador refaz o mapa até ter pontos bons suficientes. */
+  qualidadeMapa?: QualidadeMapa;
+}
+
+/**
+ * Ponto bom: vértice que toca três terrenos produtivos de recursos diferentes cuja soma de
+ * chances nos dados (combinações em 36) chega a `chanceMinima`. O gerador sorteia até
+ * `tentativas` mapas e fica com o primeiro que atinge o mínimo do formato, ou com o melhor.
+ */
+export interface QualidadeMapa {
+  pontosBonsMinimos: Record<string, number>;
+  chanceMinima: number;
+  tentativas: number;
+  /** Ajustes de forma por estilo; só mudam como as ilhas crescem, nunca quantas são. */
+  ajustesEstilo: Partial<Record<EstiloMapa, { expoenteFronteira: number }>>;
 }
 export interface DefinicoesBando {
   custos: Record<'sentinela' | 'ativar' | 'promover' | 'bastiao', Recursos>;

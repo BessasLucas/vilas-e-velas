@@ -82,12 +82,12 @@ describe('conteúdo versionado', () => {
       expect(() => resolverMapa({ id })).toThrow('mapaDesconhecido');
       expect(() => resolverRegras({ id, versao: 1 })).toThrow('regrasDesconhecidas');
     }
-    expect(() => resolverRegras({ id: 'classico', versao: 4 })).toThrow('regrasDesconhecidas');
+    expect(() => resolverRegras({ id: 'classico', versao: 5 })).toThrow('regrasDesconhecidas');
     expect(() => resolverMapa({ id: 'medio', versao: 2 })).toThrow('mapaDesconhecido');
   });
   it('resolve a edição atual e mantém os quatro custos publicados de cada versão isolados', () => {
     const atual = resolverRegrasAtuais('classico');
-    expect(atual.versao).toBe(3);
+    expect(atual.versao).toBe(4);
     expect(atual.definicoes.base.tecnologias).toEqual({
       engenharia: { custo: { pedra: 2, barro: 3 } },
       abrigos: { custo: { barro: 2, feno: 2, ovelha: 1 } },
@@ -125,6 +125,22 @@ describe('conteúdo versionado', () => {
     expect(
       resolverRegras({ id: 'classico', versao: 1 }).definicoes.base.preparacao.sorteioOrdem,
     ).toBeUndefined();
+  });
+  it('a edição 4 só acrescenta a qualidade do mapa e preserva a 3', () => {
+    const v3 = resolverRegras({ id: 'classico', versao: 3 });
+    const v4 = resolverRegras({ id: 'classico', versao: 4 });
+    const { qualidadeMapa, ...resto } = v4.definicoes.base;
+    expect(qualidadeMapa).toEqual({
+      pontosBonsMinimos: { pequeno: 5, medio: 6, grande: 9 },
+      chanceMinima: 10,
+      tentativas: 40,
+      ajustesEstilo: { cordilheira: { expoenteFronteira: 1 } },
+    });
+    expect({ ...v4, versao: 3, definicoes: { ...v4.definicoes, base: resto } }).toEqual(v3);
+    for (const versao of [1, 2, 3])
+      expect(
+        resolverRegras({ id: 'classico', versao }).definicoes.base.qualidadeMapa,
+      ).toBeUndefined();
   });
   it('mantém estilos como dados isolados e recusa nomes desconhecidos', () => {
     expect(Object.keys(estilosMapaV1)).toEqual([
