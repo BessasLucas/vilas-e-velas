@@ -19,6 +19,7 @@ export const resumosTextos = {
   recursoCurto: 'rec.',
   cartaCurta: 'cart.',
   pontosCurto: 'pts',
+  donoRede: 'Tem a Maior Rede',
   resumoJogador: (
     nome: string,
     pontos: number,

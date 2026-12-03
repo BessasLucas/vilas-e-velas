@@ -17,6 +17,7 @@ import { NivelBot, niveisOnlinePadrao } from './NivelBot.js';
 import { contrasteDoBrasao } from './codigo-mapa.js';
 import { SimboloBrasao } from '../mesa/Icones.js';
 import { arte } from '../mesa/arte.js';
+import '../fontes';
 import './saguao.css';
 
 export interface SalaEsperaProps {

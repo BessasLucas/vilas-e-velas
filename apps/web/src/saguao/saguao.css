@@ -16,7 +16,7 @@
   overflow: auto;
   background: var(--saguao-fundo);
   color: var(--saguao-texto);
-  font-family: var(--corpo, 'Avenir Next', 'Segoe UI', sans-serif);
+  font-family: var(--corpo, 'Nunito', 'Segoe UI', sans-serif);
   font-size: 14px;
   line-height: 1.5;
   padding-bottom: max(24px, env(safe-area-inset-bottom));
@@ -65,7 +65,7 @@
   align-items: center;
   gap: 9px;
   white-space: nowrap;
-  font: 26px/1 var(--serif, 'Iowan Old Style', Baskerville, Georgia, serif);
+  font: 26px/1 var(--serif, 'Cinzel', Georgia, serif);
   letter-spacing: -0.035em;
 }
 .saguao-marca > span {
@@ -132,7 +132,7 @@
 }
 .saguao h1,
 .saguao h2 {
-  font-family: var(--serif, 'Iowan Old Style', Baskerville, Georgia, serif);
+  font-family: var(--serif, 'Cinzel', Georgia, serif);
   font-weight: 400;
 }
 .saguao h1 {

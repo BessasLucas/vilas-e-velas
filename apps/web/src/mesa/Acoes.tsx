@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { resolverRegras } from '@vivelas/conteudo';
+import type { DefinicoesClassico } from '@vivelas/conteudo';
 import type { AcaoLegal, Json } from '@vivelas/motor';
 import type { SalaPublica, VisaoDinamica } from '@vivelas/protocolo';
 import { nomeAcao, nomeElemento, nomeRecurso, descreverRecursos } from '../textos';
@@ -27,16 +28,28 @@ import {
   motivoIndisponivel,
   rotuloEscolha,
 } from '../textos/acoes';
+import { fichaAcao, fichasTextos, simbolosGrupos } from '../textos/fichas';
 import './acoes.css';
 
-export function Custo({ custo }: { custo: Record<string, number> | undefined }) {
+/** Com a mão, cada recurso do custo mostra se já está coberto ou se ainda falta. */
+export function Custo({
+  custo,
+  mao,
+}: {
+  custo: Record<string, number> | undefined;
+  mao?: Record<string, Json>;
+}) {
   return (
     <span className="custo">
       {custo && Object.entries(custo).some(([, n]) => n > 0) ? (
         Object.entries(custo)
           .filter(([, n]) => n > 0)
           .map(([r, n]) => (
-            <span key={r} aria-label={`${nomeRecurso(r)}: ${n}`}>
+            <span
+              key={r}
+              aria-label={`${nomeRecurso(r)}: ${n}`}
+              className={mao ? (numero(mao[r]) >= n ? 'coberto' : 'falta') : undefined}
+            >
               <IconeRecurso recurso={r} />
               <b>{n}</b>
             </span>
@@ -54,31 +67,80 @@ interface EntradaAcao {
   detalhe?: string;
   motivo?: string | null;
   abrir?: () => void;
+  /** Peça, painel ou tipo que escolhe o símbolo, a recompensa e a caixa de leitura. */
+  ficha?: string;
+}
+
+/** Qual ficha representa a ação recebida: a peça construída ou o próprio tipo. */
+function fichaDe(acao: AcaoLegal): string {
+  if (acao.tipo === 'construirLigacao') return acao.alvos?.peca?.[0] === 'barco' ? 'barco' : 'rota';
+  const pecas: Record<string, string> = {
+    construirCasa: 'casa',
+    evoluir: 'cabecote',
+    fortificar: 'bastiao',
+  };
+  return pecas[acao.tipo] ?? acao.tipo;
+}
+
+interface ContextoFicha {
+  definicoes: DefinicoesClassico | null;
+  comBando: boolean;
+  mao?: Record<string, Json>;
 }
 
 function BotaoAcao({
   entrada,
   aoEscolher,
+  contexto,
 }: {
   entrada: EntradaAcao;
   aoEscolher: (acao: AcaoLegal) => void;
+  contexto: ContextoFicha;
 }) {
+  const id = useId();
+  const ficha = fichaAcao(
+    entrada.ficha ?? entrada.acao?.tipo ?? entrada.chave,
+    contexto.definicoes,
+    contexto.comBando,
+  );
+  const bloqueada = !!entrada.motivo || (!entrada.acao && !entrada.abrir);
   return (
-    <button
-      className="acao"
-      data-acao={entrada.acao?.tipo}
-      data-detalhe={entrada.acao ? JSON.stringify(entrada.acao.alvos ?? {}) : undefined}
-      disabled={!!entrada.motivo || (!entrada.acao && !entrada.abrir)}
-      onClick={() => (entrada.abrir ? entrada.abrir() : entrada.acao && aoEscolher(entrada.acao))}
-    >
-      <span>
-        <strong>{entrada.nome}</strong>
-        {entrada.detalhe && <small>{entrada.detalhe}</small>}
-        {entrada.motivo && <small>{entrada.motivo}</small>}
-      </span>
-      {entrada.acao?.custo && <Custo custo={entrada.acao.custo} />}
-      <span aria-hidden="true">›</span>
-    </button>
+    <div className={`ficha-acao ${bloqueada ? 'bloqueada' : 'pronta'}`}>
+      <button
+        className="acao"
+        data-acao={entrada.acao?.tipo}
+        data-detalhe={entrada.acao ? JSON.stringify(entrada.acao.alvos ?? {}) : undefined}
+        disabled={bloqueada}
+        aria-describedby={ficha.dica ? id : undefined}
+        onClick={() => (entrada.abrir ? entrada.abrir() : entrada.acao && aoEscolher(entrada.acao))}
+      >
+        <span className="acao-medalha" aria-hidden="true">
+          {ficha.simbolo}
+        </span>
+        <span className="acao-texto">
+          <span className="acao-titulo">
+            <strong>{entrada.nome}</strong>
+            {ficha.recompensa && <em className="acao-recompensa">{ficha.recompensa}</em>}
+          </span>
+          {entrada.detalhe && <small>{entrada.detalhe}</small>}
+          {entrada.motivo && <small className="acao-motivo">{entrada.motivo}</small>}
+        </span>
+        {entrada.acao?.custo && (
+          <Custo custo={entrada.acao.custo} {...(contexto.mao ? { mao: contexto.mao } : {})} />
+        )}
+        <span className="acao-indicador" aria-hidden="true">
+          {bloqueada ? '🔒' : '›'}
+        </span>
+      </button>
+      {ficha.dica && (
+        <p className="acao-dica" role="tooltip" id={id}>
+          <strong>
+            {ficha.simbolo} {entrada.nome}
+          </strong>
+          {ficha.dica}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -101,11 +163,20 @@ export function ListaAcoes({
   );
   const [sublista, setSublista] = useState<'banco' | 'contratos' | null>(null);
   const mao = objeto(visao?.jogadores.find((j) => j.id === assento)?.recursos);
+  const contexto: ContextoFicha = {
+    definicoes: visao ? resolverRegras(visao.regras).definicoes : null,
+    comBando: !!visao?.modulos.bando,
+    ...(visao ? { mao } : {}),
+  };
+  const botao = (item: EntradaAcao, chave: string | number = item.chave) => (
+    <BotaoAcao key={chave} entrada={item} aoEscolher={aoEscolher} contexto={contexto} />
+  );
   const bancos = acoes.filter((acao) => acao.tipo === 'trocarBanco');
   const entrada = (acao: AcaoLegal, i: number): EntradaAcao => ({
     chave: `${acao.tipo}-${i}`,
     nome: tituloAcao(acao, nomeAcao(acao.tipo)),
     acao,
+    ficha: fichaDe(acao),
     motivo: motivoIndisponivel(acao, mao),
     ...(acao.alvos?.tecnologia ? { detalhe: nomeElemento(String(acao.alvos.tecnologia[0])) } : {}),
     ...(acao.alvos?.contrato ? { detalhe: a.contrato(acao.alvos.contrato[0]!) } : {}),
@@ -139,24 +210,14 @@ export function ListaAcoes({
                 {t.entreposto} {String(contrato.entreposto)}
               </p>
               <RecursosDaOferta recursos={contrato.pedido} />
-              {acao ? (
-                <BotaoAcao entrada={entrada(acao, 0)} aoEscolher={aoEscolher} />
-              ) : (
-                <p>{a.semContrato}</p>
-              )}
+              {acao ? botao(entrada(acao, 0)) : <p>{a.semContrato}</p>}
             </article>
           );
         })}
       </div>
     );
   if (!completa)
-    return (
-      <div className="lista-acoes">
-        {acoes.map((acao, i) => (
-          <BotaoAcao key={i} entrada={entrada(acao, i)} aoEscolher={aoEscolher} />
-        ))}
-      </div>
-    );
+    return <div className="lista-acoes">{acoes.map((acao, i) => botao(entrada(acao, i), i))}</div>;
 
   const construir = ['construirLigacao', 'construirCasa', 'evoluir', 'fortificar', 'moverBarco'];
   const defesa = ['recrutar', 'ativar', 'promover', 'moverSentinela', 'expulsarCavalaria'];
@@ -200,10 +261,13 @@ export function ListaAcoes({
   const grupoPesquisa = porTipos(pesquisa);
   if (!grupoPesquisa.length)
     grupoPesquisa.push({ chave: 'pesquisar', nome: nomeAcao('pesquisar'), motivo: a.semPesquisa });
-  const grupos = [
-    { nome: a.construir, entradas: construcao },
-    ...(visao?.modulos.bando ? [{ nome: a.defesa, entradas: porTipos(defesa) }] : []),
+  const grupos: { id: keyof typeof simbolosGrupos; nome: string; entradas: EntradaAcao[] }[] = [
+    { id: 'construir', nome: a.construir, entradas: construcao },
+    ...(visao?.modulos.bando
+      ? [{ id: 'defesa' as const, nome: a.defesa, entradas: porTipos(defesa) }]
+      : []),
     {
+      id: 'comercio',
       nome: a.comercio,
       entradas: [
         {
@@ -218,27 +282,50 @@ export function ListaAcoes({
           : []),
       ],
     },
-    { nome: a.cartas, entradas: grupoCartas },
-    { nome: a.pesquisa, entradas: grupoPesquisa },
-    { nome: a.decisao, entradas: acoes.filter((acao) => !agrupadas.has(acao.tipo)).map(entrada) },
+    { id: 'cartas', nome: a.cartas, entradas: grupoCartas },
+    { id: 'pesquisa', nome: a.pesquisa, entradas: grupoPesquisa },
+    {
+      id: 'decisao',
+      nome: a.decisao,
+      entradas: acoes.filter((acao) => !agrupadas.has(acao.tipo)).map(entrada),
+    },
   ];
+  const livre = (item: EntradaAcao) => !item.motivo && (!!item.acao || !!item.abrir);
   return (
     <div className="grupos-acoes">
       {grupos
-        .filter((grupo) => grupo.entradas.length || grupo.nome === a.defesa)
-        .map((grupo) => (
-          <section className="grupo-acoes" key={grupo.nome} aria-label={grupo.nome}>
-            <h3>{grupo.nome}</h3>
-            <div className="lista-acoes">
-              {grupo.entradas
-                .sort((x, y) => Number(!!x.motivo) - Number(!!y.motivo))
-                .map((item) => (
-                  <BotaoAcao key={item.chave} entrada={item} aoEscolher={aoEscolher} />
-                ))}
-              {!grupo.entradas.length && <p>{a.semOpcao}</p>}
-            </div>
-          </section>
-        ))}
+        .filter((grupo) => grupo.entradas.length || grupo.id === 'defesa')
+        .map((grupo) => {
+          const prontas = grupo.entradas.filter(livre).length;
+          return (
+            <section
+              className={`grupo-acoes ${prontas ? 'com-opcoes' : 'sem-opcoes'}`}
+              key={grupo.id}
+              data-grupo={grupo.id}
+              aria-label={grupo.nome}
+            >
+              <header className="grupo-cabeca">
+                <span className="grupo-simbolo" aria-hidden="true">
+                  {simbolosGrupos[grupo.id]}
+                </span>
+                <h3>{grupo.nome}</h3>
+                {grupo.entradas.length > 0 && (
+                  <small className="grupo-contagem">
+                    {prontas
+                      ? fichasTextos.disponiveis(prontas, grupo.entradas.length)
+                      : fichasTextos.nenhumaDisponivel}
+                  </small>
+                )}
+              </header>
+              <div className="lista-acoes">
+                {grupo.entradas
+                  .sort((x, y) => Number(!livre(x)) - Number(!livre(y)))
+                  .map((item) => botao(item))}
+                {!grupo.entradas.length && <p>{a.semOpcao}</p>}
+              </div>
+            </section>
+          );
+        })}
     </div>
   );
 }

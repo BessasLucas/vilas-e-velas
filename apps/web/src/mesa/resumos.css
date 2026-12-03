@@ -329,6 +329,30 @@
   color: var(--suave);
 }
 
+.resumo-titulo {
+  position: absolute;
+  top: -2px;
+  right: 2px;
+  font-size: 12px;
+}
+
+/* Origem dos pontos sempre à vista na faixa do topo: ícone e pontos de cada fonte. */
+.resumo-origem {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 6px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--destaque);
+}
+.resumo-origem span {
+  white-space: nowrap;
+}
+.resumo-origem .em-risco {
+  text-decoration: underline dotted #f0b46a;
+}
+
 /* Placar dos dados sobre o mapa: rolagem atual grande e as anteriores em fila. */
 .placar-dados {
   position: absolute;

@@ -10,19 +10,70 @@
   gap: 24px;
 }
 
+.grupo-cabeca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--linha, #53634b);
+}
+
 .grupo-acoes h3 {
   margin: 0;
   color: var(--dourado, #f0d9a5);
-  font-size: 14px;
-  font-family: inherit;
+  font: 700 15px/1.2 var(--serif, Georgia, serif);
+  letter-spacing: 0.04em;
 }
 
-.grupo-acoes .acao:disabled {
-  opacity: 0.58;
+.grupo-simbolo {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #ecd29c22;
+  border: 1px solid #ecd29c55;
+  font-size: 15px;
+}
+
+.grupo-contagem {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font: 700 11px/1.5 var(--corpo, sans-serif);
+  letter-spacing: 0;
+  color: #1c2a1f;
+  background: #9fd08c;
+  white-space: nowrap;
+}
+
+.grupo-acoes.sem-opcoes .grupo-contagem {
+  color: var(--suave, #c0c9b6);
+  background: #ffffff12;
 }
 
 .grupo-acoes .acao small {
   line-height: 1.4;
+}
+
+/* Recurso do custo que já está na mão fica claro; o que falta fica marcado. */
+.custo > span.coberto {
+  color: #c9f0b4;
+}
+
+.custo > span.falta {
+  color: #ffb4a0;
+}
+
+.custo > span.coberto,
+.custo > span.falta {
+  padding: 1px 6px 1px 3px;
+  border-radius: 999px;
+  background: #00000033;
+}
+
+.custo > span.falta {
+  background: #5a1f1a66;
 }
 
 .seletor-banco fieldset {

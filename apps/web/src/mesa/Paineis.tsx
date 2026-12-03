@@ -6,36 +6,115 @@ import { resumosTextos } from '../textos/resumos';
 import { lista, numero, objeto } from './dados';
 import { CartaVisual, cartasDaMao, tecnologiasDaMao } from './Cartas';
 import { Brasao } from './Icones';
+import { metaVitoria, origemDosPontos, pontosEmDisputa } from './pontos';
+import { disputaTextos, parcelaLeitura, parcelasTextos, pontosTextos } from '../textos/pontos';
 
+/**
+ * Placar: total contra a meta, de onde vem cada ponto e o que ainda está em disputa.
+ * A origem só usa o que a visão mostra; Relíquias dos rivais ficam ocultas até o fim.
+ */
 export function Placar({ estado }: { estado: EstadoMesa }) {
+  const visao = estado.visao;
+  if (!visao) return null;
+  const meta = metaVitoria(visao);
+  const nomeDe = (id: number) =>
+    id === estado.assento
+      ? t.voce
+      : (estado.sala?.assentos.find((a) => a.assento === id)?.nome ?? t.jogador);
   return (
     <div className="placar">
-      {estado.visao?.jogadores.map((j) => {
+      <p className="placar-meta">
+        <strong>{pontosTextos.meta(meta)}</strong>
+        <span>{pontosTextos.metaRegra(meta)}</span>
+      </p>
+      {visao.jogadores.map((j) => {
         const id = numero(j.id),
           a = estado.sala?.assentos.find((a) => a.assento === id);
+        const origem = origemDosPontos(visao, id);
+        const pontos = numero(j.pontosFinais ?? j.pontosTotais ?? j.pontos);
+        const comPontos = origem.parcelas.filter((p) => p.total > 0);
         return (
-          <div key={id} className={`jogador-placar ${id === estado.visao?.atual ? 'da-vez' : ''}`}>
-            <Brasao indice={id} nome={a?.brasao ?? 'ancora'} cor={a?.cor ?? '#e8d4a8'} />
-            <div>
-              <strong>
-                {a?.nome ?? t.jogador}
-                {id === estado.assento && <small> · {t.voce}</small>}
-              </strong>
-              {estado.visao?.fase === 'fim' && numero(j.pontosFinais) > numero(j.pontos) && (
-                <small>{resumosTextos.revelados(numero(j.pontosFinais) - numero(j.pontos))}</small>
-              )}
-              <small>
-                {numero(j.totalRecursos)} {t.recursosRival} · {numero(j.totalCartas)}{' '}
-                {t.cartasRival}
-              </small>
+          <div
+            key={id}
+            className={`jogador-placar ${id === visao.atual ? 'da-vez' : ''}`}
+            data-jogador={id}
+          >
+            <div className="placar-cabeca">
+              <Brasao indice={id} nome={a?.brasao ?? 'ancora'} cor={a?.cor ?? '#e8d4a8'} />
+              <div>
+                <strong>
+                  {a?.nome ?? t.jogador}
+                  {id === estado.assento && <small> · {t.voce}</small>}
+                </strong>
+                {visao.fase === 'fim' && numero(j.pontosFinais) > numero(j.pontos) && (
+                  <small>
+                    {resumosTextos.revelados(numero(j.pontosFinais) - numero(j.pontos))}
+                  </small>
+                )}
+                <small>
+                  {numero(j.totalRecursos)} {t.recursosRival} · {numero(j.totalCartas)}{' '}
+                  {t.cartasRival}
+                </small>
+              </div>
+              <b aria-label={pontosTextos.deMeta(pontos, meta)}>
+                {pontos}
+                <small>/{meta}</small>
+              </b>
             </div>
-            <b>
-              {numero(j.pontosFinais ?? j.pontosTotais ?? j.pontos)}
-              <small>{t.pontos}</small>
-            </b>
+            <div className="placar-barra" aria-hidden="true">
+              <span style={{ width: `${Math.min(100, (pontos / meta) * 100)}%` }} />
+            </div>
+            <ul className="placar-origem" aria-label={pontosTextos.origem}>
+              {comPontos.map((p) => {
+                const texto = parcelasTextos[p.chave];
+                const aviso = p.emRisco
+                  ? p.chave === 'maiorRede'
+                    ? pontosTextos.podeSerTomado
+                    : pontosTextos.emRisco
+                  : undefined;
+                return (
+                  <li
+                    key={p.chave}
+                    data-parcela={p.chave}
+                    className={p.emRisco ? 'em-risco' : ''}
+                    aria-label={`${parcelaLeitura(texto.nome, p.quantidade, p.porUnidade, p.total)}${aviso ? `. ${aviso}` : ''}`}
+                    title={aviso}
+                  >
+                    <span aria-hidden="true">{texto.simbolo}</span>
+                    <span aria-hidden="true">{texto.nome}</span>
+                    <b aria-hidden="true">+{p.total}</b>
+                  </li>
+                );
+              })}
+              {!comPontos.length && <li className="vazio">{pontosTextos.semPontos}</li>}
+            </ul>
+            {origem.ocultas !== null && origem.ocultas > 0 && (
+              <small className="placar-ocultas">{pontosTextos.ocultas(origem.ocultas)}</small>
+            )}
           </div>
         );
       })}
+      <section className="placar-disputa" aria-label={pontosTextos.emDisputa}>
+        <h3>{pontosTextos.emDisputa}</h3>
+        <ul>
+          {pontosEmDisputa(visao).map((d) => (
+            <li key={d.chave} data-disputa={d.chave}>
+              <span aria-hidden="true">{parcelasTextos[d.chave].simbolo}</span>
+              <p>
+                {d.chave === 'maiorRede'
+                  ? disputaTextos.maiorRede(
+                      d.pontos,
+                      d.dono === null ? null : nomeDe(d.dono),
+                      d.detalhes,
+                    )
+                  : d.chave === 'defensor'
+                    ? disputaTextos.defensor(d.pontos, d.detalhes)
+                    : disputaTextos.contratos(d.pontos, d.detalhes)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }
